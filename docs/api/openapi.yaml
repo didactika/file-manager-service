@@ -1310,15 +1310,15 @@ paths:
               examples:
                 expired:
                   value:
-                    type: 'https://files.example.org/problems/grant-gone'
-                    title: Read grant no longer valid
+                    type: 'https://files.example.org/problems/grant-expired'
+                    title: Gone
                     status: 410
                     detail: 'The read grant expired at 2026-12-11T15:00:01.000Z.'
                     code: grant_expired
                 revoked:
                   value:
-                    type: 'https://files.example.org/problems/grant-gone'
-                    title: Read grant no longer valid
+                    type: 'https://files.example.org/problems/grant-revoked'
+                    title: Gone
                     status: 410
                     detail: The read grant was revoked.
                     code: grant_revoked
@@ -1378,7 +1378,7 @@ paths:
                 badSignature:
                   value:
                     type: 'https://files.example.org/problems/invalid-signature'
-                    title: Invalid signature
+                    title: Unauthorized
                     status: 401
                     detail: The signature of the notice does not match its body.
                     code: invalid_signature
@@ -1718,7 +1718,7 @@ components:
           examples:
             forbidden:
               value:
-                type: 'https://files.example.org/problems/forbidden'
+                type: 'https://files.example.org/problems/library-out-of-scope'
                 title: Forbidden
                 status: 403
                 detail: 'The key has no access to the library bunny-stream:100001.'
@@ -1758,8 +1758,8 @@ components:
           examples:
             notSupported:
               value:
-                type: 'https://files.example.org/problems/not-supported'
-                title: Not supported by the provider
+                type: 'https://files.example.org/problems/capability-not-supported'
+                title: Not supported
                 status: 501
                 detail: The provider bunny-storage has no capability direct_upload.
                 code: capability_not_supported

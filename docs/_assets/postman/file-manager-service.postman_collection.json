@@ -133,7 +133,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -327,7 +327,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -571,7 +571,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "409 conflict",
@@ -791,7 +791,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -1105,7 +1105,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -1305,7 +1305,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -1624,7 +1624,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -1866,7 +1866,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -1977,7 +1977,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-supported\",\n  \"title\": \"Not supported by the provider\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/capability-not-supported\",\n  \"title\": \"Not supported\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
             }
           ]
         }
@@ -2281,7 +2281,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -2434,7 +2434,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-supported\",\n  \"title\": \"Not supported by the provider\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/capability-not-supported\",\n  \"title\": \"Not supported\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
             }
           ]
         },
@@ -2933,7 +2933,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -3331,7 +3331,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -3661,7 +3661,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -3943,7 +3943,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -4155,7 +4155,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -4441,7 +4441,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -4741,7 +4741,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -5041,7 +5041,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -5420,7 +5420,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -5781,7 +5781,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -6061,7 +6061,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -6422,7 +6422,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -6773,7 +6773,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -7241,7 +7241,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -7493,7 +7493,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-supported\",\n  \"title\": \"Not supported by the provider\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/capability-not-supported\",\n  \"title\": \"Not supported\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
             }
           ]
         },
@@ -7632,7 +7632,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -8031,7 +8031,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -8187,7 +8187,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-supported\",\n  \"title\": \"Not supported by the provider\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/capability-not-supported\",\n  \"title\": \"Not supported\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
             }
           ]
         }
@@ -8440,7 +8440,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -8593,7 +8593,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-supported\",\n  \"title\": \"Not supported by the provider\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/capability-not-supported\",\n  \"title\": \"Not supported\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
             }
           ]
         },
@@ -8693,7 +8693,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -8874,7 +8874,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-gone\",\n  \"title\": \"Read grant no longer valid\",\n  \"status\": 410,\n  \"detail\": \"The read grant expired at 2026-12-11T15:00:01.000Z.\",\n  \"code\": \"grant_expired\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-expired\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant expired at 2026-12-11T15:00:01.000Z.\",\n  \"code\": \"grant_expired\"\n}"
             },
             {
               "name": "410 revoked",
@@ -8913,7 +8913,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-gone\",\n  \"title\": \"Read grant no longer valid\",\n  \"status\": 410,\n  \"detail\": \"The read grant was revoked.\",\n  \"code\": \"grant_revoked\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-revoked\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant was revoked.\",\n  \"code\": \"grant_revoked\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -9121,7 +9121,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-signature\",\n  \"title\": \"Invalid signature\",\n  \"status\": 401,\n  \"detail\": \"The signature of the notice does not match its body.\",\n  \"code\": \"invalid_signature\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-signature\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"The signature of the notice does not match its body.\",\n  \"code\": \"invalid_signature\"\n}"
             },
             {
               "name": "404 notFound",
@@ -9292,7 +9292,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-supported\",\n  \"title\": \"Not supported by the provider\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/capability-not-supported\",\n  \"title\": \"Not supported\",\n  \"status\": 501,\n  \"detail\": \"The provider bunny-storage has no capability direct_upload.\",\n  \"code\": \"capability_not_supported\"\n}"
             }
           ]
         }
@@ -9470,7 +9470,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "404 notFound",
@@ -9656,7 +9656,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -9822,7 +9822,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/forbidden\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-out-of-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"The key has no access to the library bunny-stream:100001.\",\n  \"code\": \"library_out_of_scope\"\n}"
             },
             {
               "name": "429 rateLimited",

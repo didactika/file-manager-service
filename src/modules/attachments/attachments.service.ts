@@ -1,0 +1,248 @@
+import { Injectable } from "@nestjs/common";
+import type { Attachment } from "@prisma/client";
+import type { z } from "zod";
+import { PrismaService } from "../../database/prisma.service";
+import { runTransaction } from "../../database/transaction-context";
+import { ProblemError } from "../../shared/http/problem.error";
+import HashUtils from "../../shared/utils/hash.utils";
+import { AuditService } from "../audit/audit.service";
+import { EventOutbox } from "../events/event-outbox";
+import FileMapper, { type FileWithLibrary } from "../files/file.mapper";
+import { FilesService } from "../files/files.service";
+import { LibraryResolver } from "../libraries/library.resolver";
+import type { AttachmentBatchSchema, AttachmentWriteSchema } from "../../types/api/api.schemas";
+import type { Identity } from "../../types/auth/identity.types";
+import type { FileManagerEvent } from "../../types/events/event.types";
+
+/** The largest attachment accepted, after decoding. */
+export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The conditions of a write. */
+export interface WriteConditions {
+    /** The fingerprint the stored attachment must have. */
+    readonly ifMatch?: string;
+    /** `*`: the attachment must not exist. */
+    readonly ifNoneMatch?: string;
+}
+
+/**
+ * Attachments of files: small files attached to another one, a caption or a
+ * thumbnail. Their content lives at the provider; the service keeps their sheet.
+ *
+ * A write can be conditional, so that nobody overwrites without meaning to: with
+ * `If-None-Match: *` only if it does not exist, with `If-Match` only if it has not
+ * changed since it was read.
+ */
+@Injectable()
+export class AttachmentsService {
+    public constructor(
+        private readonly prisma: PrismaService,
+        private readonly files: FilesService,
+        private readonly resolver: LibraryResolver,
+        private readonly outbox: EventOutbox,
+        private readonly audit: AuditService,
+    ) {}
+
+    /**
+     * The attachments of a file.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @returns Their sheets.
+     */
+    public async list(identity: Identity, uuid: string): Promise<Record<string, unknown>[]> {
+        const file = await this.files.find(identity, uuid);
+        const rows = await this.prisma.attachment.findMany({ where: { fileId: file.id }, orderBy: [{ kind: "asc" }, { key: "asc" }] });
+
+        return rows.map((row) => FileMapper.attachmentToApi(row));
+    }
+
+    /**
+     * The sheet of an attachment.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param kind - The kind of the attachment.
+     * @param key - Its key.
+     * @returns The sheet.
+     */
+    public async get(identity: Identity, uuid: string, kind: string, key: string): Promise<Attachment> {
+        const file = await this.files.find(identity, uuid);
+        const row = await this.prisma.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
+
+        if (!row) throw ProblemError.notFound("Attachment");
+
+        return row;
+    }
+
+    /**
+     * The content of an attachment, read from the provider.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param kind - The kind of the attachment.
+     * @param key - Its key.
+     * @returns The sheet and the content.
+     */
+    public async content(identity: Identity, uuid: string, kind: string, key: string): Promise<{ row: Attachment; content: Buffer }> {
+        const file = await this.files.find(identity, uuid);
+        const row = await this.prisma.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
+
+        if (!row) throw ProblemError.notFound("Attachment");
+
+        const library = await this.resolver.openRow(file.library);
+
+        return { row, content: await library.provider.readAttachment(library.context, file.providerRef, row.providerRef) };
+    }
+
+    /**
+     * Stores or replaces an attachment.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param kind - The kind of the attachment.
+     * @param key - Its key.
+     * @param body - The attachment.
+     * @param conditions - The conditions of the write.
+     * @returns The sheet and whether it was created.
+     */
+    public async put(identity: Identity, uuid: string, kind: string, key: string, body: z.infer<typeof AttachmentWriteSchema>, conditions: WriteConditions): Promise<{ created: boolean; attachment: Attachment }> {
+        const file = await this.files.find(identity, uuid);
+        const [result] = await this.write(file, [{ ...body, kind, key, if_match: conditions.ifMatch, if_none_match: conditions.ifNoneMatch === "*" ? "*" : undefined }], true);
+
+        this.audit.record({ subject: identity.subject, action: "put_attachment", target: `${kind}/${key}`, targetUuid: uuid, result: "ok" });
+
+        return result!;
+    }
+
+    /**
+     * Stores several attachments of one file with one write per item at the
+     * provider and one transaction here. Every condition is checked first: if
+     * one fails, nothing is written.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param body - The attachments.
+     * @returns The sheets.
+     */
+    public async batch(identity: Identity, uuid: string, body: z.infer<typeof AttachmentBatchSchema>): Promise<Record<string, unknown>[]> {
+        const file = await this.files.find(identity, uuid);
+        const keys = new Set<string>();
+
+        for (const item of body.items) {
+            const id = `${item.kind}/${item.key}`;
+
+            if (keys.has(id)) throw ProblemError.invalid(`${id} appears twice.`);
+
+            keys.add(id);
+        }
+
+        const results = await this.write(file, body.items, true);
+
+        this.audit.record({ subject: identity.subject, action: "put_attachments", target: "attachments", targetUuid: uuid, result: "ok" });
+
+        return results.map((one) => FileMapper.attachmentToApi(one.attachment));
+    }
+
+    /**
+     * Deletes an attachment.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param kind - The kind of the attachment.
+     * @param key - Its key.
+     */
+    public async delete(identity: Identity, uuid: string, kind: string, key: string): Promise<void> {
+        const file = await this.files.find(identity, uuid);
+        const row = await this.prisma.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
+
+        if (!row) throw ProblemError.notFound("Attachment");
+
+        const library = await this.resolver.openRow(file.library);
+
+        await library.provider.removeAttachment(library.context, file.providerRef, row.providerRef);
+        await runTransaction(async (tx) => {
+            await tx.attachment.delete({ where: { id: row.id } });
+            await this.outbox.record([{ name: "attachment_removed", body: { file: FileMapper.reference(file), attachment: FileMapper.attachmentReference(row) } }]);
+        });
+
+        this.audit.record({ subject: identity.subject, action: "delete_attachment", target: `${kind}/${key}`, targetUuid: uuid, result: "ok" });
+    }
+
+    /**
+     * Checks the conditions of every item, writes the contents at the provider and
+     * saves the sheets with their facts in one transaction.
+     *
+     * @param file - The file.
+     * @param items - The attachments.
+     * @param checked - Whether the conditions are enforced.
+     * @returns The sheets and whether each one was created.
+     */
+    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: "*" })[], checked: boolean): Promise<{ created: boolean; attachment: Attachment }[]> {
+        const library = await this.resolver.openRow(file.library);
+
+        library.provider.require("attachments");
+
+        const existing = await this.prisma.attachment.findMany({ where: { fileId: file.id, OR: items.map((item) => ({ kind: item.kind, key: item.key })) } });
+        const byId = new Map(existing.map((row) => [`${row.kind}/${row.key}`, row]));
+        const prepared = items.map((item) => {
+            const content = item.encoding === "base64" ? Buffer.from(item.content, "base64") : Buffer.from(item.content, "utf8");
+            const current = byId.get(`${item.kind}/${item.key}`);
+
+            if (content.length > ATTACHMENT_MAX_BYTES) throw ProblemError.unprocessable("attachment_too_large", `${item.kind}/${item.key} is larger than 5 MiB.`);
+
+            if (checked) {
+                if (item.if_none_match === "*" && current) throw ProblemError.preconditionFailed(`${item.kind}/${item.key} already exists.`);
+                if (item.if_match && (!current || current.sha256 !== item.if_match.replaceAll('"', ""))) throw ProblemError.preconditionFailed(`${item.kind}/${item.key} has changed or does not exist.`);
+            }
+
+            return { item, content, current, sha256: HashUtils.sha256(content) };
+        });
+        const stored: (typeof prepared[number] & { providerRef: string })[] = [];
+
+        for (const one of prepared) {
+            const providerRef = await library.provider.putAttachment(library.context, file.providerRef, {
+                kind: one.item.kind,
+                key: one.item.key,
+                content: one.content,
+                mediaType: one.item.media_type,
+                language: one.item.language ?? null,
+                label: one.item.label ?? null,
+            });
+
+            stored.push({ ...one, providerRef });
+        }
+
+        return await runTransaction(async (tx) => {
+            const results: { created: boolean; attachment: Attachment }[] = [];
+            const events: FileManagerEvent[] = [];
+
+            for (const one of stored) {
+                const data = {
+                    label: one.item.label ?? null,
+                    language: one.item.language ?? null,
+                    origin: one.item.origin,
+                    sha256: one.sha256,
+                    mediaType: one.item.media_type,
+                    sizeBytes: one.content.length,
+                    providerRef: one.providerRef,
+                };
+                const attachment = await tx.attachment.upsert({
+                    where: { fileId_kind_key: { fileId: file.id, kind: one.item.kind, key: one.item.key } },
+                    create: { fileId: file.id, kind: one.item.kind, key: one.item.key, ...data },
+                    update: data,
+                });
+
+                results.push({ created: !one.current, attachment });
+
+                if (one.current?.sha256 !== one.sha256 || one.current?.origin !== one.item.origin || one.current?.language !== (one.item.language ?? null)) {
+                    events.push({ name: "attachment_stored", body: { file: FileMapper.reference(file), attachment: { ...FileMapper.attachmentReference(attachment), sha256: attachment.sha256 } } });
+                }
+            }
+
+            await this.outbox.record(events);
+
+            return results;
+        });
+    }
+}

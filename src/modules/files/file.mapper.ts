@@ -1,0 +1,142 @@
+import type { Attachment, File, Library } from "@prisma/client";
+import type { Rendition } from "../../types/providers/provider.types";
+import type {
+    AttachmentReferenceBody,
+    FileReferenceBody,
+    FileSheetBody,
+    LibraryReferenceBody,
+    RenditionSummaryBody,
+} from "../../types/events/event.types";
+
+/** A file row with its library. */
+export type FileWithLibrary = File & { library: Library };
+
+/**
+ * Turns rows into what the API answers and what the events carry. No internal
+ * id ever leaves through here.
+ */
+export default class FileMapper {
+    /**
+     * A library reference.
+     *
+     * @param library - The library row.
+     * @returns The reference.
+     */
+    public static library(library: Pick<Library, "provider" | "externalId">): LibraryReferenceBody {
+        return { provider: library.provider, external_id: library.externalId };
+    }
+
+    /**
+     * A file reference.
+     *
+     * @param file - The file row with its library.
+     * @returns The reference.
+     */
+    public static reference(file: FileWithLibrary): FileReferenceBody {
+        return { uuid: file.uuid, library: FileMapper.library(file.library) };
+    }
+
+    /**
+     * The sheet of a file, for the events.
+     *
+     * @param file - The file row with its library.
+     * @returns The sheet.
+     */
+    public static sheet(file: FileWithLibrary): FileSheetBody {
+        return {
+            ...FileMapper.reference(file),
+            folder: file.folder,
+            name: file.name,
+            media_type: file.mediaType,
+            size_bytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
+            duration_seconds: file.durationSeconds,
+            languages: file.languages,
+            metadata: file.metadata as Record<string, string>,
+        };
+    }
+
+    /**
+     * A file, as the API answers it.
+     *
+     * @param file - The file row with its library.
+     * @param extras - Renditions and attachments, when asked for.
+     * @returns The file.
+     */
+    public static toApi(file: FileWithLibrary, extras: { renditions?: Rendition[]; attachments?: Attachment[] } = {}): Record<string, unknown> {
+        return {
+            uuid: file.uuid,
+            library: FileMapper.library(file.library),
+            folder: file.folder,
+            name: file.name,
+            media_type: file.mediaType,
+            size_bytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
+            duration_seconds: file.durationSeconds,
+            languages: file.languages,
+            status: file.status,
+            metadata: file.metadata,
+            sha256: file.sha256,
+            provider: file.providerData,
+            created_at: file.createdAt.toISOString(),
+            updated_at: file.updatedAt.toISOString(),
+            ...(extras.renditions ? { renditions: extras.renditions.map((one) => FileMapper.renditionToApi(one)) } : {}),
+            ...(extras.attachments ? { attachments: extras.attachments.map((one) => FileMapper.attachmentToApi(one)) } : {}),
+        };
+    }
+
+    /**
+     * A rendition, as the API answers it.
+     *
+     * @param rendition - The rendition.
+     * @returns The rendition.
+     */
+    public static renditionToApi(rendition: Rendition): Record<string, unknown> {
+        return {
+            key: rendition.key,
+            kind: rendition.kind,
+            ...(rendition.mediaType ? { media_type: rendition.mediaType } : {}),
+            has_audio: rendition.hasAudio,
+            has_video: rendition.hasVideo,
+            size_bytes: rendition.sizeBytes,
+        };
+    }
+
+    /**
+     * A rendition, as the events carry it.
+     *
+     * @param rendition - The rendition.
+     * @returns The summary.
+     */
+    public static renditionSummary(rendition: Rendition): RenditionSummaryBody {
+        return { key: rendition.key, kind: rendition.kind, has_audio: rendition.hasAudio, has_video: rendition.hasVideo, size_bytes: rendition.sizeBytes };
+    }
+
+    /**
+     * An attachment, as the API answers it.
+     *
+     * @param attachment - The row.
+     * @returns The attachment.
+     */
+    public static attachmentToApi(attachment: Attachment): Record<string, unknown> {
+        return {
+            kind: attachment.kind,
+            key: attachment.key,
+            label: attachment.label,
+            language: attachment.language,
+            origin: attachment.origin,
+            sha256: attachment.sha256,
+            media_type: attachment.mediaType,
+            size_bytes: attachment.sizeBytes,
+            updated_at: attachment.updatedAt.toISOString(),
+        };
+    }
+
+    /**
+     * An attachment, as the events carry it.
+     *
+     * @param attachment - The row.
+     * @returns The reference.
+     */
+    public static attachmentReference(attachment: Pick<Attachment, "kind" | "key" | "language" | "origin">): AttachmentReferenceBody {
+        return { kind: attachment.kind, key: attachment.key, language: attachment.language, origin: attachment.origin };
+    }
+}

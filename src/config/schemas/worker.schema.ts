@@ -9,7 +9,7 @@ export const WorkerEnvironmentSchema: EnvironmentSection = {
     shape: {
         WORKER_POLL_MIN_MS: EnvironmentValues.integer(500, 50),
         WORKER_POLL_MAX_MS: EnvironmentValues.integer(5000, 100),
-        WORKER_MAX_ATTEMPTS: EnvironmentValues.integer(6, 1, 50),
+        WORKER_MAX_ATTEMPTS: EnvironmentValues.integer(10, 1, 50),
         WORKER_CONCURRENCY: EnvironmentValues.integer(8, 1, 256),
         UPLOAD_VERIFICATION_MAX_HOURS: EnvironmentValues.integer(48, 1),
         RETENTION_INTERVAL_MS: EnvironmentValues.integer(3_600_000, 1000),

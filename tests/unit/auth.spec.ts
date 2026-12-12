@@ -12,6 +12,14 @@ import { writeKeys } from "../support/test-application";
 
 const directory = mkdtempSync(path.join(tmpdir(), "file-manager-auth-"));
 
+/**
+ * A key with its last character replaced by a different one.
+ *
+ * @param token - The key.
+ * @returns The changed key.
+ */
+const changed = (token: string): string => `${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`;
+
 describe("service keys", () => {
     const store = (): ServiceKeyStore => new ServiceKeyStore(new ConfigService({ AUTH_KEYS_FILE: process.env.AUTH_KEYS_FILE, AUTH_KEYS_RELOAD_SECONDS: 1 }));
 
@@ -29,7 +37,7 @@ describe("service keys", () => {
         expect([...identity!.scopes]).toEqual(["files:read"]);
         expect(LibraryAccess.allows(identity!, "s3:media")).toBe(true);
         expect(LibraryAccess.allows(identity!, "s3:other")).toBe(false);
-        expect(await store().identify(`${keys.ingest!.token.slice(0, -1)}A`)).toBeNull();
+        expect(await store().identify(changed(keys.ingest!.token))).toBeNull();
     });
 
     it("refuses an expired or disabled key", async () => {

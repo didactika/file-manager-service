@@ -1,5 +1,6 @@
 import { Storage, type Bucket } from "@google-cloud/storage";
 import { Injectable } from "@nestjs/common";
+import { JWT } from "google-auth-library";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
@@ -15,6 +16,9 @@ import type { Capability, LibraryContext, NewObject, ObjectContent, UploadGrant 
  * module at another address, an emulator for example.
  *
  * Uploads and reads use V4 signed addresses, so no byte goes through the service.
+ *
+ * `emulator: true` is for local emulators only: the client then never asks
+ * Google for an access token, and still signs addresses with the key.
  */
 @Injectable()
 export class GcsProvider extends ObjectStoreProvider {
@@ -30,6 +34,7 @@ export class GcsProvider extends ObjectStoreProvider {
         .object({
             project_id: z.string().min(1).max(128).optional(),
             api_endpoint: z.url({ protocol: /^https?$/ }).optional(),
+            emulator: z.boolean().default(false),
             prefix: z.string().max(255).optional(),
         })
         .strict();
@@ -153,8 +158,13 @@ export class GcsProvider extends ObjectStoreProvider {
         if (!client) {
             const credentials = GcsProvider.parseKey(library.credentials.service_account_json ?? "");
 
+            const authClient = new JWT({ email: credentials.client_email, key: credentials.private_key, scopes: ["https://www.googleapis.com/auth/devstorage.full_control"] });
+
+            if (settings.emulator) authClient.credentials = { access_token: "emulator", expiry_date: Date.now() + 365 * 86_400_000 };
+
             client = new Storage({
                 projectId: settings.project_id ?? credentials.project_id,
+                authClient,
                 credentials: { client_email: credentials.client_email, private_key: credentials.private_key },
                 ...(settings.api_endpoint ? { apiEndpoint: settings.api_endpoint } : {}),
                 retryOptions: { autoRetry: false },

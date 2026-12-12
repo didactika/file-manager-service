@@ -154,11 +154,13 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
     private async request(library: LibraryContext, operation: string, subject: string | null, key: string, init: RequestInit, retry = true): Promise<Response> {
         const settings = this.settingsSchema.parse(library.settings);
         const path = [library.externalId, ...key.split("/")].map((part, index, all) => (part === "" && index === all.length - 1 ? "" : encodeURIComponent(part))).join("/");
-        const url = `${settings.storage_endpoint.replace(/\/+$/, "")}/${path}${key === "" ? "/" : ""}`;
+        const url = `${settings.storage_endpoint.replace(/\/+$/, "")}/${path}`;
 
         return await this.calls.fetch({ provider: this.name, operation, library: library.name, subject, retry }, url, {
             ...init,
-            headers: { ...(init.headers as Record<string, string> | undefined), accesskey: library.credentials.password ?? "", accept: "application/json" },
+            // Identity encoding: a compressed answer announces its compressed size,
+            // which would be taken for the size of the file.
+            headers: { "accept-encoding": "identity", ...(init.headers as Record<string, string> | undefined), accesskey: library.credentials.password ?? "", accept: "application/json" },
         });
     }
 }

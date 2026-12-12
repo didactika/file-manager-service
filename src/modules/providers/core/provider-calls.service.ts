@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../../database/prisma.service";
+import { ProblemError } from "../../../shared/http/problem.error";
 import { Semaphore } from "../../../shared/utils/semaphore";
 import { ProviderError } from "./provider.error";
 
@@ -76,6 +77,12 @@ export class ProviderCallsService implements OnApplicationShutdown {
 
                 return result;
             } catch (error) {
+                if (error instanceof ProblemError && !(error instanceof ProviderError)) {
+                    this.record(call, "completed", startedAt, attempt);
+
+                    throw error;
+                }
+
                 const failure = ProviderCallsService.asProviderError(call, error);
 
                 this.record(call, "failed", startedAt, attempt, failure);

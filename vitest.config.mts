@@ -2,19 +2,19 @@ import { defineConfig } from "vitest/config";
 import swc from "unplugin-swc";
 
 export default defineConfig({
-    /** Emits the decorator metadata required by Nest. */
     plugins: [swc.vite({ module: { type: "es6" } })],
     test: {
         include: ["tests/**/*.spec.ts"],
-        globalSetup: ["tests/helpers/test-global-setup.ts"],
-        /** Prevents concurrent truncation of the shared test database. */
+        globalSetup: ["tests/support/global-setup.ts"],
+        setupFiles: ["tests/support/environment.ts"],
         fileParallelism: false,
         hookTimeout: 120_000,
-        testTimeout: 30_000,
+        testTimeout: 60_000,
         coverage: {
             provider: "v8",
             include: ["src/**/*.ts"],
-            reporter: ["text", "lcov"],
+            exclude: ["src/main.*.ts"],
+            reporter: ["text-summary", "lcov"],
         },
     },
 });

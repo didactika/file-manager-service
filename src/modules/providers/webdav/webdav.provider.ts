@@ -135,7 +135,7 @@ export class WebdavProvider extends ObjectStoreProvider {
                 return {
                     path,
                     key: decodeURIComponent(path).slice(decodeURIComponent(root).length).replace(/\/+$/, ""),
-                    collection: /<(?:\w+:)?collection\s*\/>/.test(block),
+                    collection: /<(?:\w+:)?collection[\s/>]/.test(block),
                     size: size ? Number(size) : null,
                     mediaType: /<(?:\w+:)?getcontenttype>([^<]*)</.exec(block)?.[1] ?? null,
                 };
@@ -175,7 +175,9 @@ export class WebdavProvider extends ObjectStoreProvider {
 
         return await this.calls.fetch({ provider: this.name, operation, library: library.name, subject, retry }, this.urlOf(library, key), {
             ...init,
-            headers: { ...(init.headers as Record<string, string> | undefined), authorization },
+            // Identity encoding: a compressed answer announces its compressed size,
+            // which would be taken for the size of the file.
+            headers: { "accept-encoding": "identity", ...(init.headers as Record<string, string> | undefined), authorization },
         });
     }
 

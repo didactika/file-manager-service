@@ -16,7 +16,7 @@ const DELETED_RECORD_DAYS = 30;
  * Brings a file in line with what its provider says, and publishes a fact only
  * for what really changed: `file_available` when the content arrived,
  * `file_updated` when its size, duration or type changed, `file_deleted` when the
- * provider no longer has it.
+ * provider no longer has a file that was available.
  */
 @Injectable()
 export class FileStateService {
@@ -32,6 +32,10 @@ export class FileStateService {
      */
     public async apply(library: OpenLibrary, file: FileWithLibrary, state: ObjectState | null): Promise<StateOutcome> {
         if (!state) {
+            // A pending file has no content at the provider yet: that is the
+            // normal state before its upload, not a deletion.
+            if (file.status === "pending") return "pending";
+
             await this.forget(file);
 
             return "gone";

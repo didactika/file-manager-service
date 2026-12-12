@@ -14,5 +14,5 @@ export const DatabaseEnvironmentSchema: EnvironmentSection = {
         DB_TRANSACTION_MAX_WAIT_MS: EnvironmentValues.integer(30_000, 1),
         DB_TRANSACTION_TIMEOUT_MS: EnvironmentValues.integer(300_000, 1),
     },
-    derive: () => ({ DATABASE_URL: DatabaseUrlUtils.ensure() }),
+    derive: (given) => ({ DATABASE_URL: typeof given.DATABASE_URL === "string" ? given.DATABASE_URL : DatabaseUrlUtils.ensure() }),
 };

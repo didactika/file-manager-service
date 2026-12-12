@@ -20,7 +20,7 @@ export const FolderPath = z
     .string()
     .min(1)
     .max(1024)
-    .regex(/^[^/\\\u0000-\u001f][^\\\u0000-\u001f]*$/, "folder must be a relative path")
+    .refine((value) => !value.startsWith("/") && !value.includes("\\") && ![...value].some((character) => character.charCodeAt(0) < 32), "folder must be a relative path without control characters")
     .refine((value) => !value.split("/").some((part) => part === "" || part === "." || part === ".."), "folder must not have empty, . or .. parts")
     .transform((value) => value.replace(/\/+$/, ""));
 

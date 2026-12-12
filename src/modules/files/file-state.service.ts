@@ -4,7 +4,9 @@ import { activeClient, runTransaction } from "../../database/transaction-context
 import { EventOutbox } from "../events/event-outbox";
 import FileMapper, { type FileWithLibrary } from "./file.mapper";
 import type { OpenLibrary } from "../libraries/library.resolver";
-import type { ObjectState } from "../../types/providers/provider.types";
+import type { ObjectState, Rendition } from "../../types/providers/provider.types";
+import type { Attachment } from "@prisma/client";
+import { StorageProvider } from "../providers/core/storage-provider";
 import type { FileManagerEvent } from "../../types/events/event.types";
 
 /** How a file changed after reading its provider. */
@@ -86,12 +88,16 @@ export class FileStateService {
      *
      * @param library - The open library.
      * @param file - The file, already available.
+     * @param known - Renditions and attachments already known, which saves asking for them.
      * @returns The fact.
      */
-    public async availableEvent(library: OpenLibrary, file: FileWithLibrary): Promise<FileManagerEvent> {
+    public async availableEvent(library: OpenLibrary, file: FileWithLibrary, known: { renditions?: readonly Rendition[]; attachments?: readonly Pick<Attachment, "kind" | "key" | "language" | "origin">[] } = {}): Promise<FileManagerEvent> {
         const sizeBytes = file.sizeBytes === null ? null : Number(file.sizeBytes);
-        const renditions = await library.provider.renditions(library.context, file.providerRef, file.mediaType, sizeBytes).catch(() => []);
-        const attachments = await activeClient().attachment.findMany({ where: { fileId: file.id }, orderBy: [{ kind: "asc" }, { key: "asc" }] });
+        const renditions = known.renditions
+            ?? (library.provider.can("renditions")
+                ? await library.provider.renditions(library.context, file.providerRef, file.mediaType, sizeBytes).catch(() => [])
+                : [StorageProvider.original(file.mediaType, sizeBytes)]);
+        const attachments = known.attachments ?? await activeClient().attachment.findMany({ where: { fileId: file.id }, orderBy: [{ kind: "asc" }, { key: "asc" }] });
 
         return {
             name: "file_available",

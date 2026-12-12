@@ -1,0 +1,81 @@
+name: file-manager
+
+x-service: &service
+  image: ${FILE_MANAGER_IMAGE:-ghcr.io/didactika/file-manager-service:1.0.0}
+  build:
+    context: ../..
+    target: runtime
+  restart: unless-stopped
+  env_file: ${FILE_MANAGER_ENV_FILE:-./file-manager.env}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  volumes:
+    - ./secrets:/run/secrets/file-manager:ro
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  migrate:
+    image: ${FILE_MANAGER_MIGRATE_IMAGE:-ghcr.io/didactika/file-manager-service:1.0.0-migrate}
+    build:
+      context: ../..
+      target: migrate
+    env_file: ${FILE_MANAGER_ENV_FILE:-./file-manager.env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *service
+    command: ["node", "dist/main.api.js"]
+    ports: ["${FILE_MANAGER_PORT:-3000}:3000"]
+    volumes:
+      - ./secrets:/run/secrets/file-manager:ro
+      - local-files:/data
+
+  worker:
+    <<: *service
+    command: ["node", "dist/main.worker.js"]
+    volumes:
+      - ./secrets:/run/secrets/file-manager:ro
+      - local-files:/data
+
+  publisher:
+    <<: *service
+    command: ["node", "dist/main.publisher.js"]
+    profiles: [events]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_started
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: file_manager
+      POSTGRES_USER: file_manager
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U file_manager"]
+      interval: 5s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
+    profiles: [events]
+    environment:
+      RABBITMQ_DEFAULT_USER: file-manager
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-change-me}
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  local-files:

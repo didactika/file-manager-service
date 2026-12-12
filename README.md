@@ -1,3 +1,220 @@
 # file-manager-service
 
-Work in progress towards version 1.0.0.
+One API to create, organise, read, share and delete files at any storage provider,
+without the bytes going through the server.
+
+A client asks the service for a file and gets a permission to upload its content
+straight to the provider. Other systems get read grants: addresses of the service
+that expire, can be revoked and redirect to an address the provider signed for a few
+minutes. Credentials of the providers never leave the service, and every change is
+published as a fact on a message broker.
+
+| What | How |
+|---|---|
+| Providers | Local disk, S3 and compatibles (Amazon, MinIO, Cloudflare R2, Wasabi, SeaweedFS…), Google Cloud Storage, Azure Blob Storage, WebDAV, Bunny Storage and Bunny Stream. One module each, over a common core |
+| Content | Uploaded straight to the provider with a signed grant (TUS for Bunny Stream, signed `PUT` for the object stores); streamed through, never stored, when the provider cannot sign |
+| Access | Service keys kept as Argon2id fingerprints, or JWTs of an issuer you trust; scopes per action and per library; limits per identity; every refusal audited |
+| Secrets | Provider credentials encrypted with an external master key, or read from a mounted secret directory; written through the API, never returned |
+| Facts | `file_created`, `file_available`, `attachment_stored`… written to an outbox in the same transaction as the change and published to RabbitMQ |
+| Background work | Provider notices, upload checks, synchronisation on demand, large batches and retention, on a PostgreSQL queue that survives restarts |
+
+Version **1.0.0**. Licence: [Apache-2.0](LICENSE).
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Quick start with Docker Compose](#quick-start-with-docker-compose)
+- [Kubernetes](#kubernetes)
+- [Configuration](#configuration)
+- [Access: keys and tokens](#access-keys-and-tokens)
+- [Providers](#providers)
+- [Events](#events)
+- [Development](#development)
+- [Documentation](#documentation)
+
+## How it works
+
+```text
+client ──(1) POST /v1/libraries/{library}/files ──► file manager ──► provider: reserve
+client ◄─(2) file + upload grant (signed, expires) ─ file manager
+client ══(3) content ═════════════════════════════► provider
+                                file manager ◄─(4) signed notice, or its own check
+                                file manager ──(5) file_available ──► broker
+other system ──(6) GET /v1/content/{token} ──► file manager ──302──► provider
+```
+
+The service keeps a record of each file (its `uuid`, name, folder, languages, metadata
+and state) so that listing, filtering and access rules are the same for every provider.
+Files created outside the service are adopted by a synchronisation, asked for when
+needed and never run on its own.
+
+It runs as three processes of the same image:
+
+| Process | Entry point | What it does |
+|---|---|---|
+| `api` | `dist/main.api.js` | The HTTP API v1. Stateless; run as many as you need |
+| `worker` | `dist/main.worker.js` | Notices, upload checks, synchronisations, batches, retention. Several can run together |
+| `publisher` | `dist/main.publisher.js` | Sends the facts of the outbox to RabbitMQ. Not needed with `EVENTS_ENABLED=false` |
+
+Plus a migration image (`<version>-migrate`) that applies the database migrations.
+
+## Quick start with Docker Compose
+
+```bash
+cd etc/compose
+cp file-manager.env.example file-manager.env
+mkdir -p secrets/providers
+openssl rand -base64 32 > secrets/master.key
+docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
+  --id admin --scopes files:read,files:write,files:delete,attachments:write,grants:create,libraries:admin,operations:read
+# paste the printed entry into secrets/keys.json as {"keys": [ ... ]} and keep the key
+POSTGRES_PASSWORD=change-me docker compose up -d
+```
+
+Then, with the key printed above:
+
+```bash
+curl -H "authorization: Bearer fmk_admin.…" -H "content-type: application/json" \
+  -d '{"provider":"local","external_id":"media","name":"Media"}' http://localhost:3000/v1/libraries
+```
+
+Add `--profile events` to start RabbitMQ and the publisher.
+
+## Kubernetes
+
+`etc/kubernetes/base` holds the deployments of the three processes, the migration job,
+the service, a pod disruption budget and a network policy, all with a read-only root
+file system, no capabilities and a non-root user. `etc/kubernetes/overlays/example`
+shows an overlay: namespace, public address, providers and the two secrets the base
+expects (`file-manager-env` with `DATABASE_URL` and `RABBITMQ_URL`, `file-manager-files`
+with `keys.json` and `master.key`).
+
+```bash
+kubectl apply -k etc/kubernetes/overlays/example
+```
+
+Run the migration job before rolling out a new version.
+
+## Configuration
+
+Every variable is validated at start-up, per process: a process fails at once, listing
+every problem, and never asks for what it does not use. `.env.example` lists them all
+with their defaults.
+
+| Variable | Default | What |
+|---|---|---|
+| `DATABASE_URL` | | PostgreSQL. Or `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` |
+| `PUBLIC_BASE_URL` | | Address clients reach the service at; grants and upload addresses use it |
+| `APP_PORT` | `3000` | Port of the API |
+| `CORS_ORIGINS` | none | Browser origins allowed, comma-separated |
+| `RATE_LIMIT_PER_MINUTE` | `600` | Requests per identity, or per address for anonymous routes |
+| `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` |
+| `AUTH_KEYS_FILE` | | File of service keys; read again when it changes |
+| `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` | | Trusted issuer of tokens and the audience they must name |
+| `AUTH_JWT_JWKS_URL` or `AUTH_JWT_PUBLIC_KEY_FILE` | | Where the issuer's public keys are |
+| `AUTH_JWT_ALGORITHMS` | `RS256,PS256,ES256,EdDSA` | Accepted signatures; shared secrets are never accepted |
+| `SECRET_MASTER_KEY_FILE` | | 32 random bytes in base64 that encrypt provider credentials |
+| `SECRETS_DIR` | | Directory of mounted secrets, for credentials given as `secret:<name>` |
+| `PROVIDERS` | all | Provider modules turned on |
+| `PROVIDER_MAX_CONCURRENCY` | `8` | Calls at once per provider |
+| `UPLOAD_GRANT_SECONDS` | `3600` | Life of an upload grant |
+| `READ_GRANT_MAX_SECONDS` | `86400` | Longest life of a read grant |
+| `READ_URL_SECONDS` | `300` | Life of the provider address a read grant redirects to |
+| `PROXY_UPLOAD_MAX_BYTES` | 5 GiB | Largest content streamed through the service |
+| `SOURCE_URL_ALLOWED_HOSTS` | any public host | Hosts a provider may copy content from |
+| `EVENTS_ENABLED` | `true` | Write facts to the outbox |
+| `EVENT_NAMESPACE` | `file-manager` | Prefix of the routing keys |
+| `EVENT_MAX_BYTES` | 1 MiB | Largest event written |
+| `RABBITMQ_URL`, `EVENT_EXCHANGE` | `events` | Broker and topic exchange of the publisher |
+| `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
+| `RETENTION_*` | | How long each kind of record is kept |
+| `EXTENSION_MODULES` | none | Extra API modules under `src/modules/extensions/<name>` |
+
+## Access: keys and tokens
+
+Every route needs `Authorization: Bearer <credential>` except the health routes, the
+read grants (`GET /v1/content/{token}`), the uploads through the service
+(`PUT /v1/uploads/{token}`) and the signed notices of providers.
+
+A **service key** is created with `node dist/main.keys.js --id <id> --scopes <scopes>
+[--libraries <provider:external_id,…>] [--expires <date>]`. It prints the key once and
+the entry for `AUTH_KEYS_FILE`, which holds only its Argon2id fingerprint. Editing the
+file adds, rotates or revokes keys without a restart.
+
+A **token** is a JWT of the issuer you configure, with the scopes in `scope` (a string
+separated by spaces, or a list) and the libraries in `libraries` (a list, or `"*"`).
+
+| Scope | Allows |
+|---|---|
+| `files:read` | Read libraries, files, folders, attachments and tasks |
+| `files:write` | Create and change files and folders; refresh a file |
+| `files:delete` | Delete files and folders |
+| `attachments:write` | Store and delete attachments |
+| `grants:create` | Create and revoke read grants |
+| `libraries:admin` | Register, change and remove libraries, set credentials, synchronise |
+| `operations:read` | Queue and metrics |
+
+A library an identity may not see answers `404`, as if it did not exist.
+
+## Providers
+
+A library is named `<provider>:<external_id>`.
+
+| Provider | `external_id` | Credentials | Settings |
+|---|---|---|---|
+| `local` | Directory under `LOCAL_STORAGE_ROOT` | none | `prefix` |
+| `s3` | Bucket | `access_key_id`, `secret_access_key`, `session_token`? | `region`, `endpoint`, `force_path_style`, `prefix` |
+| `gcs` | Bucket | `service_account_json` | `project_id`, `api_endpoint`, `prefix` |
+| `azure-blob` | Container | `account_name`, `account_key` | `endpoint`, `prefix` |
+| `webdav` | Folder under `base_url` | `username`, `password` | `base_url`, `prefix` |
+| `bunny-storage` | Storage zone | `password`, `token_key`? | `storage_endpoint`, `pull_zone_url`, `prefix` |
+| `bunny-stream` | Video library | `api_key`, `token_key`?, `webhook_secret`? | `cdn_hostname`, `collection_id`, `webhook_signature_header` |
+
+`GET /v1/providers` lists the modules of a deployment and what each one can do. An
+operation a provider cannot do answers `501`. Adding a provider is adding a class that
+extends `ObjectStoreProvider` (a store of objects under keys) or `StorageProvider`,
+listing it in `src/modules/providers/providers.module.ts`, and running it through the
+common suite in `tests/support/provider-harness.ts`.
+
+## Events
+
+Facts are published on the topic exchange `EVENT_EXCHANGE` with the routing key
+`<EVENT_NAMESPACE>.<name>`. The envelope is `uuid` and `fired_at`; the rest are the
+objects of the fact. No event carries content, credentials or a provider address.
+`docs/api/asyncapi.yaml` describes them all.
+
+| Event | When |
+|---|---|
+| `library_registered`, `library_updated`, `library_removed` | A library changes |
+| `file_created` | A file exists; its content has not arrived |
+| `file_available` | Its content is at the provider and can be read |
+| `file_updated` | Its name, folder, languages or metadata changed (only what changed) |
+| `file_deleted` | It was deleted |
+| `attachment_stored`, `attachment_removed` | An attachment changed |
+| `library_synchronised` | A synchronisation finished |
+| `notification_generated` | A background job ended in FAILED |
+
+## Development
+
+```bash
+npm ci
+docker compose -f tests/compose.yaml up -d   # PostgreSQL, S3, GCS, Azure, WebDAV, RabbitMQ
+npm run lint && npm run typecheck
+npx vitest run                               # 90+ tests against real servers
+```
+
+On Windows run the tests from PowerShell: from Git Bash, vitest can load itself twice
+because of how the drive letter is written.
+
+The code follows one folder per feature under `src/modules`, one class per file, TSDoc on
+every class and public member, and Zod at every edge. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentation
+
+- [User manual](docs/manual/README.md): libraries, files, uploads, grants, attachments,
+  synchronisation and operation, step by step.
+- [OpenAPI](docs/api/openapi.yaml) and [AsyncAPI](docs/api/asyncapi.yaml): the contracts,
+  with examples; the tests check the service against both.
+- [Architecture and decisions](docs/rup/README.md).
+- [Performance](docs/performance.md): measured figures and how to repeat them.
+- [Changelog](CHANGELOG.md).

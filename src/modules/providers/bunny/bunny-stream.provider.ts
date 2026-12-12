@@ -269,6 +269,10 @@ export class BunnyStreamProvider extends StorageProvider {
                 sizeBytes: 0,
                 sha256: null,
             })),
+            renditions: [
+                StorageProvider.original("video/mp4", video.storageSize ?? null),
+                ...(video.hasMP4Fallback ? BunnyStreamProvider.resolutions(video).map((resolution) => ({ key: `play_${resolution}`, kind: "video" as const, mediaType: "video/mp4", hasAudio: true, hasVideo: true, sizeBytes: null })) : []),
+            ],
         }));
 
         return { items, next: page * size < answer.totalItems ? String(page + 1) : null };

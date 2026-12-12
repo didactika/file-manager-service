@@ -91,6 +91,8 @@ export interface ListedObject {
     readonly sizeBytes: number | null;
     readonly state: ObjectState;
     readonly attachments: readonly ListedAttachment[];
+    /** The renditions, when the listing already tells them; the original alone otherwise. */
+    readonly renditions?: readonly Rendition[];
 }
 
 /** An attachment found while listing a library. */

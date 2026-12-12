@@ -7,6 +7,7 @@ import { EventOutbox } from "../../events/event-outbox";
 import FileMapper from "../../files/file.mapper";
 import { FileStateService } from "../../files/file-state.service";
 import { LibraryResolver, type OpenLibrary } from "../../libraries/library.resolver";
+import { StorageProvider } from "../../providers/core/storage-provider";
 import { ProcessQueueService } from "../../queue/process-queue.service";
 import { TasksService } from "../../tasks/tasks.service";
 import type { FileManagerEvent } from "../../../types/events/event.types";
@@ -87,6 +88,8 @@ export class LibrarySyncPageRunner implements ProcessRunner {
         const byRef = new Map(known.map((file) => [file.providerRef, file]));
         const deleted = new Set(marks.map((mark) => mark.key));
 
+        const adopted: ListedObject[] = [];
+
         for (const item of items) {
             const file = byRef.get(item.providerRef);
 
@@ -96,10 +99,12 @@ export class LibrarySyncPageRunner implements ProcessRunner {
                 if (outcome === "available" || outcome === "updated") counts.updated++;
                 if (item.attachments.length > 0) await this.adoptAttachments(file.id, item);
             } else if (!deleted.has(FileStateService.markKey(library.row.id, item.providerRef))) {
-                await this.adopt(library, item);
-                counts.created++;
+                adopted.push(item);
             }
         }
+
+        await this.adopt(library, adopted);
+        counts.created += adopted.length;
 
         await this.prisma.file.updateMany({ where: { libraryId: library.row.id, providerRef: { in: refs } }, data: { syncedAt: new Date() } });
 
@@ -107,15 +112,20 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     }
 
     /**
-     * Adopts a file created outside the service.
+     * Adopts the files of a page created outside the service, all in one
+     * transaction: one insert for the files, one for their attachments and one
+     * for their facts. No call goes to the provider: the listing told everything.
      *
      * @param library - The open library.
-     * @param item - The file as listed.
+     * @param items - The files as listed.
      */
-    private async adopt(library: OpenLibrary, item: ListedObject): Promise<void> {
+    private async adopt(library: OpenLibrary, items: readonly ListedObject[]): Promise<void> {
+        if (items.length === 0) return;
+
         await runTransaction(async (tx) => {
-            const created = await tx.file.create({
-                data: {
+            const now = new Date();
+            const created = await tx.file.createManyAndReturn({
+                data: items.map((item) => ({
                     uuid: randomUUID(),
                     libraryId: library.row.id,
                     folder: item.folder,
@@ -123,19 +133,32 @@ export class LibrarySyncPageRunner implements ProcessRunner {
                     mediaType: item.mediaType,
                     sizeBytes: item.sizeBytes === null ? null : BigInt(item.sizeBytes),
                     durationSeconds: item.state.durationSeconds ?? null,
-                    status: item.state.ready ? "available" : "pending",
+                    status: item.state.ready ? ("available" as const) : ("pending" as const),
                     providerRef: item.providerRef,
                     providerData: (item.state.providerData ?? {}) as object,
-                    syncedAt: new Date(),
-                },
+                    syncedAt: now,
+                })),
                 include: { library: true },
             });
+            const byRef = new Map(items.map((item) => [item.providerRef, item]));
+            const attachments = created.flatMap((file) => (byRef.get(file.providerRef)?.attachments ?? []).map((attachment) => LibrarySyncPageRunner.attachmentRow(file.id, attachment)));
 
-            await this.adoptAttachments(created.id, item);
+            if (attachments.length > 0) await tx.attachment.createMany({ data: attachments, skipDuplicates: true });
 
-            const events: FileManagerEvent[] = [{ name: "file_created", body: { file: FileMapper.sheet(created) } }];
+            const events: FileManagerEvent[] = [];
 
-            if (created.status === "available") events.push(await this.state.availableEvent(library, created));
+            for (const file of created) {
+                const item = byRef.get(file.providerRef)!;
+
+                events.push({ name: "file_created", body: { file: FileMapper.sheet(file) } });
+
+                if (file.status === "available") {
+                    events.push(await this.state.availableEvent(library, file, {
+                        renditions: item.renditions ?? [StorageProvider.original(file.mediaType, file.sizeBytes === null ? null : Number(file.sizeBytes))],
+                        attachments: item.attachments.map((attachment) => LibrarySyncPageRunner.attachmentRow(file.id, attachment)),
+                    }));
+                }
+            }
 
             await this.outbox.record(events);
         });
@@ -150,21 +173,29 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     private async adoptAttachments(fileId: bigint, item: ListedObject): Promise<void> {
         if (item.attachments.length === 0) return;
 
-        await this.prisma.attachment.createMany({
-            data: item.attachments.map((attachment) => ({
-                fileId,
-                kind: attachment.kind,
-                key: attachment.key,
-                label: attachment.label,
-                language: attachment.language,
-                origin: attachment.key.endsWith("-auto") ? "generated" as const : "manual" as const,
-                sha256: attachment.sha256,
-                mediaType: attachment.mediaType,
-                sizeBytes: attachment.sizeBytes,
-                providerRef: attachment.providerRef,
-            })),
-            skipDuplicates: true,
-        });
+        await this.prisma.attachment.createMany({ data: item.attachments.map((attachment) => LibrarySyncPageRunner.attachmentRow(fileId, attachment)), skipDuplicates: true });
+    }
+
+    /**
+     * The row of an attachment found while listing.
+     *
+     * @param fileId - The internal id of its file.
+     * @param attachment - The attachment as listed.
+     * @returns The row.
+     */
+    private static attachmentRow(fileId: bigint, attachment: ListedObject["attachments"][number]): { fileId: bigint; kind: string; key: string; label: string | null; language: string | null; origin: "manual" | "generated"; sha256: string | null; mediaType: string; sizeBytes: number; providerRef: string } {
+        return {
+            fileId,
+            kind: attachment.kind,
+            key: attachment.key,
+            label: attachment.label,
+            language: attachment.language,
+            origin: attachment.key.endsWith("-auto") ? "generated" : "manual",
+            sha256: attachment.sha256,
+            mediaType: attachment.mediaType,
+            sizeBytes: attachment.sizeBytes,
+            providerRef: attachment.providerRef,
+        };
     }
 
     /**

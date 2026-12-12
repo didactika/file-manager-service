@@ -87,7 +87,7 @@ export class FilesService {
         }
 
         const file = await runTransaction(async (tx) => {
-            if (body.folder) await tx.folder.upsert({ where: { libraryId_path: { libraryId: library.row.id, path: body.folder } }, create: { libraryId: library.row.id, path: body.folder }, update: {} });
+            if (body.folder) await tx.folder.createMany({ data: [{ libraryId: library.row.id, path: body.folder }], skipDuplicates: true });
 
             const created = await tx.file.create({
                 data: {
@@ -407,7 +407,7 @@ export class FilesService {
         if (Object.keys(data).length === 0) return file;
 
         return await runTransaction(async (tx) => {
-            if (body.folder) await tx.folder.upsert({ where: { libraryId_path: { libraryId: file.libraryId, path: body.folder } }, create: { libraryId: file.libraryId, path: body.folder }, update: {} });
+            if (body.folder) await tx.folder.createMany({ data: [{ libraryId: file.libraryId, path: body.folder }], skipDuplicates: true });
 
             const saved = await tx.file.update({ where: { id: file.id }, data, include: { library: true } });
 

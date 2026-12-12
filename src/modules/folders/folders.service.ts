@@ -48,7 +48,7 @@ export class FoldersService {
     public async create(identity: Identity, libraryName: string, path: string): Promise<{ path: string; files: number }> {
         const library = await this.resolver.find(identity, libraryName);
 
-        await this.prisma.folder.upsert({ where: { libraryId_path: { libraryId: library.id, path } }, create: { libraryId: library.id, path }, update: {} });
+        await this.prisma.folder.createMany({ data: [{ libraryId: library.id, path }], skipDuplicates: true });
 
         this.audit.record({ subject: identity.subject, action: "create_folder", target: libraryName, result: "ok" });
 

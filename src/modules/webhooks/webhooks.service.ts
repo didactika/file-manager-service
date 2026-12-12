@@ -23,15 +23,14 @@ export class WebhooksService {
      * Receives a notice.
      *
      * @param provider - The provider named in the address.
-     * @param libraryName - The library named in the address.
+     * @param externalId - The identifier the provider gives the library.
      * @param headers - The headers of the notice.
      * @param body - Its raw body.
      * @returns Resolves once the job is queued.
      * @throws ProblemError 401 when the notice is not authentic.
      */
-    public async receive(provider: string, libraryName: string, headers: Readonly<Record<string, string | string[] | undefined>>, body: Buffer): Promise<void> {
-        if (!libraryName.startsWith(`${provider}:`)) throw ProblemError.notFound("Library");
-
+    public async receive(provider: string, externalId: string, headers: Readonly<Record<string, string | string[] | undefined>>, body: Buffer): Promise<void> {
+        const libraryName = `${provider}:${externalId}`;
         const library = await this.resolver.open(null, libraryName);
 
         library.provider.require("webhooks");
@@ -41,7 +40,7 @@ export class WebhooksService {
         if (!notice) {
             this.audit.record({ subject: `provider:${provider}`, action: "receive_notice", target: libraryName, result: "unauthorized" });
 
-            throw new ProblemError(401, "notice_not_authentic", "The notice is not signed by the provider of this library.");
+            throw new ProblemError(401, "invalid_signature", "The signature of the notice does not match its body.");
         }
 
         await this.queue.enqueue(ProcessType.PROVIDER_NOTIFICATION, { libraryId: library.row.id.toString(), providerRef: notice.providerRef });

@@ -123,7 +123,7 @@ describe("the background work", () => {
 
         const notice = JSON.stringify({ VideoLibraryId: Number(FAKE_BUNNY.libraryId), VideoGuid: guid, Status: 3 });
         const signature = createHmac("sha256", "webhook-secret-example").update(notice).digest("hex");
-        const url = `/v1/providers/bunny-stream/webhooks/bunny-stream:${FAKE_BUNNY.libraryId}`;
+        const url = `/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`;
         const forged = await app.inject({ method: "POST", url, headers: { "content-type": "application/json", "x-bunnystream-signature": "0".repeat(64) }, payload: notice });
         const signed = await app.inject({ method: "POST", url, headers: { "content-type": "application/json", "x-bunnystream-signature": signature }, payload: notice });
 

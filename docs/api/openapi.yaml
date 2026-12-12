@@ -1,0 +1,2137 @@
+openapi: 3.1.0
+info:
+  title: File manager API
+  version: 1.0.0
+  summary: One API to manage files at any storage provider.
+  description: |
+    Contract of the HTTP API of file manager: a generic file manager with one API for any
+    storage provider. Whoever uses it creates, organises, reads, shares and deletes files
+    without knowing where they are, and the bytes never go through the server.
+
+    **Language.** A *library* is a container of files at a provider and is named
+    `<provider>:<external_id>` in the routes. A *file* is a video, an audio or a document. A
+    *rendition* is a version of the content the provider offers (the original, a quality, the
+    audio alone). An *attachment* is a small file attached to another one (a caption, a
+    thumbnail). A *read grant* is an address of file manager that expires and redirects to the
+    content.
+
+    **Providers.** Each provider is a module that declares its capabilities. An operation the
+    provider of a library cannot do answers `501` with the reason. A file carries a `provider`
+    block with whatever its module wants to show; a client can ignore it.
+
+    **Access.** Every route asks for `Authorization: Bearer`, with scopes by action and by
+    library; the only exceptions are the read grant (`GET /v1/content/{token}`, where the token
+    is the credential), the notices of a provider (signed) and the health routes. Each operation
+    checks that the object belongs to a library the identity may see. Requests are limited by
+    identity and by route (`429`).
+
+    **Secrets.** The credentials of a provider are written through the API and never returned,
+    and no response carries an address signed by a provider, with one exception by nature: the
+    upload grant, which the server computes and which expires.
+
+    **Conventions.** Every identifier that is a uuid is called `uuid`; no internal database
+    identifier is ever returned. Lists are paged with a cursor. Errors use
+    `application/problem+json`. Every file, task and
+    grant is traced by its own `uuid`; no identifier from another system is kept or passed on.
+
+    Every example uses invented data.
+servers: [{url: 'https://files.example.org', description: Example deployment}]
+tags:
+  - { name: providers, description: Provider modules installed and what each one can do }
+  - { name: libraries, description: Containers of files at a provider }
+  - { name: files, description: 'Files, one by one and in batches' }
+  - { name: folders, description: Groupings inside a library }
+  - { name: attachments, description: Small files attached to a file }
+  - { name: grants, description: Read grants that expire and can be revoked }
+  - { name: webhooks, description: Signed notices of the providers }
+  - { name: tasks, description: Work too long to finish inside a call }
+  - { name: operations, description: 'Queue, metrics and health' }
+security: [{bearer: []}]
+paths:
+  /v1/providers:
+    get:
+      tags: [providers]
+      operationId: listProviders
+      summary: Provider modules installed and their capabilities
+      security: [{bearer: []}]
+      responses:
+        '200':
+          description: The modules listed in `PROVIDERS`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: {type: array, items: {$ref: '#/components/schemas/Provider'}} }
+              examples:
+                installed:
+                  value:
+                    items:
+                      - provider: bunny-stream
+                        title: Bunny Stream
+                        capabilities:
+                          - direct_upload
+                          - resumable_upload
+                          - renditions
+                          - attachments
+                          - webhooks
+                          - copy_from_url
+                          - listing
+                        credentials: [api_key, read_only_key]
+                      - provider: bunny-storage
+                        title: Bunny Storage
+                        capabilities: [attachments, listing]
+                        credentials: [access_key]
+                      - provider: local
+                        title: Local disk
+                        capabilities: [direct_upload, signed_urls, attachments, batch_delete, listing]
+                        credentials: []
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /v1/libraries:
+    get:
+      tags: [libraries]
+      operationId: listLibraries
+      summary: List the libraries the identity may see
+      security: [{bearer: ['files:read']}]
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/Library'} }
+                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+              examples:
+                page:
+                  value:
+                    items:
+                      - provider: bunny-stream
+                        external_id: '100001'
+                        name: Example library
+                        settings: { default_folder: courses }
+                        capabilities:
+                          - direct_upload
+                          - resumable_upload
+                          - renditions
+                          - attachments
+                          - webhooks
+                          - copy_from_url
+                          - listing
+                        credentials:
+                          fields:
+                            - { name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
+                        created_at: '2026-12-11T08:00:00.000Z'
+                        updated_at: '2026-12-11T08:00:30.000Z'
+                    next_cursor: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [libraries]
+      operationId: registerLibrary
+      summary: Register a library
+      description: >-
+        Registers a library that exists at the provider. Its credentials are set afterwards
+        with `PUT .../credentials`; no response ever returns them. `library_registered` is
+        published.
+      security: [{bearer: ['libraries:admin']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LibraryRegistration' }
+            examples:
+              bunnyStream:
+                value:
+                  provider: bunny-stream
+                  external_id: '100001'
+                  name: Example library
+                  settings: { default_folder: courses }
+      responses:
+        '201':
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+              examples:
+                registered:
+                  value:
+                    provider: bunny-stream
+                    external_id: '100001'
+                    name: Example library
+                    settings: { default_folder: courses }
+                    capabilities: [direct_upload, resumable_upload, renditions, attachments, webhooks, copy_from_url, listing]
+                    credentials: { fields: [] }
+                    created_at: '2026-12-11T08:00:00.000Z'
+                    updated_at: '2026-12-11T08:00:00.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/libraries/{library}':
+    parameters: [{$ref: '#/components/parameters/Library'}]
+    get:
+      tags: [libraries]
+      operationId: getLibrary
+      summary: Read a library
+      security: [{bearer: ['files:read']}]
+      responses:
+        '200':
+          description: The library.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+              examples:
+                library:
+                  value:
+                    provider: bunny-stream
+                    external_id: '100001'
+                    name: Example library
+                    settings: { default_folder: courses }
+                    capabilities: [direct_upload, resumable_upload, renditions, attachments, webhooks, copy_from_url, listing]
+                    credentials:
+                      fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
+                    created_at: '2026-12-11T08:00:00.000Z'
+                    updated_at: '2026-12-11T08:00:30.000Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    patch:
+      tags: [libraries]
+      operationId: updateLibrary
+      summary: Change the name or the settings of a library
+      description: '`library_updated` is published.'
+      security: [{bearer: ['libraries:admin']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LibraryUpdate' }
+            examples: { rename: {value: {name: Example library 2026}} }
+      responses:
+        '200':
+          description: The library after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+              examples:
+                renamed:
+                  value:
+                    provider: bunny-stream
+                    external_id: '100001'
+                    name: Example library 2026
+                    settings: { default_folder: courses }
+                    capabilities: [direct_upload, resumable_upload, renditions, attachments, webhooks, copy_from_url, listing]
+                    credentials:
+                      fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
+                    created_at: '2026-12-11T08:00:00.000Z'
+                    updated_at: '2026-12-11T08:00:30.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [libraries]
+      operationId: removeLibrary
+      summary: Remove a library from the service
+      description: >-
+        Removes the library, its credentials and the records of its files from the service.
+        The content at the provider is not touched. `library_removed` is published.
+      security: [{bearer: ['libraries:admin']}]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/libraries/{library}/credentials':
+    parameters: [{$ref: '#/components/parameters/Library'}]
+    put:
+      tags: [libraries]
+      operationId: setLibraryCredentials
+      summary: Set or rotate the credentials of a library
+      description: 'Write-only. The answer tells when each credential was set, never its value.'
+      security: [{bearer: ['libraries:admin']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CredentialsWrite' }
+            examples:
+              byReference:
+                value:
+                  credentials:
+                    api_key: 'secret:bunny_stream_100001'
+                    read_only_key: 'secret:bunny_stream_100001_ro'
+      responses:
+        '200':
+          description: What is known about the credentials now.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CredentialsStatus' }
+              examples:
+                set:
+                  value:
+                    fields:
+                      - { name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
+                      - { name: read_only_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/libraries/{library}/sync':
+    parameters: [{$ref: '#/components/parameters/Library'}]
+    post:
+      tags: [libraries]
+      operationId: syncLibrary
+      summary: Ask for a reconciliation with the provider
+      description: >-
+        Compares the library with the provider, page by page, and takes in what was
+        created, changed or deleted at the provider outside this service. It runs only when
+        asked: what this service creates is already recorded when it is created. A file
+        deleted here is not brought back. A fact is published only for each real
+        difference, and `library_synchronised` at the end. Needs the capability `listing`.
+      security: [{bearer: ['libraries:admin']}]
+      responses:
+        '202':
+          description: Queued; follow it with the task.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+              examples:
+                queued:
+                  value:
+                    uuid: 84655405-73b4-40cc-8774-c8105ffd94ce
+                    kind: library_sync
+                    status: queued
+                    progress: { total: null, done: 0, failed: 0 }
+                    result: null
+                    created_at: '2026-12-11T08:30:00.000Z'
+                    finished_at: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '501': { $ref: '#/components/responses/NotSupported' }
+  '/v1/libraries/{library}/files':
+    parameters: [{$ref: '#/components/parameters/Library'}]
+    post:
+      tags: [files]
+      operationId: createFile
+      summary: 'Create a file and get its upload grant, or copy it from an address'
+      description: >-
+        Creates the file at the provider, notes it as pending and returns the grant to
+        upload the content straight to the provider. With `source_url` the provider copies
+        the content itself. `file_created` is published now and `file_available` once the
+        content is there.
+      security: [{bearer: ['files:write']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileCreate' }
+            examples:
+              directUpload:
+                value:
+                  name: Lesson 01
+                  media_type: video/mp4
+                  size_bytes: 734003200
+                  folder: courses/2026
+                  metadata: { unit: '01' }
+              copyFromUrl:
+                value:
+                  name: Lesson 02
+                  media_type: video/mp4
+                  folder: courses/2026
+                  source_url: 'https://archive.example.org/media/lesson-02.mp4'
+      responses:
+        '201':
+          description: 'Created, pending its content.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileCreated' }
+              examples:
+                directUpload:
+                  value:
+                    file:
+                      uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                      library: { provider: bunny-stream, external_id: '100001' }
+                      folder: courses/2026
+                      name: Lesson 01
+                      media_type: video/mp4
+                      size_bytes: null
+                      duration_seconds: null
+                      languages: []
+                      status: pending
+                      metadata: { unit: '01' }
+                      sha256: null
+                      provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 0 }
+                      created_at: '2026-12-11T08:58:00.000Z'
+                      updated_at: '2026-12-11T08:58:00.000Z'
+                    upload:
+                      protocol: tus
+                      url: 'https://upload.example.org/tus'
+                      headers: { Upload-Signature: <computed by the server>, Upload-Expires: '1797073200' }
+                      expires_at: '2026-12-11T14:58:00.000Z'
+                copyFromUrl:
+                  value:
+                    file:
+                      uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f
+                      library: { provider: bunny-stream, external_id: '100001' }
+                      folder: courses/2026
+                      name: Lesson 02
+                      media_type: video/mp4
+                      size_bytes: null
+                      duration_seconds: null
+                      languages: []
+                      status: pending
+                      metadata: {}
+                      sha256: null
+                      provider: { video_uuid: 6848c0d7-d8b2-4a6e-9a37-825f68e49fd2, encode_progress: 0 }
+                      created_at: '2026-12-11T08:58:00.000Z'
+                      updated_at: '2026-12-11T08:58:00.000Z'
+                    upload: null
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '501': { $ref: '#/components/responses/NotSupported' }
+    get:
+      tags: [files]
+      operationId: listFiles
+      summary: List the files of a library
+      security: [{bearer: ['files:read']}]
+      parameters:
+        - name: folder
+          in: query
+          description: Only the files of this folder.
+          schema: { type: string }
+          example: courses/2026
+        - { name: status, in: query, schema: {type: string, enum: [pending, available]}, example: available }
+        - name: media_type
+          in: query
+          description: A media type; `*` is accepted as the subtype.
+          schema: { type: string }
+          example: video/*
+        - { name: language, in: query, schema: {type: string}, example: es }
+        - { name: q, in: query, description: Text the name contains., schema: {type: string}, example: Lesson }
+        - name: updated_since
+          in: query
+          schema: { type: string, format: date-time }
+          example: '2026-12-11T00:00:00.000Z'
+        - { $ref: '#/components/parameters/Include' }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: 'One page, newest first.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/File'} }
+                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+              examples:
+                page:
+                  value:
+                    items:
+                      - uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                        library: { provider: bunny-stream, external_id: '100001' }
+                        folder: courses/2026
+                        name: Lesson 01
+                        media_type: video/mp4
+                        size_bytes: 734003200
+                        duration_seconds: 3605.2
+                        languages: []
+                        status: available
+                        metadata: { unit: '01' }
+                        sha256: null
+                        provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                        created_at: '2026-12-11T08:58:00.000Z'
+                        updated_at: '2026-12-11T09:00:00.000Z'
+                    next_cursor: eyJhZnRlciI6IjBkMGY0YThlIn0
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/files/{uuid}':
+    parameters: [{$ref: '#/components/parameters/FileUuid'}]
+    get:
+      tags: [files]
+      operationId: getFile
+      summary: Read a file
+      security: [{bearer: ['files:read']}]
+      parameters: [{$ref: '#/components/parameters/Include'}]
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+              examples:
+                plain:
+                  value:
+                    uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                    library: { provider: bunny-stream, external_id: '100001' }
+                    folder: courses/2026
+                    name: Lesson 01
+                    media_type: video/mp4
+                    size_bytes: 734003200
+                    duration_seconds: 3605.2
+                    languages: []
+                    status: available
+                    metadata: { unit: '01' }
+                    sha256: null
+                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    created_at: '2026-12-11T08:58:00.000Z'
+                    updated_at: '2026-12-11T09:00:00.000Z'
+                withExtras:
+                  value:
+                    uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                    library: { provider: bunny-stream, external_id: '100001' }
+                    folder: courses/2026
+                    name: Lesson 01
+                    media_type: video/mp4
+                    size_bytes: 734003200
+                    duration_seconds: 3605.2
+                    languages: [es, en]
+                    status: available
+                    metadata: { unit: '01' }
+                    sha256: null
+                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    created_at: '2026-12-11T08:58:00.000Z'
+                    updated_at: '2026-12-11T09:00:00.000Z'
+                    renditions:
+                      - key: original
+                        kind: original
+                        media_type: video/mp4
+                        has_audio: true
+                        has_video: true
+                        size_bytes: 734003200
+                      - key: mp4-240p
+                        kind: video
+                        media_type: video/mp4
+                        has_audio: true
+                        has_video: true
+                        size_bytes: 58720256
+                      - key: audio
+                        kind: audio
+                        media_type: audio/mp4
+                        has_audio: true
+                        has_video: false
+                        size_bytes: 43253760
+                    attachments:
+                      - kind: thumbnail
+                        key: default
+                        label: null
+                        language: null
+                        origin: generated
+                        sha256: a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a
+                        media_type: image/jpeg
+                        size_bytes: 20480
+                        updated_at: '2026-12-11T09:00:00.000Z'
+                      - kind: caption
+                        key: es-auto
+                        label: Español (auto)
+                        language: es
+                        origin: generated
+                        sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+                        media_type: text/vtt
+                        size_bytes: 48213
+                        updated_at: '2026-12-11T09:02:18.300Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    patch:
+      tags: [files]
+      operationId: updateFile
+      summary: 'Change the name, the folder, the languages or the metadata of a file'
+      description: '`file_updated` is published, carrying only the fields that changed.'
+      security: [{bearer: ['files:write']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileUpdate' }
+            examples:
+              languages: { value: {languages: [es]} }
+              multilingual: { value: {languages: [es, en]} }
+              move: { value: {folder: courses/2027, name: Lesson 01 (2027)} }
+      responses:
+        '200':
+          description: The file after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+              examples:
+                language:
+                  value:
+                    uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                    library: { provider: bunny-stream, external_id: '100001' }
+                    folder: courses/2026
+                    name: Lesson 01
+                    media_type: video/mp4
+                    size_bytes: 734003200
+                    duration_seconds: 3605.2
+                    languages: [es]
+                    status: available
+                    metadata: { unit: '01' }
+                    sha256: null
+                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    created_at: '2026-12-11T08:58:00.000Z'
+                    updated_at: '2026-12-11T09:00:40.200Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [files]
+      operationId: deleteFile
+      summary: Delete a file
+      description: >-
+        Deletes the file at the provider and here, with its attachments and its read grants,
+        and leaves a mark so that a late notice or synchronisation does not bring it back.
+        `file_deleted` is published.
+      security: [{bearer: ['files:delete']}]
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/files/{uuid}/refresh':
+    parameters: [{$ref: '#/components/parameters/FileUuid'}]
+    post:
+      tags: [files]
+      operationId: refreshFile
+      summary: Read the state of one file again at the provider
+      description: >-
+        One call to the provider, without going through the library. The record is brought
+        up to date and `file_updated`, `file_available` or `file_deleted` is published
+        only when something changed.
+      security: [{bearer: ['files:write']}]
+      responses:
+        '200':
+          description: The file, up to date.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/File' }
+              examples:
+                refreshed:
+                  value:
+                    uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                    library: { provider: bunny-stream, external_id: '100001' }
+                    folder: courses/2026
+                    name: Lesson 01
+                    media_type: video/mp4
+                    size_bytes: 734003200
+                    duration_seconds: 3605.2
+                    languages: [es]
+                    status: available
+                    metadata: { unit: '01' }
+                    sha256: null
+                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    created_at: '2026-12-11T08:58:00.000Z'
+                    updated_at: '2026-12-11T10:12:00.000Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /v1/files/batch/get:
+    post:
+      tags: [files]
+      operationId: batchGetFiles
+      summary: Read several files
+      security: [{bearer: ['files:read']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uuids]
+              properties:
+                uuids: { type: array, minItems: 1, items: {type: string, format: uuid} }
+                include: { type: array, items: {type: string, enum: [renditions, attachments]} }
+            examples:
+              two:
+                value:
+                  uuids: [0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a]
+                  include: [attachments]
+      responses:
+        '200':
+          description: The files found and the identifiers that match nothing the identity may see.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, not_found]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/File'} }
+                  not_found: { type: array, items: {type: string, format: uuid} }
+              examples:
+                two:
+                  value:
+                    items:
+                      - uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                        library: { provider: bunny-stream, external_id: '100001' }
+                        folder: courses/2026
+                        name: Lesson 01
+                        media_type: video/mp4
+                        size_bytes: 734003200
+                        duration_seconds: 3605.2
+                        languages: [es]
+                        status: available
+                        metadata: { unit: '01' }
+                        sha256: null
+                        provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                        created_at: '2026-12-11T08:58:00.000Z'
+                        updated_at: '2026-12-11T09:00:00.000Z'
+                        attachments:
+                          - kind: thumbnail
+                            key: default
+                            label: null
+                            language: null
+                            origin: generated
+                            sha256: a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a
+                            media_type: image/jpeg
+                            size_bytes: 20480
+                            updated_at: '2026-12-11T09:00:00.000Z'
+                          - kind: caption
+                            key: es-auto
+                            label: Español (auto)
+                            language: es
+                            origin: generated
+                            sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+                            media_type: text/vtt
+                            size_bytes: 48213
+                            updated_at: '2026-12-11T09:02:18.300Z'
+                    not_found: [9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a]
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /v1/files/batch/update:
+    post:
+      tags: [files]
+      operationId: batchUpdateFiles
+      summary: Change several files
+      description: >-
+        A batch within the synchronous limit of the deployment is done inside the call; a
+        larger one answers `202` with a task to follow. Each file changed publishes
+        `file_updated`.
+      security: [{bearer: ['files:write']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    allOf:
+                      - { type: object, required: [uuid], properties: {uuid: {type: string, format: uuid}} }
+                      - { $ref: '#/components/schemas/FileUpdate' }
+            examples:
+              move:
+                value:
+                  items:
+                    - { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, folder: courses/2027 }
+                    - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, folder: courses/2027 }
+      responses:
+        '200':
+          description: Done inside the call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchResult' }
+              examples:
+                done:
+                  value:
+                    results:
+                      - { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, status: updated }
+                      - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, status: not_found }
+        '202':
+          description: Queued; follow it with the task.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+              examples:
+                queued:
+                  value:
+                    uuid: 84655405-73b4-40cc-8774-c8105ffd94ce
+                    kind: batch_update
+                    status: queued
+                    progress: { total: 4200, done: 0, failed: 0 }
+                    result: null
+                    created_at: '2026-12-11T08:30:00.000Z'
+                    finished_at: null
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /v1/files/batch/delete:
+    post:
+      tags: [files]
+      operationId: batchDeleteFiles
+      summary: Delete several files
+      description: >-
+        A batch within the synchronous limit of the deployment is done inside the call; a
+        larger one answers `202` with a task to follow. Each file deleted publishes
+        `file_deleted`.
+      security: [{bearer: ['files:delete']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [uuids]
+              properties: { uuids: {type: array, minItems: 1, items: {type: string, format: uuid}} }
+            examples:
+              two: { value: {uuids: [3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f, 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a]} }
+      responses:
+        '200':
+          description: Done inside the call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BatchResult' }
+              examples:
+                done:
+                  value:
+                    results:
+                      - { uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f, status: deleted }
+                      - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, status: not_found }
+        '202':
+          description: Queued; follow it with the task.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+              examples:
+                queued:
+                  value:
+                    uuid: 84655405-73b4-40cc-8774-c8105ffd94ce
+                    kind: batch_delete
+                    status: queued
+                    progress: { total: 4200, done: 0, failed: 0 }
+                    result: null
+                    created_at: '2026-12-11T08:30:00.000Z'
+                    finished_at: null
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/libraries/{library}/folders':
+    parameters: [{$ref: '#/components/parameters/Library'}]
+    get:
+      tags: [folders]
+      operationId: listFolders
+      summary: List the folders of a library
+      security: [{bearer: ['files:read']}]
+      parameters:
+        - name: parent
+          in: query
+          description: Only the folders directly inside this one.
+          schema: { type: string }
+          example: courses
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/Folder'} }
+                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+              examples:
+                page:
+                  value:
+                    items: [{path: courses/2026, files: 42}, {path: courses/2027, files: 0}]
+                    next_cursor: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    post:
+      tags: [folders]
+      operationId: createFolder
+      summary: Create a folder
+      security: [{bearer: ['files:write']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [path], properties: {path: {type: string}} }
+            examples: { nested: {value: {path: courses/2027}} }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Folder' }
+              examples: { created: {value: {path: courses/2027, files: 0}} }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [folders]
+      operationId: deleteFolder
+      summary: Delete an empty folder
+      security: [{bearer: ['files:delete']}]
+      parameters:
+        - name: path
+          in: query
+          description: Path of the folder.
+          schema: { type: string }
+          example: courses/2026
+          required: true
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/files/{uuid}/attachments':
+    parameters: [{$ref: '#/components/parameters/FileUuid'}]
+    get:
+      tags: [attachments]
+      operationId: listAttachments
+      summary: List the attachments of a file
+      security: [{bearer: ['files:read']}]
+      parameters:
+        - name: kind
+          in: query
+          description: Only the attachments of this class.
+          schema: { type: string }
+          example: caption
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/Attachment'} }
+                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+              examples:
+                page:
+                  value:
+                    items:
+                      - kind: thumbnail
+                        key: default
+                        label: null
+                        language: null
+                        origin: generated
+                        sha256: a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a
+                        media_type: image/jpeg
+                        size_bytes: 20480
+                        updated_at: '2026-12-11T09:00:00.000Z'
+                      - kind: caption
+                        key: es-auto
+                        label: Español (auto)
+                        language: es
+                        origin: generated
+                        sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+                        media_type: text/vtt
+                        size_bytes: 48213
+                        updated_at: '2026-12-11T09:02:18.300Z'
+                    next_cursor: null
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/files/{uuid}/attachments/{kind}/{key}':
+    parameters:
+      - { $ref: '#/components/parameters/FileUuid' }
+      - { $ref: '#/components/parameters/AttachmentKind' }
+      - { $ref: '#/components/parameters/AttachmentKey' }
+    get:
+      tags: [attachments]
+      operationId: getAttachment
+      summary: Read an attachment
+      description: '`application/json` gives its record; any other accepted type gives its content, as stored.'
+      security: [{bearer: ['files:read']}]
+      responses:
+        '200':
+          description: The record or the content.
+          headers:
+            ETag:
+              description: 'The fingerprint of the content, quoted; send it back in `If-Match`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+              examples:
+                record:
+                  value:
+                    kind: caption
+                    key: es-auto
+                    label: Español (auto)
+                    language: es
+                    origin: generated
+                    sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+                    media_type: text/vtt
+                    size_bytes: 48213
+                    updated_at: '2026-12-11T09:02:18.300Z'
+            text/vtt:
+              schema: { type: string }
+              examples:
+                content:
+                  value: |
+                    WEBVTT
+
+                    00:00:01.200 --> 00:00:04.380
+                    Bienvenidos a la primera sesión del curso.
+
+                    00:00:04.600 --> 00:00:08.120
+                    Hoy veremos cómo se organiza el material.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    put:
+      tags: [attachments]
+      operationId: putAttachment
+      summary: 'Store an attachment, with a condition if wanted'
+      description: >-
+        Stores the content at the provider and its record here. With `If-None-Match: *` it
+        is stored only if it does not exist; with `If-Match` only if the one stored has not
+        changed. That is how a generated caption never replaces one a person put there.
+        `attachment_stored` is published.
+      security: [{bearer: ['attachments:write']}]
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+        - { $ref: '#/components/parameters/IfNoneMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttachmentWrite' }
+            examples:
+              caption:
+                value:
+                  label: Español (auto)
+                  languages: [es]
+                  origin: generated
+                  media_type: text/vtt
+                  content: |
+                    WEBVTT
+
+                    00:00:01.200 --> 00:00:04.380
+                    Bienvenidos a la primera sesión del curso.
+
+                    00:00:04.600 --> 00:00:08.120
+                    Hoy veremos cómo se organiza el material.
+      responses:
+        '200':
+          description: Replaced.
+          headers:
+            ETag:
+              description: 'The fingerprint of the content, quoted; send it back in `If-Match`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+              examples:
+                replaced:
+                  value:
+                    kind: caption
+                    key: es-auto
+                    label: Español (auto)
+                    language: es
+                    origin: generated
+                    sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+                    media_type: text/vtt
+                    size_bytes: 48213
+                    updated_at: '2026-12-11T09:02:18.300Z'
+        '201':
+          description: Stored for the first time.
+          headers:
+            ETag:
+              description: 'The fingerprint of the content, quoted; send it back in `If-Match`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Attachment' }
+              examples:
+                stored:
+                  value:
+                    kind: caption
+                    key: es-auto
+                    label: Español (auto)
+                    language: es
+                    origin: generated
+                    sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+                    media_type: text/vtt
+                    size_bytes: 48213
+                    updated_at: '2026-12-11T09:02:18.300Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '501': { $ref: '#/components/responses/NotSupported' }
+    delete:
+      tags: [attachments]
+      operationId: deleteAttachment
+      summary: Remove an attachment
+      description: '`attachment_removed` is published.'
+      security: [{bearer: ['attachments:write']}]
+      parameters: [{$ref: '#/components/parameters/IfMatch'}]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/files/{uuid}/attachments/batch':
+    parameters: [{$ref: '#/components/parameters/FileUuid'}]
+    post:
+      tags: [attachments]
+      operationId: batchPutAttachments
+      summary: Store several attachments of a file in one call
+      description: >-
+        Each item carries its own condition and is stored or refused on its own. Each one
+        stored publishes `attachment_stored`.
+      security: [{bearer: ['attachments:write']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items: { type: array, minItems: 1, items: {$ref: '#/components/schemas/AttachmentBatchItem'} }
+            examples:
+              twoCaptions:
+                value:
+                  items:
+                    - kind: caption
+                      key: en-auto
+                      label: English (auto)
+                      language: en
+                      origin: generated
+                      media_type: text/vtt
+                      content: |
+                        WEBVTT
+
+                        00:00:01.200 --> 00:00:04.380
+                        Welcome to the first session of the course.
+
+                        00:00:04.600 --> 00:00:08.120
+                        Today we will see how the material is organised.
+                      if_none_match: '*'
+                    - kind: caption
+                      key: es-auto
+                      label: Español (auto)
+                      language: es
+                      origin: generated
+                      media_type: text/vtt
+                      content: |
+                        WEBVTT
+
+                        00:00:01.200 --> 00:00:04.380
+                        Bienvenidos a la primera sesión del curso.
+
+                        00:00:04.600 --> 00:00:08.120
+                        Hoy veremos cómo se organiza el material.
+                      if_match: d84773edb94ff901a04f96429e72e2d398806fa01eaa33333a03c6ae69c0fd9e
+      responses:
+        '200':
+          description: The outcome of each item.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, key, status]
+                      properties:
+                        kind: { type: string }
+                        key: { type: string }
+                        status: { type: string, enum: [stored, precondition_failed, rejected] }
+                        sha256: { type: string }
+                        code: { type: string, description: Why it was rejected. }
+              examples:
+                mixed:
+                  value:
+                    results:
+                      - kind: caption
+                        key: en-auto
+                        status: stored
+                        sha256: bb1b0e556a1439bc02a39c1d971b84da35f04f52f5202c1b6e2aa6af0325aba0
+                      - { kind: caption, key: es-auto, status: precondition_failed }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '501': { $ref: '#/components/responses/NotSupported' }
+  '/v1/files/{uuid}/grants':
+    parameters: [{$ref: '#/components/parameters/FileUuid'}]
+    post:
+      tags: [grants]
+      operationId: createGrant
+      summary: Create a read grant for a rendition of a file
+      description: >-
+        The grant is an address of file manager, not of the provider. It works for one file
+        and one rendition, expires, can have a maximum number of uses and can be revoked.
+      security: [{bearer: ['grants:create']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GrantCreate' }
+            examples: { audio: {value: {rendition: audio, expires_in_seconds: 21600}} }
+      responses:
+        '201':
+          description: Created. The address is returned only here.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Grant' }
+              examples:
+                audio:
+                  value:
+                    uuid: b1411949-95d0-42b9-a668-f39d675b0a9e
+                    file_uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                    rendition: audio
+                    url: 'https://files.example.org/v1/content/l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8'
+                    expires_at: '2026-12-11T15:00:01.000Z'
+                    max_uses: null
+                    uses: 0
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '501': { $ref: '#/components/responses/NotSupported' }
+  '/v1/grants/{uuid}':
+    parameters: [{$ref: '#/components/parameters/GrantUuid'}]
+    delete:
+      tags: [grants]
+      operationId: revokeGrant
+      summary: Revoke a read grant
+      security: [{bearer: ['grants:create']}]
+      responses:
+        '204': { description: Revoked; the address stops working at once. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/content/{token}':
+    get:
+      tags: [grants]
+      operationId: redeemGrant
+      summary: Read the content a grant gives access to
+      description: >-
+        The only route without a bearer credential: the token is the credential. It checks
+        the grant, notes the use and redirects to an address of the provider signed for a
+        few minutes, and ranges are asked of the address it redirects to. When the provider
+        cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token
+        authentication), the content is streamed from the provider instead.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: The token of the read grant.
+          schema: { type: string }
+          example: l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8
+      responses:
+        '200':
+          description: The content, streamed from a provider that cannot sign an address.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '302':
+          description: Redirection to the content.
+          headers:
+            Location:
+              description: 'Address of the provider, valid for `READ_URL_SECONDS`.'
+              schema: { type: string, format: uri }
+        '404':
+          description: No grant has this token.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                unknown:
+                  value:
+                    type: 'https://files.example.org/problems/not-found'
+                    title: Not found
+                    status: 404
+                    detail: No read grant with this token.
+                    code: not_found
+        '410':
+          description: 'The grant has expired, was revoked or has no uses left.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                expired:
+                  value:
+                    type: 'https://files.example.org/problems/grant-gone'
+                    title: Read grant no longer valid
+                    status: 410
+                    detail: 'The read grant expired at 2026-12-11T15:00:01.000Z.'
+                    code: grant_expired
+                revoked:
+                  value:
+                    type: 'https://files.example.org/problems/grant-gone'
+                    title: Read grant no longer valid
+                    status: 410
+                    detail: The read grant was revoked.
+                    code: grant_revoked
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/providers/{provider}/webhooks/{library}':
+    post:
+      tags: [webhooks]
+      operationId: receiveProviderWebhook
+      summary: Notice of a provider about a library
+      description: >-
+        A notice is a hint. Its signature is checked, a repeated one is dropped by its
+        identifier, and the state is then read from the provider before anything is
+        published. The body is whatever the provider sends.
+      security: [{providerSignature: []}]
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          description: Name of the provider module.
+          schema: { type: string }
+          example: bunny-stream
+        - name: library
+          in: path
+          required: true
+          description: Identifier the provider gives the library.
+          schema: { type: string }
+          example: '100001'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+            examples:
+              contentReady:
+                value:
+                  reference: ntf-000123
+                  kind: content_ready
+                  video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b
+      responses:
+        '202':
+          description: Accepted and queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accepted]
+                properties:
+                  accepted: { type: boolean }
+                  duplicate: { type: boolean, description: True when the notice had already been received. }
+              examples: { accepted: {value: {accepted: true, duplicate: false}} }
+        '401':
+          description: The signature is missing or does not match.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                badSignature:
+                  value:
+                    type: 'https://files.example.org/problems/invalid-signature'
+                    title: Invalid signature
+                    status: 401
+                    detail: The signature of the notice does not match its body.
+                    code: invalid_signature
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '501': { $ref: '#/components/responses/NotSupported' }
+  '/v1/uploads/{token}':
+    put:
+      tags: [files]
+      operationId: receiveUpload
+      summary: Send the content of a file through the service
+      description: >-
+        The upload grant of a provider that cannot sign one points here: local disk,
+        WebDAV and Bunny Storage. The body is the content, sent raw with its media type,
+        and is passed on to the provider as it arrives, never stored on the service. The
+        token of the grant is the credential, and it works once.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: The token of the upload grant.
+          schema: { type: string }
+          example: KzU8htGI_tTSL3YE1imnHNKgU9bHLbSBzjVEonoPPV4
+      requestBody:
+        required: true
+        content:
+          '*/*':
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: The content arrived and the file is available.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [uuid, status]
+                properties:
+                  uuid: { type: string, format: uuid }
+                  status: { type: string, enum: [available] }
+              examples: { available: {value: {uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, status: available}} }
+        '404':
+          description: No pending upload has this token, or it expired.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413':
+          description: The content is larger than `PROXY_UPLOAD_MAX_BYTES`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: The body was not sent raw.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  '/v1/tasks/{uuid}':
+    parameters: [{$ref: '#/components/parameters/TaskUuid'}]
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: State of a long task
+      security: [{bearer: ['operations:read']}]
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+              examples:
+                running:
+                  value:
+                    uuid: 84655405-73b4-40cc-8774-c8105ffd94ce
+                    kind: library_sync
+                    status: running
+                    progress: { total: null, done: 1000, failed: 0 }
+                    result: null
+                    created_at: '2026-12-11T08:30:00.000Z'
+                    finished_at: null
+                completed:
+                  value:
+                    uuid: 84655405-73b4-40cc-8774-c8105ffd94ce
+                    kind: library_sync
+                    status: completed
+                    progress: { total: 1016, done: 1016, failed: 0 }
+                    result: { created: 12, updated: 3, deleted: 1 }
+                    created_at: '2026-12-11T08:30:00.000Z'
+                    finished_at: '2026-12-11T08:30:12.000Z'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /v1/operations/queue:
+    get:
+      tags: [operations]
+      operationId: getQueue
+      summary: 'Work waiting and in progress, by job type'
+      security: [{bearer: ['operations:read']}]
+      responses:
+        '200':
+          description: One entry per job type.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueueStatus' }
+              examples:
+                busy:
+                  value:
+                    types:
+                      - type: PROVIDER_NOTIFICATION
+                        pending: 4
+                        processing: 2
+                        retrying: 0
+                        failed: 0
+                        oldest_pending_seconds: 3
+                      - type: UPLOAD_VERIFICATION
+                        pending: 1
+                        processing: 0
+                        retrying: 0
+                        failed: 0
+                        oldest_pending_seconds: 45
+                      - type: LIBRARY_SYNC_PAGE
+                        pending: 0
+                        processing: 1
+                        retrying: 0
+                        failed: 0
+                        oldest_pending_seconds: 0
+                      - type: RETENTION_CLEANUP
+                        pending: 0
+                        processing: 0
+                        retrying: 0
+                        failed: 0
+                        oldest_pending_seconds: 0
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /v1/operations/metrics:
+    get:
+      tags: [operations]
+      operationId: getMetrics
+      summary: Metrics of the service
+      description: >-
+        The figures of the messaging library plus those of the queue and of what the service
+        drives. `text/plain` gives the same in the Prometheus text format.
+      security: [{bearer: ['operations:read']}]
+      responses:
+        '200':
+          description: The metrics.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Metrics' }
+              examples:
+                sample:
+                  value:
+                    messaging:
+                      window_seconds: 3600
+                      published: 1840
+                      consumed: 1795
+                      retried: 3
+                      dead_lettered: 0
+                      reconnections: 0
+                    queue: { pending: 5, processing: 3, failed: 0 }
+                    provider_calls: [{provider: bunny-stream, total: 2310, failed: 4, average_ms: 182}]
+                    grants: { created: 312, redeemed: 498, refused: 2 }
+            text/plain:
+              schema: { type: string }
+              examples:
+                prometheus:
+                  value: |
+                    file_manager_messages_published_total 1840
+                    file_manager_queue_pending{type="PROVIDER_NOTIFICATION"} 4
+                    file_manager_provider_calls_total{provider="bunny-stream"} 2310
+                    file_manager_grants_redeemed_total 498
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /health/live:
+    get:
+      tags: [operations]
+      operationId: getLiveness
+      summary: The process is up
+      security: []
+      responses:
+        '200':
+          description: Alive.
+          content:
+            application/json: { schema: {$ref: '#/components/schemas/Health'}, examples: {ok: {value: {status: ok}}} }
+  /health/ready:
+    get:
+      tags: [operations]
+      operationId: getReadiness
+      summary: The process can serve
+      security: []
+      responses:
+        '200':
+          description: Every dependency is reachable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              examples: { ok: {value: {status: ok, checks: {database: ok, broker: ok}}} }
+        '503':
+          description: A dependency is not reachable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              examples: { down: {value: {status: unavailable, checks: {database: ok, broker: unavailable}}} }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: |
+        `Authorization: Bearer` with a service key (random, stored only as its SHA-256 fingerprint, with an expiry date) or a JWT of the configured OpenID issuer. Both give an identity with scopes; each operation lists the scopes it asks for.
+
+        - `files:read`: read libraries, files, folders and attachments.
+        - `files:write`: create and change files and folders.
+        - `files:delete`: delete files and folders.
+        - `attachments:write`: store and remove attachments.
+        - `grants:create`: create and revoke read grants.
+        - `libraries:admin`: register, change, synchronise and remove libraries, and set their credentials.
+        - `operations:read`: read long tasks, the queue and the metrics.
+    providerSignature:
+      type: apiKey
+      in: header
+      name: X-Webhook-Signature
+      description: >-
+        HMAC-SHA256 of the body exactly as it arrived, with the signing secret of the
+        library, compared in constant time. Each provider module declares the header it
+        uses; this is the default name.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Size of the page.
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      example: 50
+    Cursor:
+      name: cursor
+      in: query
+      description: The `next_cursor` of the previous page.
+      schema: { type: string }
+      example: eyJhZnRlciI6IjBkMGY0YThlIn0
+    Library:
+      name: library
+      in: path
+      required: true
+      description: 'The library, as `<provider>:<external_id>`.'
+      schema: { type: string, pattern: '^[a-z0-9-]+:.+$' }
+      example: 'bunny-stream:100001'
+    FileUuid:
+      name: uuid
+      in: path
+      required: true
+      description: The `uuid` of the file.
+      schema: { type: string, format: uuid }
+      example: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+    GrantUuid:
+      name: uuid
+      in: path
+      required: true
+      description: The `uuid` of the read grant.
+      schema: { type: string, format: uuid }
+      example: b1411949-95d0-42b9-a668-f39d675b0a9e
+    TaskUuid:
+      name: uuid
+      in: path
+      required: true
+      description: The `uuid` of the task.
+      schema: { type: string, format: uuid }
+      example: 84655405-73b4-40cc-8774-c8105ffd94ce
+    AttachmentKind:
+      name: kind
+      in: path
+      required: true
+      description: Class of the attachment.
+      schema: { type: string }
+      example: caption
+    AttachmentKey:
+      name: key
+      in: path
+      required: true
+      description: Key of the attachment inside the file and the class.
+      schema: { type: string }
+      example: es-auto
+    Include:
+      name: include
+      in: query
+      description: Comma-separated extras to return with each file.
+      schema: { type: array, items: {type: string, enum: [renditions, attachments]} }
+      style: form
+      explode: false
+      example: [renditions, attachments]
+    IfMatch:
+      name: If-Match
+      in: header
+      description: Go on only if the attachment exists and its `ETag` is this one.
+      schema: { type: string }
+      example: '"3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776"'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      description: '`*`: go on only if the attachment does not exist.'
+      schema: { type: string, const: '*' }
+      example: '*'
+  responses:
+    Invalid:
+      description: The request does not match the contract. Whatever is not in the schema is rejected.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            invalid:
+              value:
+                type: 'https://files.example.org/problems/invalid-request'
+                title: Invalid request
+                status: 400
+                detail: name is required.
+                code: invalid_request
+    Unauthorized:
+      description: 'The credential is missing, unknown or expired.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            unauthorized:
+              value:
+                type: 'https://files.example.org/problems/unauthorized'
+                title: Unauthorized
+                status: 401
+                detail: The bearer token is missing or not valid.
+                code: unauthorized
+    Forbidden:
+      description: 'The identity lacks the scope of the operation, or the object is outside what it may see.'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            forbidden:
+              value:
+                type: 'https://files.example.org/problems/forbidden'
+                title: Forbidden
+                status: 403
+                detail: 'The key has no access to the library bunny-stream:100001.'
+                code: library_out_of_scope
+    NotFound:
+      description: There is no such object.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            notFound:
+              value:
+                type: 'https://files.example.org/problems/not-found'
+                title: Not found
+                status: 404
+                detail: No file 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e.
+                code: not_found
+    RateLimited:
+      description: Too many requests from this identity on this route.
+      headers: { Retry-After: {description: Seconds to wait before asking again., schema: {type: integer}} }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            rateLimited:
+              value:
+                type: 'https://files.example.org/problems/rate-limited'
+                title: Too many requests
+                status: 429
+                detail: The limit of this route is 120 requests a minute for this identity.
+                code: rate_limited
+    NotSupported:
+      description: The provider of the library cannot do this.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            notSupported:
+              value:
+                type: 'https://files.example.org/problems/not-supported'
+                title: Not supported by the provider
+                status: 501
+                detail: The provider bunny-storage has no capability direct_upload.
+                code: capability_not_supported
+    PreconditionFailed:
+      description: The condition of `If-Match` or `If-None-Match` does not hold.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            preconditionFailed:
+              value:
+                type: 'https://files.example.org/problems/precondition-failed'
+                title: Precondition failed
+                status: 412
+                detail: The attachment caption/es already exists.
+                code: precondition_failed
+    Conflict:
+      description: The state of the object does not allow the operation.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            conflict:
+              value:
+                type: 'https://files.example.org/problems/conflict'
+                title: Conflict
+                status: 409
+                detail: 'The library bunny-stream:100001 is already registered.'
+                code: conflict
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      description: Error body. It never carries a stack trace or internal data.
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string, description: Stable machine-readable code. }
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        checks: { type: object, additionalProperties: {type: string, enum: [ok, unavailable]} }
+    QueueStatus:
+      type: object
+      required: [types]
+      properties:
+        types:
+          type: array
+          items:
+            type: object
+            required: [type, pending, processing, retrying, failed, oldest_pending_seconds]
+            properties:
+              type: { type: string, description: Job type. }
+              pending: { type: integer }
+              processing: { type: integer }
+              retrying: { type: integer }
+              failed: { type: integer }
+              oldest_pending_seconds: { type: integer }
+    MessagingMetrics:
+      type: object
+      required: [window_seconds, published, consumed, retried, dead_lettered, reconnections]
+      description: 'Figures of the messaging library, from `resilientmq.metric_events`.'
+      properties:
+        window_seconds: { type: integer, description: Period the figures cover. }
+        published: { type: integer }
+        consumed: { type: integer }
+        retried: { type: integer }
+        dead_lettered: { type: integer }
+        reconnections: { type: integer }
+    LibraryReference:
+      type: object
+      required: [provider, external_id]
+      description: A library is named by its provider and its identifier in it.
+      properties:
+        provider: { type: string, description: Name of the provider module. }
+        external_id: { type: string, description: Identifier the provider gives the library. }
+    File:
+      type: object
+      required: [uuid, library, name, media_type, status]
+      properties:
+        uuid: { type: string, format: uuid }
+        library: { $ref: '#/components/schemas/LibraryReference' }
+        folder: { type: [string, 'null'], description: Path of the folder inside the library. }
+        name: { type: string }
+        media_type: { type: string, description: 'Media type of the content, for example `video/mp4`.' }
+        size_bytes: { type: [integer, 'null'] }
+        duration_seconds: { type: [number, 'null'] }
+        languages: { type: array, items: {type: string}, maxItems: 16, description: 'Languages of the content as BCP 47 tags, the main one first. Empty when not known.' }
+        status: { type: string, enum: [pending, available] }
+        metadata:
+          type: object
+          additionalProperties: { type: string, maxLength: 1024 }
+          maxProperties: 64
+          description: 'Key and value pairs set by whoever manages the file. At most 64 pairs and 4 KiB in total.'
+        sha256: { type: [string, 'null'], description: 'Fingerprint of the content, when the provider gives it.' }
+        provider:
+          type: object
+          additionalProperties: true
+          description: 'Whatever the provider module wants to show about the file. Opaque: a client can ignore it.'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        renditions:
+          type: array
+          description: 'Only when asked for with `include`. Read from the provider at that moment; renditions are not stored.'
+          items: { $ref: '#/components/schemas/Rendition' }
+        attachments:
+          type: array
+          description: Only when asked for with `include`.
+          items: { $ref: '#/components/schemas/Attachment' }
+    Rendition:
+      type: object
+      required: [key, kind, has_audio, has_video]
+      description: A version of the content the provider offers.
+      properties:
+        key: { type: string, description: Name of the rendition inside the file. }
+        kind: { type: string, enum: [original, video, audio] }
+        media_type: { type: string }
+        has_audio: { type: boolean }
+        has_video: { type: boolean }
+        size_bytes: { type: [integer, 'null'] }
+    Attachment:
+      type: object
+      required: [kind, key, origin]
+      description: The record of an attachment. Its content is at the provider.
+      properties:
+        kind: { type: string, description: 'Class of the attachment, for example `caption` or `thumbnail`.' }
+        key: { type: string, description: Unique inside the file and the class. }
+        label: { type: [string, 'null'] }
+        language: { type: [string, 'null'], description: 'BCP 47 tag, or `mul` when it mixes several languages.' }
+        origin:
+          type: string
+          description: 'Who produced it: a person or an automatic process.'
+          enum: [manual, generated]
+        sha256: { type: string, description: Fingerprint of the content., pattern: '^[0-9a-f]{64}$' }
+        media_type: { type: string }
+        size_bytes: { type: integer }
+        updated_at: { type: string, format: date-time }
+    Capability:
+      type: string
+      enum:
+        - direct_upload
+        - resumable_upload
+        - signed_urls
+        - renditions
+        - attachments
+        - webhooks
+        - batch_delete
+        - copy_from_url
+        - listing
+    Provider:
+      type: object
+      required: [provider, title, capabilities, credentials]
+      properties:
+        provider: { type: string, description: 'Name of the module, as used in the libraries.' }
+        title: { type: string }
+        capabilities: { type: array, items: {$ref: '#/components/schemas/Capability'} }
+        credentials:
+          type: array
+          description: Names of the credentials a library of this provider asks for.
+          items: { type: string }
+    CredentialsStatus:
+      type: object
+      required: [fields]
+      description: What can be known about the credentials of a library. The credentials themselves are never returned.
+      properties:
+        fields:
+          type: array
+          items:
+            type: object
+            required: [name, source, set_at]
+            properties:
+              name: { type: string, description: Name of the credential. }
+              source:
+                type: string
+                description: Whether a value was given or a reference to the secret store.
+                enum: [value, reference]
+              set_at: { type: string, format: date-time }
+              last4: { type: [string, 'null'], description: Last four characters of a value; null for a reference. }
+    Library:
+      type: object
+      required: [provider, external_id, name, capabilities, credentials]
+      properties:
+        provider: { type: string, description: Name of the provider module. }
+        external_id: { type: string, description: Identifier the provider gives the library. }
+        name: { type: string }
+        settings:
+          type: object
+          additionalProperties: true
+          description: Settings of the provider module for this library. Never a credential.
+        capabilities: { type: array, items: {$ref: '#/components/schemas/Capability'} }
+        credentials: { $ref: '#/components/schemas/CredentialsStatus' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    LibraryRegistration:
+      type: object
+      required: [provider, external_id, name]
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+        name: { type: string }
+        settings: { type: object, additionalProperties: true }
+    LibraryUpdate:
+      type: object
+      properties: { name: {type: string}, settings: {type: object, additionalProperties: true} }
+    CredentialsWrite:
+      type: object
+      required: [credentials]
+      properties:
+        credentials:
+          type: object
+          additionalProperties: { type: string, writeOnly: true }
+          description: >-
+            One entry per credential of the provider module. Each one is a reference to a
+            secret already in the secret store (`secret:<name>`) or the value itself, which
+            is then kept in the secret store.
+    FileCreate:
+      type: object
+      required: [name, media_type]
+      properties:
+        name: { type: string }
+        media_type: { type: string }
+        size_bytes: { type: integer, description: 'Size of the content that will be uploaded, when known.' }
+        folder: { type: [string, 'null'] }
+        languages: { type: array, items: {type: string}, maxItems: 16, description: 'Languages of the content as BCP 47 tags, the main one first. Empty when not known.' }
+        metadata:
+          type: object
+          additionalProperties: { type: string, maxLength: 1024 }
+          maxProperties: 64
+          description: 'Key and value pairs set by whoever manages the file. At most 64 pairs and 4 KiB in total.'
+        source_url:
+          type: string
+          description: Copy the content from this HTTPS address instead of uploading it (capability `copy_from_url`).
+          format: uri
+          pattern: '^https://'
+    Upload:
+      type: object
+      required: [protocol, url, expires_at]
+      description: >-
+        Upload grant: permission to send the content straight to the provider. It is
+        computed on the server and expires; the credential of the provider never reaches the
+        client.
+      properties:
+        protocol: { type: string, description: How the content is sent., enum: [tus, put, multipart] }
+        url: { type: string, description: Where the client sends the content., format: uri }
+        headers:
+          type: object
+          additionalProperties: { type: string }
+          description: >-
+            Headers the client sends with the upload, as the provider module computed them.
+            They stop working at `expires_at`.
+        expires_at: { type: string, format: date-time }
+    FileCreated:
+      type: object
+      required: [file, upload]
+      properties:
+        file: { $ref: '#/components/schemas/File' }
+        upload:
+          description: Null when the content is copied from `source_url`.
+          oneOf: [{$ref: '#/components/schemas/Upload'}, {type: 'null'}]
+    FileUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        folder: { type: [string, 'null'] }
+        languages: { type: array, items: {type: string}, maxItems: 16, description: 'Languages of the content as BCP 47 tags, the main one first. Empty when not known.' }
+        metadata:
+          type: object
+          additionalProperties: { type: string, maxLength: 1024 }
+          maxProperties: 64
+          description: 'Replaces the metadata of the file. At most 64 pairs and 4 KiB in total.'
+    Folder:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string, description: Path inside the library; it is the identity of the folder. }
+        files: { type: integer, description: Files directly inside. }
+    AttachmentWrite:
+      type: object
+      required: [media_type, content]
+      properties:
+        label: { type: [string, 'null'] }
+        language: { type: [string, 'null'], description: 'BCP 47 tag, or `mul` when it mixes several languages.' }
+        origin: { type: string, enum: [manual, generated], default: manual }
+        media_type: { type: string }
+        content: { type: string, description: The content of the attachment. }
+        encoding: { type: string, description: How `content` is written., enum: [utf-8, base64], default: utf-8 }
+    AttachmentBatchItem:
+      allOf:
+        - { $ref: '#/components/schemas/AttachmentWrite' }
+        - type: object
+          required: [kind, key]
+          properties:
+            kind: { type: string }
+            key: { type: string }
+            if_match:
+              type: string
+              description: 'Same meaning as the `If-Match` header: the fingerprint the stored attachment must have.'
+            if_none_match: { type: string, description: Same meaning as the `If-None-Match` header., const: '*' }
+    GrantCreate:
+      type: object
+      properties:
+        rendition: { type: string, description: Key of the rendition to read; the original when left out. }
+        expires_in_seconds: { type: integer, description: At most `READ_GRANT_MAX_SECONDS`., minimum: 60 }
+        max_uses: { type: [integer, 'null'], description: Null for no limit. }
+    Grant:
+      type: object
+      required: [uuid, file_uuid, rendition, url, expires_at, uses]
+      properties:
+        uuid: { type: string, format: uuid }
+        file_uuid: { type: string, format: uuid }
+        rendition: { type: string }
+        url:
+          type: string
+          description: 'The read grant. Returned only here: the service keeps just the fingerprint of the token.'
+          format: uri
+        expires_at: { type: string, format: date-time }
+        max_uses: { type: [integer, 'null'] }
+        uses: { type: integer }
+    Task:
+      type: object
+      required: [uuid, kind, status, progress, created_at]
+      description: Work too long to finish inside the call.
+      properties:
+        uuid: { type: string, format: uuid }
+        kind: { type: string, enum: [library_sync, batch_update, batch_delete] }
+        status: { type: string, enum: [queued, running, completed, failed] }
+        progress:
+          type: object
+          required: [done, failed]
+          properties: { total: {type: [integer, 'null']}, done: {type: integer}, failed: {type: integer} }
+        result:
+          type: [object, 'null']
+          additionalProperties: true
+          description: Summary once the task has finished.
+        created_at: { type: string, format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+    BatchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [uuid, status]
+            properties:
+              uuid: { type: string, format: uuid }
+              status: { type: string, enum: [updated, deleted, not_found, rejected] }
+              code: { type: string, description: Why it was rejected. }
+    Metrics:
+      type: object
+      required: [messaging, queue, provider_calls]
+      properties:
+        messaging: { $ref: '#/components/schemas/MessagingMetrics' }
+        queue:
+          type: object
+          properties: { pending: {type: integer}, processing: {type: integer}, failed: {type: integer} }
+        provider_calls:
+          type: array
+          description: 'Calls to each provider in the period, from `operations.webservice_log`.'
+          items:
+            type: object
+            required: [provider, total, failed, average_ms]
+            properties:
+              provider: { type: string }
+              total: { type: integer }
+              failed: { type: integer }
+              average_ms: { type: integer }
+        grants:
+          type: object
+          properties: { created: {type: integer}, redeemed: {type: integer}, refused: {type: integer} }

@@ -30,8 +30,8 @@ export class LibrariesController {
      */
     @Get("libraries")
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity): Promise<{ items: Record<string, unknown>[] }> {
-        return { items: await this.libraries.list(identity) };
+    public async list(@CurrentIdentity() identity: Identity): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
+        return { items: await this.libraries.list(identity), next_cursor: null };
     }
 
     /**

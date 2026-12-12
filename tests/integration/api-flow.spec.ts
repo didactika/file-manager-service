@@ -70,7 +70,7 @@ describe("the API with the local provider", () => {
         await registerLibrary();
 
         expect((await request("GET", "/v1/libraries/local:media", keys["other-library"]!)).status).toBe(404);
-        expect((await request("GET", "/v1/libraries", keys["other-library"]!)).body).toEqual({ items: [] });
+        expect((await request("GET", "/v1/libraries", keys["other-library"]!)).body).toEqual({ items: [], next_cursor: null });
     });
 
     it("rejects a body with fields the contract does not have", async () => {
@@ -177,15 +177,15 @@ describe("the API with the local provider", () => {
         expect((await outboxEvents(app)).filter((event) => event.name.startsWith("attachment_")).map((event) => event.name)).toEqual(["attachment_stored", "attachment_stored", "attachment_removed"]);
     });
 
-    it("stores a batch of attachments or none when a condition fails", async () => {
+    it("stores a batch of attachments and reports the items whose condition fails", async () => {
         await registerLibrary();
 
         const { uuid } = await uploadFile(Buffer.from("x"));
         const item = (key: string) => ({ kind: "caption", key, media_type: "text/vtt", content: "WEBVTT\n", if_none_match: "*" });
 
         expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("es"), item("en")] })).status).toBe(200);
-        expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("fr"), item("es")] })).status).toBe(412);
-        expect(((await request("GET", `/v1/files/${uuid}/attachments`, keys.reader!)).body as { items: unknown[] }).items).toHaveLength(2);
+        expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("fr"), item("es")] })).body).toEqual({ results: [expect.objectContaining({ key: "fr", status: "stored" }), { kind: "caption", key: "es", status: "precondition_failed" }] });
+        expect(((await request("GET", `/v1/files/${uuid}/attachments`, keys.reader!)).body as { items: unknown[] }).items).toHaveLength(3);
     });
 
     it("lists files newest first, page by page, with filters", async () => {
@@ -226,7 +226,7 @@ describe("the API with the local provider", () => {
         await uploadFile(Buffer.from("x"), { folder: "courses/2026" });
 
         expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "empty" })).status).toBe(201);
-        expect((await request("GET", "/v1/libraries/local:media/folders", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }, { path: "empty", files: 0 }] });
+        expect((await request("GET", "/v1/libraries/local:media/folders", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }, { path: "empty", files: 0 }], next_cursor: null });
         expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses", keys.admin!)).status).toBe(409);
         expect((await request("DELETE", "/v1/libraries/local:media/folders?path=empty", keys.admin!)).status).toBe(204);
     });

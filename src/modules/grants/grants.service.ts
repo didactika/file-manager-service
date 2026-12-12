@@ -126,9 +126,12 @@ export class GrantsService {
         if (!grant) throw ProblemError.notFound("Grant");
 
         if (counted === 0) {
-            this.audit.record({ subject: "grant", action: "redeem_grant", target: "grant", targetUuid: grant.uuid, result: "gone" });
+            const reason = grant.revokedAt ? "grant_revoked" : grant.expiresAt <= new Date() ? "grant_expired" : "grant_exhausted";
+            const details = { grant_revoked: "The read grant was revoked.", grant_expired: `The read grant expired at ${grant.expiresAt.toISOString()}.`, grant_exhausted: "The read grant has no uses left." };
 
-            throw new ProblemError(410, "grant_gone", "The grant has expired, was revoked or has no uses left.");
+            this.audit.record({ subject: "grant", action: "redeem_grant", target: "grant", targetUuid: grant.uuid, result: reason });
+
+            throw new ProblemError(410, reason, details[reason]);
         }
 
         this.audit.record({ subject: "grant", action: "redeem_grant", target: "grant", targetUuid: grant.uuid, result: "ok" });

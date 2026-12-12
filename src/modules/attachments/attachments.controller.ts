@@ -27,23 +27,24 @@ export class AttachmentsController {
      */
     @Get()
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string): Promise<{ items: Record<string, unknown>[] }> {
-        return { items: await this.attachments.list(identity, uuid) };
+    public async list(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
+        return { items: await this.attachments.list(identity, uuid), next_cursor: null };
     }
 
     /**
-     * Stores several attachments of a file at once.
+     * Stores several attachments of a file at once; an item whose condition
+     * fails is reported and the others are stored.
      *
      * @param identity - The caller.
      * @param uuid - The file.
      * @param body - The attachments.
-     * @returns Their sheets.
+     * @returns The outcome of each item.
      */
     @Post("batch")
     @HttpCode(200)
     @RequireScope("attachments:write")
-    public async batch(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string, @Body() body: unknown): Promise<{ items: Record<string, unknown>[] }> {
-        return { items: await this.attachments.batch(identity, uuid, AttachmentBatchSchema.parse(body)) };
+    public async batch(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string, @Body() body: unknown): Promise<{ results: Record<string, unknown>[] }> {
+        return { results: await this.attachments.batch(identity, uuid, AttachmentBatchSchema.parse(body)) };
     }
 
     /**

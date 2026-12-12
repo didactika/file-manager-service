@@ -20,8 +20,8 @@ export class FoldersController {
      */
     @Get()
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Param("library") library: string): Promise<{ items: { path: string; files: number }[] }> {
-        return { items: await this.folders.list(identity, library) };
+    public async list(@CurrentIdentity() identity: Identity, @Param("library") library: string): Promise<{ items: { path: string; files: number }[]; next_cursor: null }> {
+        return { items: await this.folders.list(identity, library), next_cursor: null };
     }
 
     /**

@@ -117,13 +117,13 @@ export class AttachmentsService {
 
     /**
      * Stores several attachments of one file with one write per item at the
-     * provider and one transaction here. Every condition is checked first: if
-     * one fails, nothing is written.
+     * provider and one transaction here. An item whose condition fails is not
+     * written and is reported as `precondition_failed`; the others are stored.
      *
      * @param identity - The caller.
      * @param uuid - The file.
      * @param body - The attachments.
-     * @returns The sheets.
+     * @returns The outcome of each item, in order.
      */
     public async batch(identity: Identity, uuid: string, body: z.infer<typeof AttachmentBatchSchema>): Promise<Record<string, unknown>[]> {
         const file = await this.files.find(identity, uuid);
@@ -137,11 +137,21 @@ export class AttachmentsService {
             keys.add(id);
         }
 
-        const results = await this.write(file, body.items, true);
+        const current = await this.prisma.attachment.findMany({ where: { fileId: file.id, OR: body.items.map((item) => ({ kind: item.kind, key: item.key })) } });
+        const byId = new Map(current.map((row) => [`${row.kind}/${row.key}`, row]));
+        const passes = body.items.filter((item) => AttachmentsService.conditionHolds(byId.get(`${item.kind}/${item.key}`), item.if_match, item.if_none_match));
+        const stored = await this.write(file, passes, false);
+        const byStored = new Map(stored.map((one) => [`${one.attachment.kind}/${one.attachment.key}`, one.attachment]));
 
         this.audit.record({ subject: identity.subject, action: "put_attachments", target: "attachments", targetUuid: uuid, result: "ok" });
 
-        return results.map((one) => FileMapper.attachmentToApi(one.attachment));
+        return body.items.map((item) => {
+            const attachment = byStored.get(`${item.kind}/${item.key}`);
+
+            return attachment
+                ? { kind: item.kind, key: item.key, status: "stored", ...(attachment.sha256 ? { sha256: attachment.sha256 } : {}) }
+                : { kind: item.kind, key: item.key, status: "precondition_failed" };
+        });
     }
 
     /**
@@ -170,6 +180,21 @@ export class AttachmentsService {
     }
 
     /**
+     * Whether the condition of a write holds for the attachment stored now.
+     *
+     * @param current - The attachment stored now, if any.
+     * @param ifMatch - The fingerprint it must have.
+     * @param ifNoneMatch - `*` when it must not exist.
+     * @returns Whether the write may go on.
+     */
+    private static conditionHolds(current: Attachment | undefined, ifMatch: string | undefined, ifNoneMatch: string | undefined): boolean {
+        if (ifNoneMatch === "*" && current) return false;
+        if (ifMatch && (!current || current.sha256 !== ifMatch.replaceAll('"', ""))) return false;
+
+        return true;
+    }
+
+    /**
      * Checks the conditions of every item, writes the contents at the provider and
      * saves the sheets with their facts in one transaction.
      *
@@ -191,9 +216,8 @@ export class AttachmentsService {
 
             if (content.length > ATTACHMENT_MAX_BYTES) throw ProblemError.unprocessable("attachment_too_large", `${item.kind}/${item.key} is larger than 5 MiB.`);
 
-            if (checked) {
-                if (item.if_none_match === "*" && current) throw ProblemError.preconditionFailed(`${item.kind}/${item.key} already exists.`);
-                if (item.if_match && (!current || current.sha256 !== item.if_match.replaceAll('"', ""))) throw ProblemError.preconditionFailed(`${item.kind}/${item.key} has changed or does not exist.`);
+            if (checked && !AttachmentsService.conditionHolds(current, item.if_match, item.if_none_match)) {
+                throw ProblemError.preconditionFailed(`${item.kind}/${item.key} does not meet the condition of the request.`);
             }
 
             return { item, content, current, sha256: HashUtils.sha256(content) };

@@ -1,0 +1,604 @@
+asyncapi: 3.0.0
+info:
+  title: File manager messages
+  version: 1.0.0
+  description: |
+    Message contract of file manager. It publishes facts about its libraries, files and
+    attachments, **consumes no message** and **sends no order**: everything is asked of it
+    through its API, and it asks nothing of anybody.
+
+    **Only domain events.** A *domain event* is a fact that has already happened in a service,
+    and only that service publishes it. Every message here is one and is tagged `event`.
+
+    **Naming.** The type of a message is its routing key on a topic exchange:
+    `<EVENT_NAMESPACE>.<name>`, where the namespace is the one of the service that owns the
+    message. `EVENT_NAMESPACE` is a setting; this document uses the default `file-manager`. The
+    exchange is the `EVENT_EXCHANGE` setting (`events` here). Queues bind the exact keys they
+    handle, never wildcards.
+
+    **Envelope.** `uuid` and `fired_at` at the root, then domain objects in snake_case. No
+    internal database identifier ever travels, and every identifier that is a uuid is called
+    `uuid`.
+
+    **Tracing.** A fact is followed by the identity it carries: `file.uuid` and its `library`,
+    and `task.uuid` for work that was asked for as a task.
+
+    **Facts, not instructions.** An event tells what happened to a library, a file or an
+    attachment. It tells nobody what to do with it, and it carries no concept of a concrete
+    provider: a library is named by its provider and its identifier in it.
+
+    **Light events.** An event carries the identity and what changed, not copies. `file_updated`
+    carries only the fields that changed and `file_deleted` only the library and the `uuid`.
+    `file_available` carries the sheet of the file, a summary of at most 16 renditions and the
+    sheets of its attachments, never their content or their fingerprint. The metadata of a file
+    are at most 64 pairs and 4 KiB in total.
+
+    **Languages.** A file has `languages`: a list of BCP 47 tags whose first item is the main
+    language, empty when they are not known. An attachment has one `language`, which can be
+    `mul` when it mixes several.
+
+    **No secrets.** No message carries a credential of a storage provider or an address signed
+    by one. To read the content of a file a consumer asks the API for a read grant, which
+    expires and can be revoked.
+
+    **Order.** No order between messages is agreed. Consumers compare `fired_at` and reach the
+    same state with any permutation.
+
+    **Bus.** File manager has its own user on the broker: it may publish only in its namespace
+    and reads no queue. The connection uses `amqps`.
+
+    Every example uses invented data.
+defaultContentType: application/json
+servers: { broker: {host: 'rabbitmq.example.org:5671', protocol: amqps, description: Example RabbitMQ broker} }
+channels:
+  libraryRegistered:
+    address: file-manager.library_registered
+    messages: { LibraryRegistered: {$ref: '#/components/messages/LibraryRegistered'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  libraryUpdated:
+    address: file-manager.library_updated
+    messages: { LibraryUpdated: {$ref: '#/components/messages/LibraryUpdated'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  libraryRemoved:
+    address: file-manager.library_removed
+    messages: { LibraryRemoved: {$ref: '#/components/messages/LibraryRemoved'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileCreated:
+    address: file-manager.file_created
+    messages: { FileCreated: {$ref: '#/components/messages/FileCreated'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileAvailable:
+    address: file-manager.file_available
+    messages: { FileAvailable: {$ref: '#/components/messages/FileAvailable'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileUpdated:
+    address: file-manager.file_updated
+    messages: { FileUpdated: {$ref: '#/components/messages/FileUpdated'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileDeleted:
+    address: file-manager.file_deleted
+    messages: { FileDeleted: {$ref: '#/components/messages/FileDeleted'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  attachmentStored:
+    address: file-manager.attachment_stored
+    messages: { AttachmentStored: {$ref: '#/components/messages/AttachmentStored'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  attachmentRemoved:
+    address: file-manager.attachment_removed
+    messages: { AttachmentRemoved: {$ref: '#/components/messages/AttachmentRemoved'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  librarySynchronised:
+    address: file-manager.library_synchronised
+    messages: { LibrarySynchronised: {$ref: '#/components/messages/LibrarySynchronised'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  notificationGenerated:
+    address: file-manager.notification_generated
+    messages: { NotificationGenerated: {$ref: '#/components/messages/NotificationGenerated'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+operations:
+  sendLibraryRegistered:
+    action: send
+    channel: { $ref: '#/channels/libraryRegistered' }
+    summary: Published when a library is registered.
+    messages: [{$ref: '#/channels/libraryRegistered/messages/LibraryRegistered'}]
+  sendLibraryUpdated:
+    action: send
+    channel: { $ref: '#/channels/libraryUpdated' }
+    summary: Published when the name or the capabilities of a library change.
+    messages: [{$ref: '#/channels/libraryUpdated/messages/LibraryUpdated'}]
+  sendLibraryRemoved:
+    action: send
+    channel: { $ref: '#/channels/libraryRemoved' }
+    summary: Published when a library is removed from the service.
+    messages: [{$ref: '#/channels/libraryRemoved/messages/LibraryRemoved'}]
+  sendFileCreated:
+    action: send
+    channel: { $ref: '#/channels/fileCreated' }
+    summary: 'Published when a file is created, before it has content.'
+    messages: [{$ref: '#/channels/fileCreated/messages/FileCreated'}]
+  sendFileAvailable:
+    action: send
+    channel: { $ref: '#/channels/fileAvailable' }
+    summary: Published when the content is at the provider and can be read.
+    description: >-
+      Follows a signed notice of the provider, or the upload verification job when the
+      provider sends none. The state is always read from the provider before publishing.
+    messages: [{$ref: '#/channels/fileAvailable/messages/FileAvailable'}]
+  sendFileUpdated:
+    action: send
+    channel: { $ref: '#/channels/fileUpdated' }
+    summary: 'Published when something of the sheet of a file changes, with only what changed.'
+    messages: [{$ref: '#/channels/fileUpdated/messages/FileUpdated'}]
+  sendFileDeleted:
+    action: send
+    channel: { $ref: '#/channels/fileDeleted' }
+    summary: Published when a file is deleted.
+    messages: [{$ref: '#/channels/fileDeleted/messages/FileDeleted'}]
+  sendAttachmentStored:
+    action: send
+    channel: { $ref: '#/channels/attachmentStored' }
+    summary: Published when an attachment is stored or replaced.
+    messages: [{$ref: '#/channels/attachmentStored/messages/AttachmentStored'}]
+  sendAttachmentRemoved:
+    action: send
+    channel: { $ref: '#/channels/attachmentRemoved' }
+    summary: Published when an attachment is removed.
+    messages: [{$ref: '#/channels/attachmentRemoved/messages/AttachmentRemoved'}]
+  sendLibrarySynchronised:
+    action: send
+    channel: { $ref: '#/channels/librarySynchronised' }
+    summary: Published when a synchronisation asked for through the API finishes.
+    description: >-
+      A synchronisation is a reconciliation on demand, never periodic. The facts of the
+      files that really differed are published on their own.
+    messages: [{$ref: '#/channels/librarySynchronised/messages/LibrarySynchronised'}]
+  sendNotificationGenerated:
+    action: send
+    channel: { $ref: '#/channels/notificationGenerated' }
+    summary: Operational alert when a queued job ends in FAILED.
+    messages: [{$ref: '#/channels/notificationGenerated/messages/NotificationGenerated'}]
+components:
+  channelBindings:
+    Topic: { amqp: {is: routingKey, exchange: {name: events, type: topic, durable: true}, bindingVersion: 0.3.0} }
+  messageBindings: {}
+  tags:
+    event:
+      name: event
+      description: 'A domain event: a fact that has already happened in a service, published only by that service.'
+  messages:
+    LibraryRegistered:
+      name: library_registered
+      title: Library registered
+      summary: A library has been registered.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - { type: object, required: [library], properties: {library: {$ref: '#/components/schemas/Library'}} }
+      examples:
+        - name: library
+          payload:
+            uuid: c6c5b378-fac2-4d82-b22b-c4fbf1069668
+            fired_at: '2026-12-11T08:00:00.000Z'
+            library:
+              provider: bunny-stream
+              external_id: '100001'
+              name: Example library
+              capabilities:
+                - direct_upload
+                - resumable_upload
+                - renditions
+                - attachments
+                - webhooks
+                - listing
+                - copy_from_url
+    LibraryUpdated:
+      name: library_updated
+      title: Library updated
+      summary: The name or the capabilities of a library have changed.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [library, changes]
+            properties:
+              library: { $ref: '#/components/schemas/LibraryReference' }
+              changes:
+                type: object
+                minProperties: 1
+                description: 'Only what changed, with its new value.'
+                properties:
+                  name: { type: string }
+                  capabilities:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - direct_upload
+                        - resumable_upload
+                        - signed_urls
+                        - renditions
+                        - attachments
+                        - webhooks
+                        - listing
+                        - batch_delete
+                        - copy_from_url
+      examples:
+        - name: renamed
+          payload:
+            uuid: 0723d178-1304-4a76-a9cf-140038e15d7a
+            fired_at: '2026-12-11T08:05:00.000Z'
+            library: { provider: bunny-stream, external_id: '100001' }
+            changes: { name: Example library 2026 }
+    LibraryRemoved:
+      name: library_removed
+      title: Library removed
+      summary: A library has been removed from the service.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [library]
+            properties: { library: {$ref: '#/components/schemas/LibraryReference'} }
+      examples:
+        - name: removed
+          payload:
+            uuid: 20f361d6-d3f9-4fdf-a5dd-ea094708f9ca
+            fired_at: '2026-12-11T18:00:00.000Z'
+            library: { provider: bunny-stream, external_id: '100001' }
+    FileCreated:
+      name: file_created
+      title: File created
+      summary: The file exists; its content has not arrived yet.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - { type: object, required: [file], properties: {file: {$ref: '#/components/schemas/FileSheet'}} }
+      examples:
+        - name: pending
+          payload:
+            uuid: 0d9c119e-d470-4f89-9157-85fbc527ba70
+            fired_at: '2026-12-11T08:58:00.000Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+              folder: courses/2026
+              name: Lesson 01
+              media_type: video/mp4
+              size_bytes: null
+              duration_seconds: null
+              languages: []
+              metadata: { unit: '01' }
+    FileAvailable:
+      name: file_available
+      title: File available
+      summary: The content is at the provider and can be read.
+      description: >-
+        Carries what a consumer needs to act without asking again: the sheet of the file, a
+        summary of its renditions and the sheets of its attachments, never their content or
+        their fingerprint. To read the content a consumer asks the API for a read grant.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, renditions, attachments]
+            properties:
+              file: { $ref: '#/components/schemas/FileSheet' }
+              renditions:
+                type: array
+                maxItems: 16
+                description: Read from the provider when the event is published.
+                items: { $ref: '#/components/schemas/RenditionSummary' }
+              attachments: { type: array, items: {$ref: '#/components/schemas/AttachmentReference'} }
+      examples:
+        - name: video
+          payload:
+            uuid: cfd7bea1-3949-4e02-915b-ff5bfaf0a869
+            fired_at: '2026-12-11T09:00:00.000Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+              folder: courses/2026
+              name: Lesson 01
+              media_type: video/mp4
+              size_bytes: 734003200
+              duration_seconds: 3605.2
+              languages: []
+              metadata: { unit: '01' }
+            renditions:
+              - { key: original, kind: original, has_audio: true, has_video: true, size_bytes: 734003200 }
+              - { key: mp4-240p, kind: video, has_audio: true, has_video: true, size_bytes: 58720256 }
+              - { key: audio, kind: audio, has_audio: true, has_video: false, size_bytes: 43253760 }
+            attachments: [{kind: thumbnail, key: default, language: null, origin: generated}]
+    FileUpdated:
+      name: file_updated
+      title: File updated
+      summary: Something of the sheet of a file has changed.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, changes]
+            properties:
+              file: { $ref: '#/components/schemas/FileReference' }
+              changes:
+                type: object
+                minProperties: 1
+                description: 'Only the fields that changed, each with its whole new value.'
+                properties:
+                  name: { type: string }
+                  folder: { type: [string, 'null'] }
+                  media_type: { type: string }
+                  size_bytes: { type: [integer, 'null'] }
+                  duration_seconds: { type: [number, 'null'] }
+                  languages: { $ref: '#/components/schemas/Languages' }
+                  metadata: { $ref: '#/components/schemas/Metadata' }
+      examples:
+        - name: languages
+          summary: The languages of the file were set
+          payload:
+            uuid: 39ce9dbf-6d13-474d-b733-92aaec49cf44
+            fired_at: '2026-12-11T09:00:40.200Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+            changes: { languages: [es] }
+        - name: moved
+          summary: New folder and new metadata
+          payload:
+            uuid: d7a0da7f-499a-49b4-8809-f43ed865cccd
+            fired_at: '2026-12-11T12:10:00.000Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+            changes: { folder: courses/2027, metadata: {unit: '01', year: '2027'} }
+    FileDeleted:
+      name: file_deleted
+      title: File deleted
+      summary: 'The file has been deleted, at the provider too.'
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - { type: object, required: [file], properties: {file: {$ref: '#/components/schemas/FileReference'}} }
+      examples:
+        - name: deleted
+          payload:
+            uuid: c9c0ccbc-efa4-4964-8a38-2834ab2f90b8
+            fired_at: '2026-12-11T09:03:09.000Z'
+            file:
+              uuid: 287c8838-4a49-47bc-9ac3-f7ef3efdd169
+              library: { provider: bunny-stream, external_id: '100001' }
+    AttachmentStored:
+      name: attachment_stored
+      title: Attachment stored
+      summary: An attachment of a file has been stored or replaced.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, attachment]
+            properties:
+              file: { $ref: '#/components/schemas/FileReference' }
+              attachment:
+                type: object
+                required: [kind, key, origin, sha256]
+                properties:
+                  kind:
+                    type: string
+                    description: 'Class of the attachment, for example `caption` or `thumbnail`.'
+                  key: { type: string, description: Unique inside the file and the kind. }
+                  language:
+                    type: [string, 'null']
+                    description: >-
+                      One BCP 47 tag, or `mul` when the attachment mixes several languages.
+                      Null when it has none.
+                  origin:
+                    type: string
+                    description: 'Who produced it: a person or an automatic process.'
+                    enum: [manual, generated]
+                  sha256: { type: string, description: Fingerprint of the content stored., pattern: '^[0-9a-f]{64}$' }
+      examples:
+        - name: stored
+          summary: An attachment of kind caption
+          payload:
+            uuid: 56c5b9a4-8c35-43b5-8a1d-a3a8a3a0135a
+            fired_at: '2026-12-11T09:02:18.300Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+            attachment:
+              kind: caption
+              key: es-auto
+              language: es
+              origin: generated
+              sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+    AttachmentRemoved:
+      name: attachment_removed
+      title: Attachment removed
+      summary: An attachment of a file has been removed.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, attachment]
+            properties:
+              file: { $ref: '#/components/schemas/FileReference' }
+              attachment: { $ref: '#/components/schemas/AttachmentReference' }
+      examples:
+        - name: removed
+          payload:
+            uuid: 53334719-ab8b-4344-a3b6-2f7027cd6632
+            fired_at: '2026-12-11T10:15:00.000Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+            attachment: { kind: caption, key: en-auto, language: en, origin: generated }
+    LibrarySynchronised:
+      name: library_synchronised
+      title: Library synchronised
+      summary: 'A synchronisation with the provider, asked for through the API, has finished.'
+      description: >-
+        The facts of each file that really differed (`file_created`, `file_available`,
+        `file_updated`, `file_deleted`) are published on their own.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [library, task, counts]
+            properties:
+              library: { $ref: '#/components/schemas/LibraryReference' }
+              task:
+                type: object
+                required: [uuid]
+                properties:
+                  uuid: { type: string, format: uuid, description: The task that did the synchronisation. }
+              counts:
+                type: object
+                required: [created, updated, deleted]
+                properties: { created: {type: integer}, updated: {type: integer}, deleted: {type: integer} }
+      examples:
+        - name: synchronised
+          payload:
+            uuid: 75eabd12-3279-43ee-86c8-91d2220be298
+            fired_at: '2026-12-11T08:30:12.000Z'
+            library: { provider: bunny-stream, external_id: '100001' }
+            task: { uuid: 84655405-73b4-40cc-8774-c8105ffd94ce }
+            counts: { created: 12, updated: 3, deleted: 1 }
+    NotificationGenerated:
+      name: notification_generated
+      title: Notification generated
+      summary: A queued job of file manager ended in FAILED.
+      tags: [{$ref: '#/components/tags/event'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [notification]
+            properties: { notification: {$ref: '#/components/schemas/Notification'} }
+      examples:
+        - name: jobFailed
+          payload:
+            uuid: d7e68b43-ff07-4470-8a5d-d7d27d27bf84
+            fired_at: '2026-12-11T09:40:02.000Z'
+            notification:
+              kind: file_manager_job_failed
+              severity: error
+              details_version: 1
+              details:
+                job_type: PROVIDER_NOTIFICATION
+                library: 'bunny-stream:100001'
+                file_uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+                reason_code: retries_exhausted
+                attempts: 5
+  schemas:
+    Envelope:
+      type: object
+      required: [uuid, fired_at]
+      properties:
+        uuid: { type: string, format: uuid, description: Identifier of this message. }
+        fired_at:
+          type: string
+          format: date-time
+          description: 'When it happened, by the database clock of the sender. ISO-8601 UTC with milliseconds.'
+    Notification:
+      type: object
+      required: [kind, severity, details_version, details]
+      description: Standard operational alert.
+      properties:
+        kind: { type: string }
+        severity: { type: string, enum: [warning, error] }
+        details_version: { type: integer }
+        details: { type: object, additionalProperties: true }
+    LibraryReference:
+      type: object
+      required: [provider, external_id]
+      description: A library is named by its provider and its identifier in it.
+      properties:
+        provider: { type: string, description: Name of the provider module. }
+        external_id: { type: string, description: Identifier the provider gives the library. }
+    FileReference:
+      type: object
+      required: [uuid, library]
+      description: Identity of a file.
+      properties: { uuid: {type: string, format: uuid}, library: {$ref: '#/components/schemas/LibraryReference'} }
+    Languages:
+      type: array
+      description: >-
+        Languages of the content, as BCP 47 tags. The first one is the main language. Empty
+        when they are not known.
+      items: { type: string }
+    Metadata:
+      type: object
+      additionalProperties: { type: string }
+      maxProperties: 64
+      description: Key and value pairs set by whoever manages the file. At most 64 pairs and 4 KiB in total.
+    FileSheet:
+      type: object
+      required: [uuid, library, name, media_type, languages, metadata]
+      description: What an event says of a file.
+      properties:
+        uuid: { type: string, format: uuid }
+        library: { $ref: '#/components/schemas/LibraryReference' }
+        folder: { type: [string, 'null'], description: Path of the folder inside the library. }
+        name: { type: string }
+        media_type: { type: string, description: 'Media type of the content, for example `video/mp4`.' }
+        size_bytes: { type: [integer, 'null'], description: Size of the content. }
+        duration_seconds: { type: [number, 'null'] }
+        languages: { $ref: '#/components/schemas/Languages' }
+        metadata: { $ref: '#/components/schemas/Metadata' }
+    RenditionSummary:
+      type: object
+      required: [key, kind, has_audio, has_video]
+      description: A version of the content the provider offers.
+      properties:
+        key: { type: string, description: Name of the rendition inside the file. }
+        kind: { type: string, enum: [original, video, audio] }
+        has_audio: { type: boolean }
+        has_video: { type: boolean }
+        size_bytes: { type: [integer, 'null'] }
+    AttachmentReference:
+      type: object
+      required: [kind, key, origin]
+      description: What an event says of an attachment. Never its content.
+      properties:
+        kind: { type: string, description: 'Class of the attachment, for example `caption` or `thumbnail`.' }
+        key: { type: string, description: Unique inside the file and the kind. }
+        language:
+          type: [string, 'null']
+          description: 'One BCP 47 tag, or `mul` when the attachment mixes several languages. Null when it has none.'
+        origin:
+          type: string
+          description: 'Who produced it: a person or an automatic process.'
+          enum: [manual, generated]
+    Library:
+      type: object
+      required: [provider, external_id, name, capabilities]
+      description: Never carries the credentials of the provider.
+      properties:
+        provider: { type: string }
+        external_id: { type: string }
+        name: { type: string }
+        capabilities:
+          type: array
+          description: What the provider module of the library can do.
+          items:
+            type: string
+            enum:
+              - direct_upload
+              - resumable_upload
+              - signed_urls
+              - renditions
+              - attachments
+              - webhooks
+              - listing
+              - batch_delete
+              - copy_from_url

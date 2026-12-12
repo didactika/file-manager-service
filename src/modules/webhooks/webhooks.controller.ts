@@ -20,7 +20,7 @@ export class WebhooksController {
      * Receives a notice.
      *
      * @param provider - The provider.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The identifier the provider gives the library.
      * @param request - The request, with its raw body.
      * @returns That the notice was accepted.
      */

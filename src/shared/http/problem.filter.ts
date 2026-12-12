@@ -95,6 +95,7 @@ export class ProblemFilter implements ExceptionFilter {
             403: "Forbidden",
             404: "Not found",
             409: "Conflict",
+            410: "Gone",
             412: "Precondition failed",
             413: "Payload too large",
             422: "Unprocessable request",

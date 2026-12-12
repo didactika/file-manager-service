@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
 import { Prisma, ProcessStatus, type ProcessQueue, type ProcessType } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import { ProcessQueueService } from "./process-queue.service";
 import RetryBackoffUtils from "../../shared/utils/retry-backoff.utils";
@@ -97,7 +98,7 @@ export abstract class BaseWorker {
      * same node are ordinary and a shared name would let one refresh the lease
      * of the other.
      */
-    protected readonly workerId = `${this.constructor.name}@${hostname()}#${process.pid}`;
+    protected readonly workerId = `${this.constructor.name}@${hostname()}#${process.pid}:${randomUUID().slice(0, 8)}`;
 
     protected constructor(protected readonly queue: ProcessQueueService) {
         this.logger = new Logger(this.constructor.name);

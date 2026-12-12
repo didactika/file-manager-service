@@ -75,7 +75,14 @@ jobs:
           context: .
           target: migrate
           tags: file-manager-service:ci-migrate
+          load: true
           cache-from: type=gha
+      - name: The migration image migrates an empty database
+        run: |
+          docker run -d --name migrate-db -e POSTGRES_PASSWORD=ci -p 127.0.0.1:5432:5432 postgres:17-alpine
+          for attempt in $(seq 1 30); do docker exec migrate-db pg_isready -U postgres && break; sleep 1; done
+          docker run --rm --read-only --tmpfs /tmp --network host -e DATABASE_URL=postgresql://postgres:ci@127.0.0.1:5432/postgres file-manager-service:ci-migrate
+          docker rm -f migrate-db
       - name: The image starts and refuses an unusable environment
         run: |
           set +e

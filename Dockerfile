@@ -21,6 +21,7 @@ FROM dependencies AS migrate
 COPY prisma.config.ts ./
 COPY src/shared/utils/database-url.utils.ts ./src/shared/utils/
 COPY src/database/prisma ./src/database/prisma
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma version > /dev/null
 USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 

@@ -39,6 +39,7 @@ services:
   worker:
     <<: *service
     command: ["node", "dist/main.worker.js"]
+    healthcheck: { disable: true }
     volumes:
       - ./secrets:/run/secrets/file-manager:ro
       - local-files:/data
@@ -46,6 +47,7 @@ services:
   publisher:
     <<: *service
     command: ["node", "dist/main.publisher.js"]
+    healthcheck: { disable: true }
     profiles: [events]
     depends_on:
       migrate:

@@ -21,22 +21,30 @@ const rewrite = (node) => Array.isArray(node) ? node.map(rewrite) : node && type
     ? Object.fromEntries(Object.entries(node).map(([key, value]) => [key, key === "$ref" && typeof value === "string" ? `contract${value}` : rewrite(value)]))
     : node;
 let examples = 0;
+const resolve = (node) => node && typeof node.$ref === "string" ? node.$ref.slice(2).split("/").reduce((at, part) => at[part], openapi) : node;
+const check = (label, media) => {
+    if (!media.schema) return;
+
+    const validate = ajv.compile(rewrite(media.schema));
+
+    for (const [name, example] of Object.entries(media.examples ?? {})) {
+        examples++;
+        if (!validate(resolve(example).value)) problems.push(`${label} example ${name}: ${ajv.errorsText(validate.errors)}`);
+    }
+};
 
 for (const [route, item] of Object.entries(openapi.paths)) {
     for (const [method, operation] of Object.entries(item)) {
         if (!operation || typeof operation !== "object" || !operation.responses) continue;
         if (!operation.operationId) problems.push(`${method.toUpperCase()} ${route} has no operationId`);
 
+        for (const [type, media] of Object.entries(operation.requestBody?.content ?? {})) {
+            if (type.includes("json")) check(`${method.toUpperCase()} ${route} request`, media);
+        }
+
         for (const [status, response] of Object.entries(operation.responses)) {
-            for (const [type, media] of Object.entries(response.content ?? {})) {
-                if (!media.schema || !type.includes("json")) continue;
-
-                const validate = ajv.compile(rewrite(media.schema));
-
-                for (const [name, example] of Object.entries(media.examples ?? {})) {
-                    examples++;
-                    if (!validate(example.value)) problems.push(`${method.toUpperCase()} ${route} ${status} example ${name}: ${ajv.errorsText(validate.errors)}`);
-                }
+            for (const [type, media] of Object.entries(resolve(response).content ?? {})) {
+                if (type.includes("json")) check(`${method.toUpperCase()} ${route} ${status}`, media);
             }
         }
     }

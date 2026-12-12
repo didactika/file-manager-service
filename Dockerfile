@@ -28,7 +28,7 @@ CMD ["npx", "prisma", "migrate", "deploy"]
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production SERVICE_ENVIRONMENT=production
 WORKDIR /app
-RUN apk add --no-cache tini
+RUN apk add --no-cache tini && mkdir -p /data && chown node:node /data
 COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json ./

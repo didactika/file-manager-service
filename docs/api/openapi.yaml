@@ -1044,7 +1044,7 @@ paths:
               caption:
                 value:
                   label: Español (auto)
-                  languages: [es]
+                  language: es
                   origin: generated
                   media_type: text/vtt
                   content: |

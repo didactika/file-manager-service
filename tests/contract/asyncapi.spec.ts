@@ -9,9 +9,9 @@ import { parse } from "yaml";
 import { PrismaService } from "../../src/database/prisma.service";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { drainQueue } from "../support/queue-drain";
-import { createTestApplication, outboxEvents, resetDatabase, writeKeys, type TestKey } from "../support/test-application";
-
-type Json = Record<string, unknown>;
+import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
+import type { TestKey } from "../support/types/test-application.types";
+import type { Json } from "../support/types/common.types";
 
 describe("the AsyncAPI contract", () => {
     const document = parse(readFileSync(path.join(process.cwd(), "docs", "api", "asyncapi.yaml"), "utf8")) as Json;

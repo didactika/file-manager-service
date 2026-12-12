@@ -13,17 +13,16 @@ import { Semaphore } from "../../shared/utils/semaphore";
 import { AuditService } from "../audit/audit.service";
 import LibraryAccess from "../auth/library-access";
 import { EventOutbox } from "../events/event-outbox";
-import { LibraryResolver, type OpenLibrary } from "../libraries/library.resolver";
+import { LibraryResolver } from "../libraries/library.resolver";
+import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { TasksService } from "../tasks/tasks.service";
-import FileMapper, { type FileWithLibrary } from "./file.mapper";
+import FileMapper from "./file.mapper";
+import type { FileWithLibrary, Include } from "../../types/files/files.types";
 import { FileStateService } from "./file-state.service";
 import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewObject, UploadGrant } from "../../types/providers/provider.types";
-
-/** Extras a client may ask for with a file. */
-export type Include = "renditions" | "attachments";
 
 /** Batches up to this size are done inside the call; larger ones become a task. */
 export const BATCH_SYNC_LIMIT = 100;

@@ -10,10 +10,7 @@ import { FilesService } from "../files/files.service";
 import { LibraryResolver } from "../libraries/library.resolver";
 import type { GrantCreateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
-import type { ObjectContent } from "../../types/providers/provider.types";
-
-/** What redeeming a grant gives: an address of the provider, or the content itself. */
-export type Redemption = { kind: "redirect"; url: string } | { kind: "stream"; content: ObjectContent };
+import type { Redemption } from "../../types/grants/grants.types";
 
 /**
  * Read grants: an address of the service that lets someone read a file for a

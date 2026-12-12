@@ -3,10 +3,7 @@ import { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema,
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import { FilesService } from "./files.service";
 import type { Identity } from "../../types/auth/identity.types";
-
-interface ReplyLike {
-    status(code: number): ReplyLike;
-}
+import type { ReplyLike } from "../../types/files/files.types";
 
 /**
  * `/v1/libraries/{library}/files` and `/v1/files`: files one by one and in batches.

@@ -1,4 +1,4 @@
-import type { Attachment, File, Library } from "@prisma/client";
+import type { Attachment, Library } from "@prisma/client";
 import type { Rendition } from "../../types/providers/provider.types";
 import type {
     AttachmentReferenceBody,
@@ -7,9 +7,7 @@ import type {
     LibraryReferenceBody,
     RenditionSummaryBody,
 } from "../../types/events/event.types";
-
-/** A file row with its library. */
-export type FileWithLibrary = File & { library: Library };
+import type { FileWithLibrary } from "../../types/files/files.types";
 
 /**
  * Turns rows into what the API answers and what the events carry. No internal

@@ -1,16 +1,14 @@
 import { Injectable } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import type { Attachment, Prisma } from "@prisma/client";
 import { activeClient, runTransaction } from "../../database/transaction-context";
 import { EventOutbox } from "../events/event-outbox";
-import FileMapper, { type FileWithLibrary } from "./file.mapper";
-import type { OpenLibrary } from "../libraries/library.resolver";
+import FileMapper from "./file.mapper";
+import type { FileWithLibrary } from "../../types/files/files.types";
+import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 import type { ObjectState, Rendition } from "../../types/providers/provider.types";
-import type { Attachment } from "@prisma/client";
 import { StorageProvider } from "../providers/core/storage-provider";
 import type { FileManagerEvent } from "../../types/events/event.types";
-
-/** How a file changed after reading its provider. */
-export type StateOutcome = "available" | "updated" | "unchanged" | "pending" | "gone" | "failed";
+import type { StateOutcome } from "../../types/files/file-state.types";
 
 const DELETED_RECORD_DAYS = 30;
 

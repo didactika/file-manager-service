@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { Library, LibraryCredential } from "@prisma/client";
+import type { LibraryCredential } from "@prisma/client";
 import { z } from "zod";
 import { PrismaService } from "../../database/prisma.service";
 import { runTransaction } from "../../database/transaction-context";
@@ -15,8 +15,7 @@ import { LibraryResolver } from "./library.resolver";
 import type { CredentialsWriteSchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { StorageProvider } from "../providers/core/storage-provider";
-
-type LibraryWithCredentials = Library & { credentials: LibraryCredential[] };
+import type { LibraryWithCredentials } from "../../types/libraries/libraries.types";
 
 /**
  * Libraries: register, read, change and remove them, set their credentials and

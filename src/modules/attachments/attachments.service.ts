@@ -7,23 +7,17 @@ import { ProblemError } from "../../shared/http/problem.error";
 import HashUtils from "../../shared/utils/hash.utils";
 import { AuditService } from "../audit/audit.service";
 import { EventOutbox } from "../events/event-outbox";
-import FileMapper, { type FileWithLibrary } from "../files/file.mapper";
+import FileMapper from "../files/file.mapper";
+import type { FileWithLibrary } from "../../types/files/files.types";
 import { FilesService } from "../files/files.service";
 import { LibraryResolver } from "../libraries/library.resolver";
 import type { AttachmentBatchSchema, AttachmentWriteSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { FileManagerEvent } from "../../types/events/event.types";
+import type { WriteConditions } from "../../types/attachments/attachments.types";
 
 /** The largest attachment accepted, after decoding. */
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
-
-/** The conditions of a write. */
-export interface WriteConditions {
-    /** The fingerprint the stored attachment must have. */
-    readonly ifMatch?: string;
-    /** `*`: the attachment must not exist. */
-    readonly ifNoneMatch?: string;
-}
 
 /**
  * Attachments of files: small files attached to another one, a caption or a

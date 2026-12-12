@@ -3,12 +3,7 @@ import { GrantCreateSchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, PublicRoute, RequireScope } from "../auth/auth.decorators";
 import { GrantsService } from "./grants.service";
 import type { Identity } from "../../types/auth/identity.types";
-
-interface ReplyLike {
-    status(code: number): ReplyLike;
-    header(name: string, value: string): ReplyLike;
-    send(body: unknown): void;
-}
+import type { ReplyLike } from "../../types/http/http.types";
 
 /**
  * Read grants: create and revoke them, and the anonymous address that redeems them.

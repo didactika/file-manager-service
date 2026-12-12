@@ -3,11 +3,7 @@ import type { Readable } from "node:stream";
 import { ProblemError } from "../../shared/http/problem.error";
 import { PublicRoute } from "../auth/auth.decorators";
 import { UploadsService } from "./uploads.service";
-
-interface StreamRequest {
-    body?: unknown;
-    raw: Readable;
-}
+import type { StreamRequest } from "../../types/uploads/uploads.types";
 
 /**
  * `PUT /v1/uploads/{token}`: the content of a file whose provider cannot sign an

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { FakeVideo } from "./types/fake-bunny.types";
 
 /** The credentials the simulator accepts. Invented values. */
 export const FAKE_BUNNY = {
@@ -10,18 +11,6 @@ export const FAKE_BUNNY = {
     libraryId: "100001",
     zone: "example-zone",
 };
-
-interface FakeVideo {
-    guid: string;
-    title: string;
-    status: number;
-    length: number;
-    storageSize: number;
-    availableResolutions: string;
-    hasMP4Fallback: boolean;
-    captions: Map<string, { label: string; content: Buffer }>;
-    content: Buffer | null;
-}
 
 /**
  * A simulator of the parts of Bunny the modules use: the storage API and its

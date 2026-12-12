@@ -1,12 +1,7 @@
 import { Controller, HttpCode, Param, Post, Req } from "@nestjs/common";
 import { PublicRoute } from "../auth/auth.decorators";
 import { WebhooksService } from "./webhooks.service";
-
-interface RawRequest {
-    headers: Record<string, string | string[] | undefined>;
-    rawBody?: Buffer;
-    body?: unknown;
-}
+import type { RawRequest } from "../../types/webhooks/webhooks.types";
 
 /**
  * `POST /v1/providers/{provider}/webhooks/{library}`: signed notices of the

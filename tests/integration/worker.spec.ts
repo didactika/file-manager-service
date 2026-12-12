@@ -8,7 +8,8 @@ import { PrismaService } from "../../src/database/prisma.service";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { FAKE_BUNNY, FakeBunny } from "../support/fake-bunny";
 import { drainQueue } from "../support/queue-drain";
-import { createTestApplication, outboxEvents, resetDatabase, writeKeys, writeSecret, type TestKey } from "../support/test-application";
+import { createTestApplication, outboxEvents, resetDatabase, writeKeys, writeSecret } from "../support/test-application";
+import type { TestKey } from "../support/types/test-application.types";
 
 describe("the background work", () => {
     let app: NestFastifyApplication;

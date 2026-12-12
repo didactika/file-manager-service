@@ -11,7 +11,8 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
-import { ObjectStoreProvider, type KeyPage, type StoredObject } from "../core/object-store.provider";
+import { ObjectStoreProvider } from "../core/object-store.provider";
+import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import type { Capability, LibraryContext, NewObject, ObjectContent, UploadGrant } from "../../../types/providers/provider.types";
 

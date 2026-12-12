@@ -6,6 +6,7 @@ import { ProviderCallsService } from "../../src/modules/providers/core/provider-
 import type { PrismaService } from "../../src/database/prisma.service";
 import type { StorageProvider } from "../../src/modules/providers/core/storage-provider";
 import type { LibraryContext } from "../../src/types/providers/provider.types";
+import type { ContractOptions } from "./types/provider-harness.types";
 
 /**
  * The configuration a provider module reads, for tests that build modules alone.
@@ -34,14 +35,6 @@ export function testCalls(): { calls: ProviderCallsService; rows: unknown[] } {
     const prisma = { webserviceLog: { createMany: async ({ data }: { data: unknown[] }) => rows.push(...data) } } as unknown as PrismaService;
 
     return { calls: new ProviderCallsService(testConfig(), prisma), rows };
-}
-
-/** How a provider is exercised by the common suite. */
-export interface ContractOptions {
-    /** Builds the module and the library to use. */
-    readonly setup: () => Promise<{ provider: StorageProvider; library: LibraryContext }>;
-    /** Whether an address signed by the provider can be fetched from the tests. */
-    readonly signedUrlsReachable?: boolean;
 }
 
 /**

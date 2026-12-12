@@ -8,7 +8,8 @@ import type { Readable } from "node:stream";
 import { z } from "zod";
 import { ProblemError } from "../../../shared/http/problem.error";
 import MediaTypes from "../core/media-types";
-import { ObjectStoreProvider, type KeyPage, type ListedKey, type StoredObject } from "../core/object-store.provider";
+import { ObjectStoreProvider } from "../core/object-store.provider";
+import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import type { Capability, LibraryContext, ObjectContent } from "../../../types/providers/provider.types";
 

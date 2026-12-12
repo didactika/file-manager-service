@@ -4,12 +4,7 @@ import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import FileMapper from "../files/file.mapper";
 import { AttachmentsService } from "./attachments.service";
 import type { Identity } from "../../types/auth/identity.types";
-
-interface ReplyLike {
-    status(code: number): ReplyLike;
-    header(name: string, value: string): ReplyLike;
-    send(body: unknown): void;
-}
+import type { ReplyLike } from "../../types/http/http.types";
 
 /**
  * `/v1/files/{uuid}/attachments`: the attachments of a file.

@@ -20,25 +20,7 @@ import type {
     ReservedObject,
     UploadGrant,
 } from "../../../types/providers/provider.types";
-
-interface BunnyVideo {
-    guid: string;
-    title: string;
-    status: number;
-    length?: number;
-    storageSize?: number;
-    availableResolutions?: string | null;
-    hasMP4Fallback?: boolean;
-    captions?: { srclang: string; label?: string | null }[];
-    dateUploaded?: string;
-}
-
-interface BunnyPage {
-    totalItems: number;
-    currentPage: number;
-    itemsPerPage: number;
-    items: BunnyVideo[];
-}
+import type { BunnyPage, BunnyVideo } from "../../../types/providers/bunny-stream.types";
 
 /** Statuses of a Bunny Stream video. */
 const FINISHED = 4;

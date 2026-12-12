@@ -6,7 +6,8 @@ import { runTransaction } from "../../../database/transaction-context";
 import { EventOutbox } from "../../events/event-outbox";
 import FileMapper from "../../files/file.mapper";
 import { FileStateService } from "../../files/file-state.service";
-import { LibraryResolver, type OpenLibrary } from "../../libraries/library.resolver";
+import { LibraryResolver } from "../../libraries/library.resolver";
+import type { OpenLibrary } from "../../../types/libraries/library-resolver.types";
 import { StorageProvider } from "../../providers/core/storage-provider";
 import { ProcessQueueService } from "../../queue/process-queue.service";
 import { TasksService } from "../../tasks/tasks.service";
@@ -14,13 +15,7 @@ import type { FileManagerEvent } from "../../../types/events/event.types";
 import type { ListedObject } from "../../../types/providers/provider.types";
 import type { LibrarySyncPageDetails } from "../../../types/queue/process-details.types";
 import type { ProcessOutcome, ProcessRunner } from "../../../types/queue/process-queue.types";
-
-/** The counters of a synchronisation, kept in the task as it goes. */
-interface SyncCounts {
-    created: number;
-    updated: number;
-    deleted: number;
-}
+import type { SyncCounts } from "../../../types/worker/library-sync-page.types";
 
 /**
  * One page of a library synchronisation, of the largest size the provider

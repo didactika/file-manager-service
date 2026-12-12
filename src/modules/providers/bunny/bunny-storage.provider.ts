@@ -3,18 +3,12 @@ import { Readable } from "node:stream";
 import { z } from "zod";
 import { ProblemError } from "../../../shared/http/problem.error";
 import MediaTypes from "../core/media-types";
-import { ObjectStoreProvider, type KeyPage, type ListedKey, type StoredObject } from "../core/object-store.provider";
+import { ObjectStoreProvider } from "../core/object-store.provider";
+import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import BunnyToken from "./bunny-token";
 import type { Capability, LibraryContext, ObjectContent } from "../../../types/providers/provider.types";
-
-interface StorageEntry {
-    ObjectName: string;
-    Path: string;
-    IsDirectory: boolean;
-    Length: number;
-    Checksum?: string | null;
-}
+import type { StorageEntry } from "../../../types/providers/bunny-storage.types";
 
 /**
  * Bunny Storage. The library is the storage zone; the credential is its

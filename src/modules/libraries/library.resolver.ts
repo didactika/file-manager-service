@@ -5,16 +5,8 @@ import { ProblemError } from "../../shared/http/problem.error";
 import LibraryAccess from "../auth/library-access";
 import { ProviderRegistry } from "../providers/core/provider-registry";
 import { SecretStore } from "../secrets/secret-store.service";
-import type { StorageProvider } from "../providers/core/storage-provider";
 import type { Identity } from "../../types/auth/identity.types";
-import type { LibraryContext } from "../../types/providers/provider.types";
-
-/** A library ready to be used: its row, its provider module and its context. */
-export interface OpenLibrary {
-    readonly row: Library;
-    readonly provider: StorageProvider;
-    readonly context: LibraryContext;
-}
+import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 
 /**
  * Finds libraries and opens them: reads the row, picks the provider module and

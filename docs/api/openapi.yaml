@@ -1578,13 +1578,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
-              examples: { ok: {value: {status: ok, checks: {database: ok, broker: ok}}} }
+              examples: { ok: {value: {status: ok, checks: {database: ok}}} }
         '503':
           description: A dependency is not reachable.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
-              examples: { down: {value: {status: unavailable, checks: {database: ok, broker: unavailable}}} }
+              examples: { down: {value: {status: unavailable, checks: {database: unavailable}}} }
 components:
   securitySchemes:
     bearer:

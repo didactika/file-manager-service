@@ -4,7 +4,7 @@ coverage/
 .env
 .env.*
 !.env.example
-data/
-secrets/
+/data/
+/secrets/
 *.log
 .local/

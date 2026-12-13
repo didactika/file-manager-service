@@ -197,4 +197,19 @@ describe("the background work", () => {
         expect(worker.buildProcessUpdate(job(0), retry)).toMatchObject({ status: ProcessStatus.RETRYING, attempts: 1 });
         expect(worker.buildProcessUpdate(job(worker.maxAttempts - 1), retry)).toMatchObject({ status: ProcessStatus.FAILED, attempts: worker.maxAttempts });
     });
+
+    it("answers an order whose job ran out of attempts, once", async () => {
+        const prisma = app.get(PrismaService);
+        const details = { orderUuid: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b", request: { uuid: "5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c", reference: "example-100001" }, requester: "captioning", signer: null, fileUuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", rendition: "audio", expiresInSeconds: null, maxUses: null };
+        const job = await prisma.processQueue.create({ data: { type: ProcessType.ISSUE_READ_GRANT, status: ProcessStatus.PROCESSING, details } });
+        const worker = app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> };
+
+        await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" });
+        await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" });
+
+        const answers = (await outboxEvents(app)).filter((event) => event.name === "read_grant_refused");
+
+        expect(answers).toHaveLength(1);
+        expect(answers[0]!.payload).toMatchObject({ request: details.request, requester: "captioning", file: { uuid: details.fileUuid }, failure: { reason_code: "retries_exhausted", retryable: true } });
+    });
 });

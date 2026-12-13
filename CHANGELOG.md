@@ -29,6 +29,12 @@ First version.
 - Facts written to an outbox in the same transaction as their change and published to
   RabbitMQ: library, file, attachment and synchronisation events, and
   `notification_generated` for failed jobs.
-- PostgreSQL queue for notices, upload checks, synchronisations, batches and retention.
+- Orders on the bus, so that a service can work with files without the API: a
+  `subscriber` process takes `issue_read_grant` and `store_attachment` from `ORDER_QUEUE`
+  through the inbox, and the worker answers each one once with `read_grant_issued` (its
+  address sealed for the requester), `read_grant_refused`, `attachment_stored` (now with
+  optional `request` and `requester`) or `attachment_refused`.
+- PostgreSQL queue for notices, upload checks, synchronisations, batches, retention and
+  orders.
 - Docker image with a read-only root file system, Docker Compose and Kubernetes
   manifests, OpenAPI and AsyncAPI contracts checked by the tests.

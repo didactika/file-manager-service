@@ -29,6 +29,7 @@ Version **1.0.0**. Licence: [Apache-2.0](LICENSE).
 - [Access: keys and tokens](#access-keys-and-tokens)
 - [Providers](#providers)
 - [Events](#events)
+- [Orders](#orders)
 - [Development](#development)
 - [Documentation](#documentation)
 
@@ -48,13 +49,14 @@ and state) so that listing, filtering and access rules are the same for every pr
 Files created outside the service are adopted by a synchronisation, asked for when
 needed and never run on its own.
 
-It runs as three processes of the same image:
+It runs as four processes of the same image:
 
 | Process | Entry point | What it does |
 |---|---|---|
 | `api` | `dist/main.api.js` | The HTTP API v1. Stateless; run as many as you need |
 | `worker` | `dist/main.worker.js` | Notices, upload checks, synchronisations, batches, retention. Several can run together |
 | `publisher` | `dist/main.publisher.js` | Sends the facts of the outbox to RabbitMQ. Not needed with `EVENTS_ENABLED=false` |
+| `subscriber` | `dist/main.subscriber.js` | Takes the [orders](#orders) from RabbitMQ and queues one job per order for the worker. Not needed when no service sends orders |
 
 Plus a migration image (`<version>-migrate`) that applies the database migrations.
 
@@ -78,11 +80,11 @@ curl -H "authorization: Bearer fmk_admin.…" -H "content-type: application/json
   -d '{"provider":"local","external_id":"media","name":"Media"}' http://localhost:3000/v1/libraries
 ```
 
-Add `--profile events` to start RabbitMQ and the publisher.
+Add `--profile events` to start RabbitMQ, the publisher and the subscriber.
 
 ## Kubernetes
 
-`etc/kubernetes/base` holds the deployments of the three processes, the migration job,
+`etc/kubernetes/base` holds the deployments of the four processes, the migration job,
 the service, a pod disruption budget and a network policy, all with a read-only root
 file system, no capabilities and a non-root user. `etc/kubernetes/overlays/example`
 shows an overlay: namespace, public address, providers and the two secrets the base
@@ -125,7 +127,13 @@ with their defaults.
 | `EVENTS_ENABLED` | `true` | Write facts to the outbox |
 | `EVENT_NAMESPACE` | `file-manager` | Prefix of the routing keys |
 | `EVENT_MAX_BYTES` | 1 MiB | Largest event written |
-| `RABBITMQ_URL`, `EVENT_EXCHANGE` | `events` | Broker and topic exchange of the publisher |
+| `RABBITMQ_URL`, `EVENT_EXCHANGE` | `events` | Broker and topic exchange of the publisher and the subscriber |
+| `EVENT_SIGNING_KEY_FILE` | none | Ed25519 key that signs every message written; `node dist/main.keys.js --event-keys --namespace file-manager` creates the keys |
+| `EVENT_SIGNATURE_CHECK`, `EVENT_TRUSTED_KEYS_FILE` | `off` | Whether the subscriber checks the signature of the orders (`off`, `verify`, `require`) and the keys it trusts |
+| `EVENT_ENCRYPTION_KEY_FILE`, `EVENT_ENCRYPTION_CHECK` | `off` | X25519 keys that open fields sealed for the service, and whether a field expected sealed may come in clear |
+| `EVENT_RECIPIENT_KEYS_FILE` | none | X25519 keys of other services, by namespace: the address of `read_grant_issued` is sealed for its requester |
+| `ORDER_QUEUE` | `file-manager.orders` | Queue of the subscriber; `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead` go with it |
+| `ORDER_PREFETCH`, `ORDER_MAX_ATTEMPTS`, `ORDER_RETRY_DELAY_MS` | `16`, `5`, `10000` | Orders held at once, and how an order that could not be stored is retried |
 | `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
 | `RETENTION_*` | | How long each kind of record is kept |
 | `EXTENSION_MODULES` | none | Extra API modules under `src/modules/extensions/<name>` |
@@ -193,6 +201,28 @@ objects of the fact. No event carries content, credentials or a provider address
 | `attachment_stored`, `attachment_removed` | An attachment changed |
 | `library_synchronised` | A synchronisation finished |
 | `notification_generated` | A background job ended in FAILED |
+| `read_grant_issued`, `read_grant_refused`, `attachment_refused` | The answers to the [orders](#orders) |
+
+## Orders
+
+A service can read a file and store an attachment through the bus alone, without the
+API. It sends an order on `EVENT_EXCHANGE` with the routing key `<EVENT_NAMESPACE>.<name>`
+of file manager; the `subscriber` validates it, stores it through the inbox (a repeated
+delivery does nothing twice) and queues one job per order message; the `worker` runs it
+and publishes the answer.
+
+| Order | Answer |
+|---|---|
+| `issue_read_grant`: a read grant of a file, for `original`, a rendition or `audio` (the lightest rendition with audio) | `read_grant_issued`, with the address sealed for the requester when `EVENT_RECIPIENT_KEYS_FILE` has its key; or `read_grant_refused` (`file_not_found`, `file_not_available`, `no_audio`, `rendition_not_found`) |
+| `store_attachment`: an attachment, with `replace` `always`, `generated_only` or `never` | `attachment_stored` with `request` and `requester`; or `attachment_refused` (`manual_exists`, `exists`, `file_not_found`, `invalid_attachment`) |
+
+Every order carries `request` (`uuid` chosen by the requester and an optional
+`reference`) and `requester` (its `EVENT_NAMESPACE`), and every answer gives them back.
+The order acts as `order:<requester>`, or as the key that signed it when signatures are
+checked, on every library, and is written to the audit log like a call to the API. An
+order that does not follow its schema is logged and dropped, except a `store_attachment`
+whose only fault is its attachment, which is answered with `invalid_attachment`.
+`docs/api/asyncapi.yaml` describes the orders and their answers.
 
 ## Development
 

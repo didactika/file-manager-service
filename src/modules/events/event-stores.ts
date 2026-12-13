@@ -37,8 +37,8 @@ function loadConnector(): typeof import("@resilientmq/prisma-connector") {
  * the rows to publish, the lease that survives a replica dying halfway and the
  * fencing token that stops the replica which came back from publishing twice.
  * What is owned here is the Prisma client it runs on and the namespace that keeps
- * this deployment's rows apart from anyone else's. An inbox comes back too and
- * nothing uses it: this service publishes and never consumes.
+ * this deployment's rows apart from anyone else's. The inbox is the subscriber's:
+ * it stores every order it takes, so that a repeated delivery does nothing twice.
  */
 @Injectable()
 export class EventStores {
@@ -93,7 +93,7 @@ export class EventStores {
      */
     private async build(): Promise<PrismaEventStores> {
         const { PrismaEventStoreFactory } = loadConnector();
-        const publisher = process.env.RUNTIME_NAME === "publisher";
+        const publisher = process.env.RUNTIME_NAME === "publisher" || process.env.RUNTIME_NAME === "subscriber";
         const enabled = publisher && this.config.get<boolean>("RESILIENTMQ_METRICS_ENABLED") === true;
 
         return new PrismaEventStoreFactory({

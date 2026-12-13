@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { PrismaService } from "../../database/prisma.service";
+import { activeClient } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
 import HashUtils from "../../shared/utils/hash.utils";
 import { AuditService } from "../audit/audit.service";
@@ -10,7 +11,9 @@ import { FilesService } from "../files/files.service";
 import { LibraryResolver } from "../libraries/library.resolver";
 import type { GrantCreateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
-import type { Redemption } from "../../types/grants/grants.types";
+import type { FileWithLibrary } from "../../types/files/files.types";
+import type { GrantIssue, IssuedGrant, Redemption } from "../../types/grants/grants.types";
+import type { Rendition } from "../../types/providers/provider.types";
 
 /**
  * Read grants: an address of the service that lets someone read a file for a
@@ -44,27 +47,9 @@ export class GrantsService {
 
         if (file.status !== "available") throw ProblemError.conflict("file_not_available", "The content of the file has not arrived yet.");
 
-        if (body.rendition !== "original") {
-            const library = await this.resolver.openRow(file.library);
-            const renditions = await library.provider.renditions(library.context, file.providerRef, file.mediaType, file.sizeBytes === null ? null : Number(file.sizeBytes));
+        if (body.rendition !== "original" && !(await this.renditionsOf(file)).some((one) => one.key === body.rendition)) throw ProblemError.notFound("Rendition");
 
-            if (!renditions.some((one) => one.key === body.rendition)) throw ProblemError.notFound("Rendition");
-        }
-
-        const max = this.config.getOrThrow<number>("READ_GRANT_MAX_SECONDS");
-        const seconds = Math.min(body.expires_in_seconds ?? max, max);
-        const token = HashUtils.token();
-        const grant = await this.prisma.accessGrant.create({
-            data: {
-                uuid: randomUUID(),
-                fileId: file.id,
-                rendition: body.rendition,
-                tokenHash: HashUtils.sha256(token),
-                expiresAt: new Date(Date.now() + seconds * 1000),
-                maxUses: body.max_uses ?? null,
-                createdBy: identity.subject,
-            },
-        });
+        const { grant, url } = await this.issue(identity, file, { rendition: body.rendition, expiresInSeconds: body.expires_in_seconds, maxUses: body.max_uses });
 
         this.audit.record({ subject: identity.subject, action: "create_grant", target: "file", targetUuid: uuid, result: "ok" });
 
@@ -72,11 +57,53 @@ export class GrantsService {
             uuid: grant.uuid,
             file_uuid: file.uuid,
             rendition: grant.rendition,
-            url: `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/content/${token}`,
+            url,
             expires_at: grant.expiresAt.toISOString(),
             max_uses: grant.maxUses,
             uses: grant.uses,
         };
+    }
+
+    /**
+     * The renditions of a file, as its provider tells them now.
+     *
+     * @param file - The file.
+     * @returns The renditions.
+     */
+    public async renditionsOf(file: FileWithLibrary): Promise<Rendition[]> {
+        const library = await this.resolver.openRow(file.library);
+
+        return await library.provider.renditions(library.context, file.providerRef, file.mediaType, file.sizeBytes === null ? null : Number(file.sizeBytes));
+    }
+
+    /**
+     * Saves a grant of a file whose rendition was already checked, in the
+     * transaction open when there is one, so that a caller can write the fact
+     * that tells about it together with it. Auditing is the caller's, once the
+     * grant is saved.
+     *
+     * @param identity - Who it is issued for.
+     * @param file - The file.
+     * @param request - The rendition, the duration and the uses.
+     * @returns The grant and its address, which is never shown again.
+     */
+    public async issue(identity: Identity, file: FileWithLibrary, request: GrantIssue): Promise<IssuedGrant> {
+        const max = this.config.getOrThrow<number>("READ_GRANT_MAX_SECONDS");
+        const seconds = Math.min(request.expiresInSeconds ?? max, max);
+        const token = HashUtils.token();
+        const grant = await activeClient(this.prisma).accessGrant.create({
+            data: {
+                uuid: request.uuid ?? randomUUID(),
+                fileId: file.id,
+                rendition: request.rendition,
+                tokenHash: HashUtils.sha256(token),
+                expiresAt: new Date(Date.now() + seconds * 1000),
+                maxUses: request.maxUses ?? null,
+                createdBy: identity.subject,
+            },
+        });
+
+        return { grant, url: `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/content/${token}` };
     }
 
     /**

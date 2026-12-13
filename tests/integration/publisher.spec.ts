@@ -6,12 +6,17 @@ import { EventOutbox } from "../../src/modules/events/event-outbox";
 import { EventPublisherService } from "../../src/modules/events/event-publisher.service";
 import { EventStores } from "../../src/modules/events/event-stores";
 import { runTransaction } from "../../src/database/transaction-context";
+import { MessageGuard } from "../../src/modules/events/security/message-guard";
+import { MessageKeys } from "../../src/modules/events/security/message-keys";
+import { MessageSigner } from "../../src/modules/events/security/message-signer";
+import { signingKeyFiles } from "../support/message-keys";
 
 const BROKER = process.env.TEST_RABBITMQ_URL ?? "amqp://guest:guest@127.0.0.1:55672";
 
 describe("the publisher", () => {
     const prisma = new PrismaService();
-    const config = new ConfigService({ EVENTS_ENABLED: true, EVENT_NAMESPACE: "file-manager-test", EVENT_MAX_BYTES: 1024 * 1024, RABBITMQ_URL: BROKER, EVENT_EXCHANGE: "events-test", PUBLISH_INTERVAL_MS: 200, PUBLISH_BATCH_SIZE: 50, RESILIENTMQ_METRICS_ENABLED: true });
+    const keys = signingKeyFiles();
+    const config = new ConfigService({ EVENT_SIGNING_KEY_FILE: keys.privateKey, EVENTS_ENABLED: true, EVENT_NAMESPACE: "file-manager-test", EVENT_MAX_BYTES: 1024 * 1024, RABBITMQ_URL: BROKER, EVENT_EXCHANGE: "events-test", PUBLISH_INTERVAL_MS: 200, PUBLISH_BATCH_SIZE: 50, RESILIENTMQ_METRICS_ENABLED: true });
 
     beforeAll(async () => {
         await prisma.onModuleInit();
@@ -21,7 +26,9 @@ describe("the publisher", () => {
         await prisma.onModuleDestroy();
     });
 
-    it("sends the facts of the outbox to the exchange with their routing key, once", async () => {
+    const outbox = (values: ConfigService): EventOutbox => new EventOutbox(values, new MessageSigner(new MessageKeys(values)));
+
+    it("sends the facts of the outbox to the exchange with their routing key, once, signed", async () => {
         const connection = await connect(BROKER);
         const channel = await connection.createChannel();
 
@@ -31,15 +38,15 @@ describe("the publisher", () => {
 
         await channel.bindQueue(queue, "events-test", "file-manager-test.file_deleted");
         await runTransaction(async () => {
-            await new EventOutbox(config).record([{ name: "file_deleted", body: { file: { uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", library: { provider: "s3", external_id: "media" } } } }]);
+            await outbox(config).record([{ name: "file_deleted", body: { file: { uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", library: { provider: "s3", external_id: "media" } } } }]);
         });
 
         const stores = new EventStores(config, prisma);
         const publisher = new EventPublisherService(config, stores);
-        const received: { routingKey: string; body: Record<string, unknown> }[] = [];
+        const received: { routingKey: string; body: Record<string, unknown>; messageId: string; type: string; headers: Record<string, unknown> }[] = [];
 
         await channel.consume(queue, (message) => {
-            if (message) received.push({ routingKey: message.fields.routingKey, body: JSON.parse(message.content.toString()) as Record<string, unknown> });
+            if (message) received.push({ routingKey: message.fields.routingKey, body: JSON.parse(message.content.toString()) as Record<string, unknown>, messageId: String(message.properties.messageId), type: String(message.properties.type), headers: message.properties.headers ?? {} });
         }, { noAck: true });
         await publisher.start();
 
@@ -53,20 +60,26 @@ describe("the publisher", () => {
         expect(received[0]!.body).toHaveProperty("uuid");
         expect(received[0]!.body).toHaveProperty("fired_at");
         expect(await prisma.resilientMqOutboxEvent.count({ where: { namespace: "file-manager-test", status: "PENDING_PUBLICATION" } })).toBe(0);
+
+        const guard = new MessageGuard(new ConfigService({ EVENT_SIGNATURE_CHECK: "require" }), new MessageKeys(new ConfigService({ EVENT_TRUSTED_KEYS_FILE: keys.trusted })));
+        const delivered = { messageId: received[0]!.messageId, type: received[0]!.type, payload: received[0]!.body, properties: { headers: received[0]!.headers } };
+
+        expect(() => guard.check(delivered)).not.toThrow();
+        expect(guard.signerOf(delivered)?.name).toBe("example-signer");
     });
 
     it("refuses to write an event larger than EVENT_MAX_BYTES", async () => {
         const small = new ConfigService({ EVENTS_ENABLED: true, EVENT_NAMESPACE: "file-manager-test", EVENT_MAX_BYTES: 64 });
 
         await expect(runTransaction(async () => {
-            await new EventOutbox(small).record([{ name: "library_removed", body: { library: { provider: "s3", external_id: "a-library-with-a-long-name-for-the-test" } } }]);
+            await outbox(small).record([{ name: "library_removed", body: { library: { provider: "s3", external_id: "a-library-with-a-long-name-for-the-test" } } }]);
         })).rejects.toThrow("over EVENT_MAX_BYTES");
     });
 
     it("writes nothing when events are turned off", async () => {
         const before = await prisma.resilientMqOutboxEvent.count();
 
-        await new EventOutbox(new ConfigService({ EVENTS_ENABLED: false })).record([{ name: "library_removed", body: { library: { provider: "s3", external_id: "x" } } }]);
+        await outbox(new ConfigService({ EVENTS_ENABLED: false })).record([{ name: "library_removed", body: { library: { provider: "s3", external_id: "x" } } }]);
 
         expect(await prisma.resilientMqOutboxEvent.count()).toBe(before);
     });

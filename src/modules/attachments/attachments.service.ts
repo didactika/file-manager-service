@@ -13,8 +13,9 @@ import { FilesService } from "../files/files.service";
 import { LibraryResolver } from "../libraries/library.resolver";
 import type { AttachmentBatchSchema, AttachmentWriteSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
-import type { FileManagerEvent } from "../../types/events/event.types";
+import type { OutboxEntry } from "../../types/events/event.types";
 import type { WriteConditions } from "../../types/attachments/attachments.types";
+import type { OrderReceipt } from "../../types/orders/order.types";
 
 /** The largest attachment accepted, after decoding. */
 export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
@@ -110,6 +111,44 @@ export class AttachmentsService {
     }
 
     /**
+     * The attachment stored now, if any.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param kind - The kind of the attachment.
+     * @param key - Its key.
+     * @returns The sheet, or null when there is none.
+     * @throws ProblemError 404 when the file does not exist or may not be seen.
+     */
+    public async current(identity: Identity, uuid: string, kind: string, key: string): Promise<Attachment | null> {
+        const file = await this.files.find(identity, uuid);
+
+        return await this.prisma.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
+    }
+
+    /**
+     * Stores an attachment for an order, under the conditions its policy
+     * decided. Its `attachment_stored` is published even when nothing changed,
+     * since it is the answer, and carries the request and the requester.
+     *
+     * @param identity - The identity of the order.
+     * @param uuid - The file.
+     * @param item - The attachment, with its kind and key.
+     * @param conditions - The conditions of the write.
+     * @param receipt - The request, the requester and the `uuid` of the answer.
+     * @returns The sheet and whether it was created.
+     * @throws ProblemError 412 when the attachment changed since the decision.
+     */
+    public async storeForOrder(identity: Identity, uuid: string, item: z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string }, conditions: WriteConditions, receipt: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }> {
+        const file = await this.files.find(identity, uuid);
+        const [result] = await this.write(file, [{ ...item, if_match: conditions.ifMatch, if_none_match: conditions.ifNoneMatch === "*" ? "*" : undefined }], true, receipt);
+
+        this.audit.record({ subject: identity.subject, action: "put_attachment", target: `${item.kind}/${item.key}`, targetUuid: uuid, result: "ok" });
+
+        return result!;
+    }
+
+    /**
      * Stores several attachments of one file with one write per item at the
      * provider and one transaction here. An item whose condition fails is not
      * written and is reported as `precondition_failed`; the others are stored.
@@ -195,9 +234,10 @@ export class AttachmentsService {
      * @param file - The file.
      * @param items - The attachments.
      * @param checked - Whether the conditions are enforced.
+     * @param receipt - The order the write answers, when it answers one.
      * @returns The sheets and whether each one was created.
      */
-    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: "*" })[], checked: boolean): Promise<{ created: boolean; attachment: Attachment }[]> {
+    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: "*" })[], checked: boolean, receipt?: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }[]> {
         const library = await this.resolver.openRow(file.library);
 
         library.provider.require("attachments");
@@ -233,7 +273,7 @@ export class AttachmentsService {
 
         return await runTransaction(async (tx) => {
             const results: { created: boolean; attachment: Attachment }[] = [];
-            const events: FileManagerEvent[] = [];
+            const events: OutboxEntry[] = [];
 
             for (const one of stored) {
                 const data = {
@@ -253,8 +293,12 @@ export class AttachmentsService {
 
                 results.push({ created: !one.current, attachment });
 
-                if (one.current?.sha256 !== one.sha256 || one.current?.origin !== one.item.origin || one.current?.language !== (one.item.language ?? null)) {
-                    events.push({ name: "attachment_stored", body: { file: FileMapper.reference(file), attachment: { ...FileMapper.attachmentReference(attachment), sha256: attachment.sha256 } } });
+                const body = { file: FileMapper.reference(file), attachment: { ...FileMapper.attachmentReference(attachment), sha256: attachment.sha256 } };
+
+                if (receipt) {
+                    events.push({ uuid: receipt.answerUuid, name: "attachment_stored", body: { ...body, request: receipt.request, requester: receipt.requester } });
+                } else if (one.current?.sha256 !== one.sha256 || one.current?.origin !== one.item.origin || one.current?.language !== (one.item.language ?? null)) {
+                    events.push({ name: "attachment_stored", body });
                 }
             }
 

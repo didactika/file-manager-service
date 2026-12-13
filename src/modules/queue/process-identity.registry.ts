@@ -22,6 +22,8 @@ export class ProcessIdentityRegistry implements ProcessIdentityResolver {
         [ProcessType.BATCH_UPDATE]: ({ taskUuid }) => [taskUuid],
         [ProcessType.BATCH_DELETE]: ({ taskUuid }) => [taskUuid],
         [ProcessType.RETENTION_CLEANUP]: ({ target }) => [target],
+        [ProcessType.ISSUE_READ_GRANT]: ({ orderUuid }) => [orderUuid],
+        [ProcessType.STORE_ATTACHMENT]: ({ orderUuid }) => [orderUuid],
     };
 
     /**

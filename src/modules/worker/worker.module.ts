@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
+import { StoreAttachmentRunner } from "../attachments/store-attachment.runner";
 import { DomainModule } from "../domain.module";
+import { IssueReadGrantRunner } from "../grants/issue-read-grant.runner";
 import { FileManagerWorker } from "./file-manager.worker";
 import { BatchRunner } from "./runners/batch.runner";
 import { LibrarySyncPageRunner } from "./runners/library-sync-page.runner";
@@ -9,11 +11,12 @@ import { RetentionRunner } from "./runners/retention.runner";
 import { UploadVerificationRunner } from "./runners/upload-verification.runner";
 
 /**
- * The background worker and the runner of each type of job.
+ * The background worker and the runner of each type of job, the orders taken
+ * from the bus included.
  */
 @Module({
     imports: [DomainModule],
-    providers: [FileManagerWorker, ProviderNotificationRunner, UploadVerificationRunner, LibrarySyncRunner, LibrarySyncPageRunner, BatchRunner, RetentionRunner],
+    providers: [FileManagerWorker, ProviderNotificationRunner, UploadVerificationRunner, LibrarySyncRunner, LibrarySyncPageRunner, BatchRunner, RetentionRunner, IssueReadGrantRunner, StoreAttachmentRunner],
     exports: [FileManagerWorker],
 })
 export class WorkerModule {}

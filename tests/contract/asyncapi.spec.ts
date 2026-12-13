@@ -1,5 +1,6 @@
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -7,6 +8,8 @@ import { ProcessStatus, ProcessType } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { PrismaService } from "../../src/database/prisma.service";
+import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
+import { IssueReadGrantOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { drainQueue } from "../support/queue-drain";
 import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
@@ -56,6 +59,18 @@ describe("the AsyncAPI contract", () => {
         }
     });
 
+    it("describes the orders as the subscriber reads them", () => {
+        const schemas = { issue_read_grant: IssueReadGrantOrderSchema, store_attachment: StoreAttachmentOrderSchema };
+
+        for (const [name, schema] of Object.entries(schemas)) {
+            const message = Object.values(messages).find((one) => one.name === name);
+
+            expect(message?.examples?.length, name).toBeGreaterThan(0);
+
+            for (const example of message!.examples!) expect(schema.safeParse(example.payload).success, `${name}: ${JSON.stringify(example.payload)}`).toBe(true);
+        }
+    });
+
     it("describes every event the service publishes, as it publishes it", async () => {
         const call = async (method: "POST" | "PUT" | "PATCH" | "DELETE", url: string, body?: unknown, headers: Record<string, string> = {}) => {
             const raw = Buffer.isBuffer(body);
@@ -76,6 +91,17 @@ describe("the AsyncAPI contract", () => {
         await call("DELETE", `/v1/files/${uuid}/attachments/caption/es`);
         await call("POST", "/v1/libraries/local:events/sync");
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
+
+        const queue = app.get(ProcessQueueService);
+        const order = (fileUuid: string) => ({ orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: "captioning-100001" }, requester: "captioning", signer: null, fileUuid });
+        const caption = { kind: "caption", key: "caption-es", label: "Español (automatic)", language: "es", origin: "generated" as const, media_type: "text/vtt", content: "WEBVTT\n", encoding: "utf-8" as const };
+
+        await queue.enqueue(ProcessType.ISSUE_READ_GRANT, { ...order(uuid), rendition: "audio", expiresInSeconds: 3600, maxUses: 20 });
+        await queue.enqueue(ProcessType.ISSUE_READ_GRANT, { ...order(randomUUID()), rendition: "original", expiresInSeconds: null, maxUses: null });
+        await queue.enqueue(ProcessType.STORE_ATTACHMENT, { ...order(uuid), attachment: caption, replace: "never" });
+        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT, ProcessType.STORE_ATTACHMENT]);
+        await queue.enqueue(ProcessType.STORE_ATTACHMENT, { ...order(uuid), attachment: caption, replace: "never" });
+        await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
         await call("DELETE", `/v1/files/${uuid}`);
 
         const prisma = app.get(PrismaService);
@@ -91,7 +117,8 @@ describe("the AsyncAPI contract", () => {
             return validate(event.payload) ? [] : [`${event.name}: ${JSON.stringify(validate.errors)}`];
         });
         const published = new Set(events.map((event) => event.name));
-        const declared = Object.values(messages).map((message) => message.name);
+        const operations = Object.values(document.operations as Record<string, { action: string; messages: { $ref: string }[] }>);
+        const declared = operations.filter((operation) => operation.action === "send").flatMap((operation) => operation.messages.map((ref) => messages[ref.$ref.split("/").pop()!]!.name));
 
         expect(problems).toEqual([]);
         expect(declared.filter((name) => !published.has(name))).toEqual([]);

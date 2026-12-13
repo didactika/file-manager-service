@@ -3,7 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { activeClient } from "../../database/transaction-context";
-import type { FileManagerEvent } from "../../types/events/event.types";
+import { MessageSigner } from "./security/message-signer";
+import type { OutboxEntry } from "../../types/events/event.types";
 
 /**
  * Writes the facts of the service to the outbox, in the same transaction as the
@@ -19,22 +20,29 @@ import type { FileManagerEvent } from "../../types/events/event.types";
 export class EventOutbox {
     private readonly logger = new Logger(EventOutbox.name);
 
-    public constructor(private readonly config: ConfigService) {}
+    public constructor(
+        private readonly config: ConfigService,
+        private readonly signer: MessageSigner,
+    ) {}
 
     /**
      * Records facts.
+     *
+     * A fact that names its own `uuid` is written with it, and a second one
+     * with the same `uuid` is refused by the outbox: that is how an answer to
+     * an order is written once.
      *
      * @param events - The facts, with their name and their domain objects.
      * @param firedAt - When they happened; now when omitted.
      * @returns Resolves once they are in the outbox.
      */
-    public async record(events: readonly FileManagerEvent[], firedAt: Date = new Date()): Promise<void> {
+    public async record(events: readonly OutboxEntry[], firedAt: Date = new Date()): Promise<void> {
         if (events.length === 0 || !this.config.getOrThrow<boolean>("EVENTS_ENABLED")) return;
 
         const namespace = this.config.getOrThrow<string>("EVENT_NAMESPACE");
         const limit = this.config.getOrThrow<number>("EVENT_MAX_BYTES");
         const rows: Prisma.ResilientMqOutboxEventCreateManyInput[] = events.map((event) => {
-            const uuid = randomUUID();
+            const uuid = event.uuid ?? randomUUID();
             const type = `${namespace}.${event.name}`;
             const payload = { uuid, fired_at: firedAt.toISOString(), ...event.body };
             const size = Buffer.byteLength(JSON.stringify(payload));
@@ -53,7 +61,7 @@ export class EventOutbox {
                     timestamp: firedAt.getTime(),
                     deliveryMode: 2,
                     contentType: "application/json",
-                    headers: { type, content_type: "application/json" },
+                    headers: { type, content_type: "application/json", ...this.signer.headersFor({ type, messageId: uuid, payload }) },
                 },
                 payloadJson: payload as Prisma.InputJsonValue,
             };

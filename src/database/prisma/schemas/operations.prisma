@@ -29,6 +29,10 @@ enum ProcessType {
   BATCH_DELETE
   /// One target swept past its retention.
   RETENTION_CLEANUP
+  /// The order issue_read_grant taken from the bus: a read grant for the requester.
+  ISSUE_READ_GRANT
+  /// The order store_attachment taken from the bus: an attachment written for the requester.
+  STORE_ATTACHMENT
 
   @@schema("operations")
 }

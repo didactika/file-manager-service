@@ -4,9 +4,11 @@ import { AuthEnvironmentSchema } from "./auth.schema";
 import { BrokerEnvironmentSchema } from "./broker.schema";
 import { DatabaseEnvironmentSchema } from "./database.schema";
 import { EventsEnvironmentSchema } from "./events.schema";
+import { MessageSecurityEnvironmentSchema } from "./message-security.schema";
 import { ProvidersEnvironmentSchema } from "./providers.schema";
 import { SecretsEnvironmentSchema } from "./secrets.schema";
 import { ServiceEnvironmentSchema } from "./service.schema";
+import { SubscriberEnvironmentSchema } from "./subscriber.schema";
 import { WorkerEnvironmentSchema } from "./worker.schema";
 import type { EnvironmentSection } from "../../types/config/environment-section.types";
 import type { RuntimeName } from "../../types/config/runtime.types";
@@ -15,13 +17,14 @@ const BASE: readonly EnvironmentSection[] = [ServiceEnvironmentSchema, DatabaseE
 
 /**
  * The concerns each runtime reads. A runtime never asks for a variable it does
- * not use: the publisher knows nothing of the providers and the API nothing of
- * the broker.
+ * not use: the publisher knows nothing of the providers, the API nothing of
+ * the broker, and the subscriber only validates orders and queues their jobs.
  */
 const SECTIONS: Record<RuntimeName, readonly EnvironmentSection[]> = {
-    api: [...BASE, ApiEnvironmentSchema, AuthEnvironmentSchema, SecretsEnvironmentSchema, ProvidersEnvironmentSchema, EventsEnvironmentSchema],
-    worker: [...BASE, ApiEnvironmentSchema, SecretsEnvironmentSchema, ProvidersEnvironmentSchema, EventsEnvironmentSchema, WorkerEnvironmentSchema],
+    api: [...BASE, ApiEnvironmentSchema, AuthEnvironmentSchema, SecretsEnvironmentSchema, ProvidersEnvironmentSchema, EventsEnvironmentSchema, MessageSecurityEnvironmentSchema],
+    worker: [...BASE, ApiEnvironmentSchema, SecretsEnvironmentSchema, ProvidersEnvironmentSchema, EventsEnvironmentSchema, MessageSecurityEnvironmentSchema, WorkerEnvironmentSchema],
     publisher: [...BASE, EventsEnvironmentSchema, BrokerEnvironmentSchema],
+    subscriber: [...BASE, EventsEnvironmentSchema, MessageSecurityEnvironmentSchema, BrokerEnvironmentSchema, SubscriberEnvironmentSchema],
     keys: [ServiceEnvironmentSchema],
 };
 
@@ -33,7 +36,9 @@ const EVERY_SECTION: readonly EnvironmentSection[] = [
     SecretsEnvironmentSchema,
     ProvidersEnvironmentSchema,
     EventsEnvironmentSchema,
+    MessageSecurityEnvironmentSchema,
     WorkerEnvironmentSchema,
+    SubscriberEnvironmentSchema,
 ];
 
 /**

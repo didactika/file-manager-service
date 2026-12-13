@@ -12,6 +12,7 @@ resources:
   - api-service.yaml
   - worker-deployment.yaml
   - publisher-deployment.yaml
+  - subscriber-deployment.yaml
   - pod-disruption-budget.yaml
   - network-policy.yaml
 configMapGenerator:

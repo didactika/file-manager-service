@@ -2,7 +2,7 @@
 
 ## Processes
 
-One image, three processes, plus the migration image. Each process loads only the
+One image, four processes, plus the migration image. Each process loads only the
 modules it uses and validates only the variables it reads.
 
 ```plantuml
@@ -22,6 +22,9 @@ node "worker process" as workerNode {
 node "publisher process" as publisherNode {
   [Outbox relay] as publisher
 }
+node "subscriber process" as subscriberNode {
+  [Order intake] as subscriber
+}
 
 Client --> api : HTTPS, key or JWT
 Client ..> provider : content, with a signed grant
@@ -32,6 +35,8 @@ worker --> db
 worker --> provider : state, listing
 publisher --> db : claim outbox rows
 publisher --> broker : facts
+broker --> subscriber : orders
+subscriber --> db : inbox, one job per order
 @enduml
 ```
 
@@ -46,8 +51,9 @@ publisher --> broker : facts
 | `libraries` | Registration, settings, credentials, synchronisation requests; `LibraryResolver` opens a library for a call |
 | `files` | Creation with upload grant, reads, changes, deletion, refresh, batches; `FileStateService` applies what a provider says and publishes facts |
 | `folders`, `attachments`, `grants`, `uploads`, `webhooks`, `tasks` | One feature each |
-| `events` | `EventOutbox` writes facts in the transaction of the change; the publisher sends them |
-| `queue`, `worker` | The PostgreSQL job queue and the runners of each job type |
+| `events` | `EventOutbox` writes facts in the transaction of the change; the publisher sends them; the keys that sign messages and seal fields |
+| `orders` | The subscriber: validates `issue_read_grant` and `store_attachment`, stores them through the inbox and queues one job each; `OrderAnswers` writes the one answer of an order |
+| `queue`, `worker` | The PostgreSQL job queue and the runners of each job type; the runners of the orders live in `grants` and `attachments` |
 | `operations` | Queue, metrics, health |
 | `extensions` | API modules added by configuration (`EXTENSION_MODULES`) without touching the core |
 

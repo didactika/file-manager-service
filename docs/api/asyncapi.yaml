@@ -4,11 +4,26 @@ info:
   version: 1.0.0
   description: |
     Message contract of file manager. It publishes facts about its libraries, files and
-    attachments, **consumes no message** and **sends no order**: everything is asked of it
-    through its API, and it asks nothing of anybody.
+    attachments, and takes two orders, `issue_read_grant` and `store_attachment`, so that a
+    service can read a file and store an attachment through the bus alone. Everything else is
+    asked of it through its API, and it asks nothing of anybody.
 
-    **Only domain events.** A *domain event* is a fact that has already happened in a service,
-    and only that service publishes it. Every message here is one and is tagged `event`.
+    **Two kinds of message.** An *order* asks the service to do something: the service defines
+    its shape, under its own namespace, whoever sends it. A *domain event* is a fact that has
+    already happened in the service, and only the service publishes it. Every message here is
+    tagged `command` or `event`.
+
+    **Orders.** Orders are read from the queue `ORDER_QUEUE` (`file-manager.orders` by
+    default), bound with one exact routing key per order; whoever sends an order sets the AMQP
+    `type` property to its routing key and its `messageId` to the `uuid` of the message. An
+    order names its `request` (`uuid` chosen by the requester, and an optional opaque
+    `reference` of at most 200 characters given back unchanged) and its `requester` (the
+    `EVENT_NAMESPACE` of the service that sends it). Each order is answered with one event that
+    carries both: `read_grant_issued` or `read_grant_refused`, `attachment_stored` or
+    `attachment_refused`. An order is run once however often it is delivered, and answered
+    once. An order that does not follow its schema is acknowledged and logged, never retried
+    and never answered; a `store_attachment` whose only fault is its attachment is answered
+    with `attachment_refused` (`invalid_attachment`).
 
     **Naming.** The type of a message is its routing key on a topic exchange:
     `<EVENT_NAMESPACE>.<name>`, where the namespace is the one of the service that owns the
@@ -38,19 +53,45 @@ info:
     `mul` when it mixes several.
 
     **No secrets.** No message carries a credential of a storage provider or an address signed
-    by one. To read the content of a file a consumer asks the API for a read grant, which
-    expires and can be revoked.
+    by one. To read the content of a file a consumer asks for a read grant, through the API or
+    with `issue_read_grant`; the grant is an address of file manager, which expires, can be
+    revoked and is sealed in `read_grant_issued` for the requester when file manager has its key.
+
+    **Signatures.** Every message may be signed and fields may be sealed for their receiver:
+    see the `Signed` trait.
 
     **Order.** No order between messages is agreed. Consumers compare `fired_at` and reach the
     same state with any permutation.
 
     **Bus.** File manager has its own user on the broker: it may publish only in its namespace
-    and reads no queue. The connection uses `amqps`.
+    and read only its own queues. The connection uses `amqps`.
 
     Every example uses invented data.
 defaultContentType: application/json
 servers: { broker: {host: 'rabbitmq.example.org:5671', protocol: amqps, description: Example RabbitMQ broker} }
 channels:
+  issueReadGrant:
+    address: file-manager.issue_read_grant
+    description: Order to issue a read grant of a file, sent by the service that will read it.
+    messages: { IssueReadGrant: {$ref: '#/components/messages/IssueReadGrant'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  storeAttachment:
+    address: file-manager.store_attachment
+    description: Order to store an attachment of a file, sent by the service that produced it.
+    messages: { StoreAttachment: {$ref: '#/components/messages/StoreAttachment'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  readGrantIssued:
+    address: file-manager.read_grant_issued
+    messages: { ReadGrantIssued: {$ref: '#/components/messages/ReadGrantIssued'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  readGrantRefused:
+    address: file-manager.read_grant_refused
+    messages: { ReadGrantRefused: {$ref: '#/components/messages/ReadGrantRefused'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  attachmentRefused:
+    address: file-manager.attachment_refused
+    messages: { AttachmentRefused: {$ref: '#/components/messages/AttachmentRefused'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
   libraryRegistered:
     address: file-manager.library_registered
     messages: { LibraryRegistered: {$ref: '#/components/messages/LibraryRegistered'} }
@@ -96,6 +137,40 @@ channels:
     messages: { NotificationGenerated: {$ref: '#/components/messages/NotificationGenerated'} }
     bindings: { $ref: '#/components/channelBindings/Topic' }
 operations:
+  receiveIssueReadGrant:
+    action: receive
+    channel: { $ref: '#/channels/issueReadGrant' }
+    summary: Issue a read grant of the file and answer with read_grant_issued or read_grant_refused.
+    description: >-
+      Queued as one job per order message; the worker checks the file and its rendition, issues
+      the grant and publishes the answer in the same transaction. Renditions the provider cannot
+      tell now are retried; when the attempts run out the job ends in FAILED and raises
+      `notification_generated`.
+    messages: [{$ref: '#/channels/issueReadGrant/messages/IssueReadGrant'}]
+  receiveStoreAttachment:
+    action: receive
+    channel: { $ref: '#/channels/storeAttachment' }
+    summary: Store the attachment as replace says and answer with attachment_stored or attachment_refused.
+    description: >-
+      Queued as one job per order message. The check of `replace` and the write are one
+      decision: if a person changes the attachment in between, the write is refused by its
+      conditions and the decision is made again on what is there now.
+    messages: [{$ref: '#/channels/storeAttachment/messages/StoreAttachment'}]
+  sendReadGrantIssued:
+    action: send
+    channel: { $ref: '#/channels/readGrantIssued' }
+    summary: 'Answer to issue_read_grant: the grant, with its address sealed for the requester.'
+    messages: [{$ref: '#/channels/readGrantIssued/messages/ReadGrantIssued'}]
+  sendReadGrantRefused:
+    action: send
+    channel: { $ref: '#/channels/readGrantRefused' }
+    summary: 'Answer to issue_read_grant when no grant can be issued, and why.'
+    messages: [{$ref: '#/channels/readGrantRefused/messages/ReadGrantRefused'}]
+  sendAttachmentRefused:
+    action: send
+    channel: { $ref: '#/channels/attachmentRefused' }
+    summary: 'Answer to store_attachment when the attachment is not stored, and why.'
+    messages: [{$ref: '#/channels/attachmentRefused/messages/AttachmentRefused'}]
   sendLibraryRegistered:
     action: send
     channel: { $ref: '#/channels/libraryRegistered' }
@@ -137,7 +212,7 @@ operations:
   sendAttachmentStored:
     action: send
     channel: { $ref: '#/channels/attachmentStored' }
-    summary: Published when an attachment is stored or replaced.
+    summary: 'Published when an attachment is stored or replaced, and as the answer to store_attachment.'
     messages: [{$ref: '#/channels/attachmentStored/messages/AttachmentStored'}]
   sendAttachmentRemoved:
     action: send
@@ -162,15 +237,256 @@ components:
     Topic: { amqp: {is: routingKey, exchange: {name: events, type: topic, durable: true}, bindingVersion: 0.3.0} }
   messageBindings: {}
   tags:
+    command:
+      name: command
+      description: 'An order: the service is asked to do something. The service defines its shape, in its own namespace.'
     event:
       name: event
       description: 'A domain event: a fact that has already happened in a service, published only by that service.'
+  messageTraits:
+    Signed:
+      headers:
+        type: object
+        description: 'Present when the sender signs its messages (EVENT_SIGNING_KEY_FILE). The signature is Ed25519 over the canonical JSON (keys sorted, no spaces) of {"message_id", "payload", "type"}. A receiver checks it as EVENT_SIGNATURE_CHECK says. A field may come sealed for its receiver as "sealed:v1:<key fingerprint>:<data>" (X25519, HKDF-SHA256, AES-256-GCM) when the sender has the public key of the receiver in EVENT_RECIPIENT_KEYS_FILE.'
+        properties:
+          x-signature-key: { type: string, pattern: '^[0-9a-f]{32}$', description: 'Fingerprint of the signing key: the first 16 bytes of the SHA-256 of its raw public key, in hexadecimal.', examples: ['a8d36fd8040a341c152ad0cc1e4657c0'] }
+          x-signature: { type: string, description: 'The signature, in base64url.', examples: ['Wm9tZS1leGFtcGxlLXNpZ25hdHVyZS1vZi02NC1ieXRlcy1pbi1iYXNlNjR1cmwtZm9ybWF0LWZvci1kb2NzLW9ubHk'] }
   messages:
+    IssueReadGrant:
+      name: issue_read_grant
+      title: Issue read grant
+      summary: Order - issue a read grant of a file for the requester.
+      description: >-
+        `rendition` is `original`, the key of a rendition, or `audio`: the lightest rendition
+        with audio, audio-only renditions first and then the smallest size. The grant expires
+        after `expires_in_seconds`, capped at `READ_GRANT_MAX_SECONDS`, which is also the
+        default, and may be redeemed `max_uses` times, without limit when it is not given.
+      tags: [{$ref: '#/components/tags/command'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, file, rendition]
+            properties:
+              request: { $ref: '#/components/schemas/OrderRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              file: { $ref: '#/components/schemas/OrderFile' }
+              rendition: { type: string, minLength: 1, maxLength: 120, description: '`audio`, `original` or the key of a rendition.' }
+              expires_in_seconds: { type: integer, minimum: 60, description: 'How long the grant works, in seconds; capped at READ_GRANT_MAX_SECONDS.' }
+              max_uses: { type: [integer, 'null'], minimum: 1, maximum: 1000000, description: How many times the grant may be redeemed. }
+      examples:
+        - name: audio
+          summary: The lightest rendition with audio, to transcribe it
+          payload:
+            uuid: e6c1d083-2766-41b4-9299-5c288077c9b2
+            fired_at: '2026-12-11T09:05:00.000Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            rendition: audio
+            expires_in_seconds: 21600
+            max_uses: 20
+        - name: original
+          summary: The original, for as long as the deployment allows
+          payload:
+            uuid: eb9814cc-5a18-4180-be7e-20e3b9431280
+            fired_at: '2026-12-11T09:06:00.000Z'
+            request: { uuid: fb17732c-6ae7-482b-a96d-6ceee33c4ead }
+            requester: reports
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            rendition: original
+    StoreAttachment:
+      name: store_attachment
+      title: Store attachment
+      summary: Order - store an attachment of a file for the requester.
+      description: >-
+        `replace` says what to do when the attachment is already there: `always` writes over
+        it; `generated_only` writes when there is none or the one there was generated, and
+        refuses with `manual_exists` when a person wrote it; `never` writes only when there is
+        none and refuses with `exists` otherwise. The content is at most 5 MiB once decoded, and
+        the whole order at most `EVENT_MAX_BYTES` of the sender.
+      tags: [{$ref: '#/components/tags/command'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, file, attachment, replace]
+            properties:
+              request: { $ref: '#/components/schemas/OrderRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              file: { $ref: '#/components/schemas/OrderFile' }
+              attachment: { $ref: '#/components/schemas/AttachmentWrite' }
+              replace: { type: string, enum: [always, generated_only, never], description: What to do when the attachment is already there. }
+      examples:
+        - name: caption
+          summary: A generated caption that does not replace one a person wrote
+          payload:
+            uuid: 07e315f2-fbd6-4360-b627-c2db5f28989b
+            fired_at: '2026-12-11T09:40:00.000Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            attachment:
+              kind: caption
+              key: caption-es
+              label: Español (automatic)
+              language: es
+              origin: generated
+              media_type: text/vtt
+              content: "WEBVTT\n\n00:00.000 --> 00:02.500\nBienvenidos al curso.\n"
+              encoding: utf-8
+            replace: generated_only
+    ReadGrantIssued:
+      name: read_grant_issued
+      title: Read grant issued
+      summary: 'Answer to issue_read_grant: a read grant of the file for the requester.'
+      description: >-
+        Every service bound to this routing key sees the event, which is why `grant.url` is
+        sealed for the requester when `EVENT_RECIPIENT_KEYS_FILE` has its key; it travels in
+        clear otherwise, protected only by the transport. Reading the address redirects to the
+        content or streams it, while the grant is neither expired, revoked nor used up.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, file, grant]
+            properties:
+              request: { $ref: '#/components/schemas/AnsweredRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              file: { $ref: '#/components/schemas/OrderFile' }
+              grant:
+                type: object
+                required: [uuid, rendition, url, expires_at, max_uses]
+                properties:
+                  uuid: { type: string, format: uuid }
+                  rendition: { type: string, description: 'The rendition it reads; for `audio`, the key of the one chosen.' }
+                  url:
+                    type: string
+                    pattern: '^(https?://|sealed:v1:)'
+                    description: 'The address of the grant, or that address sealed for the requester (`sealed:v1:…`, opened with its `EVENT_ENCRYPTION_KEY_FILE`; see the Signed trait).'
+                  expires_at: { type: string, format: date-time }
+                  max_uses: { type: [integer, 'null'], description: 'How many times it may be redeemed; null for no limit.' }
+      examples:
+        - name: sealed
+          summary: The address sealed for the requester
+          payload:
+            uuid: fe714d5f-5ff2-4b76-bd69-3567c0dcee86
+            fired_at: '2026-12-11T09:05:01.200Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            grant:
+              uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f
+              rendition: audio
+              url: 'sealed:v1:d40f36cc57aa349ac68b93d36c3b87e1:8RiP19EaxVQRmsbEy-TAMH7-JV9q8-elyfe_QGdSxvZElgik14cWE8z-zWYc1C3y9MwXho_o3v9-uuPh0otbT1lKbi-m5QC1DStYfYHL6x8'
+              expires_at: '2026-12-11T15:05:01.200Z'
+              max_uses: 20
+        - name: clear
+          summary: The address in clear, for a requester whose key is not known
+          payload:
+            uuid: bf3944b0-22c8-4fbb-ad7f-d33ed8a6ec23
+            fired_at: '2026-12-11T09:06:00.800Z'
+            request: { uuid: fb17732c-6ae7-482b-a96d-6ceee33c4ead, reference: null }
+            requester: reports
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            grant:
+              uuid: 0603c21c-3f34-46c8-9f74-83acad2f4bf7
+              rendition: original
+              url: 'https://files.example.org/v1/content/MCglYedKFDR6HWzB_4fzQEGNmg4exk3BSjrpsCkLrLU'
+              expires_at: '2026-12-12T09:06:00.800Z'
+              max_uses: null
+    ReadGrantRefused:
+      name: read_grant_refused
+      title: Read grant refused
+      summary: 'Answer to issue_read_grant: no grant was issued, and why.'
+      description: >-
+        `file_not_available` (the content has not arrived yet) is retryable: the requester may
+        send a new order later. The others are not: `file_not_found`, `no_audio` (no rendition
+        of the file has audio) and `rendition_not_found`. `retries_exhausted` (retryable) means the
+        order failed every attempt, for example because the provider did not answer.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, file, failure]
+            properties:
+              request: { $ref: '#/components/schemas/AnsweredRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              file: { $ref: '#/components/schemas/OrderFile' }
+              failure:
+                allOf:
+                  - { $ref: '#/components/schemas/Failure' }
+                  - { type: object, properties: {reason_code: {enum: [file_not_found, file_not_available, no_audio, rendition_not_found, retries_exhausted]}} }
+      examples:
+        - name: noAudio
+          payload:
+            uuid: 64bf4a00-6599-40cf-88e0-245680ec9fe8
+            fired_at: '2026-12-11T09:05:01.000Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            failure: { reason_code: no_audio, message: No rendition of the file has audio., retryable: false }
+        - name: notAvailable
+          payload:
+            uuid: 3b1f6d2a-8c4e-4f7a-9b2d-5e6f7a8b9c0d
+            fired_at: '2026-12-11T09:05:01.000Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            failure: { reason_code: file_not_available, message: The content of the file has not arrived yet., retryable: true }
+    AttachmentRefused:
+      name: attachment_refused
+      title: Attachment refused
+      summary: 'Answer to store_attachment: the attachment was not stored, and why.'
+      description: >-
+        `manual_exists`: `replace` was `generated_only` and a person wrote the attachment
+        there. `exists`: `replace` was `never` and there is one. `file_not_found`: the file
+        does not exist. `invalid_attachment`: the attachment does not follow its schema, is
+        larger than 5 MiB or its library does not keep attachments. None of these is retryable.
+        `retries_exhausted` (retryable): the order failed every attempt.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, file, attachment, failure]
+            properties:
+              request: { $ref: '#/components/schemas/AnsweredRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              file: { $ref: '#/components/schemas/OrderFile' }
+              attachment:
+                type: object
+                required: [kind, key]
+                properties:
+                  kind: { type: string }
+                  key: { type: string }
+              failure:
+                allOf:
+                  - { $ref: '#/components/schemas/Failure' }
+                  - { type: object, properties: {reason_code: {enum: [manual_exists, exists, file_not_found, invalid_attachment, retries_exhausted]}} }
+      examples:
+        - name: manualExists
+          payload:
+            uuid: 5d7e9f1a-3b5c-4d7e-8f9a-1b3c5d7e9f1a
+            fired_at: '2026-12-11T09:40:01.000Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            attachment: { kind: caption, key: caption-es }
+            failure: { reason_code: manual_exists, message: A person wrote the attachment; it is not replaced., retryable: false }
     LibraryRegistered:
       name: library_registered
       title: Library registered
       summary: A library has been registered.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -197,6 +513,7 @@ components:
       title: Library updated
       summary: The name or the capabilities of a library have changed.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -236,6 +553,7 @@ components:
       title: Library removed
       summary: A library has been removed from the service.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -253,6 +571,7 @@ components:
       title: File created
       summary: The file exists; its content has not arrived yet.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -281,6 +600,7 @@ components:
         summary of its renditions and the sheets of its attachments, never their content or
         their fingerprint. To read the content a consumer asks the API for a read grant.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -319,6 +639,7 @@ components:
       title: File updated
       summary: Something of the sheet of a file has changed.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -362,6 +683,7 @@ components:
       title: File deleted
       summary: 'The file has been deleted, at the provider too.'
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -378,7 +700,12 @@ components:
       name: attachment_stored
       title: Attachment stored
       summary: An attachment of a file has been stored or replaced.
+      description: >-
+        When the write answers `store_attachment`, the event also carries `request` and
+        `requester`, and is published even if the content did not change; otherwise it has
+        neither and is published only when something changed.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -404,6 +731,8 @@ components:
                     description: 'Who produced it: a person or an automatic process.'
                     enum: [manual, generated]
                   sha256: { type: string, description: Fingerprint of the content stored., pattern: '^[0-9a-f]{64}$' }
+              request: { $ref: '#/components/schemas/AnsweredRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
       examples:
         - name: stored
           summary: An attachment of kind caption
@@ -419,11 +748,28 @@ components:
               language: es
               origin: generated
               sha256: 3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776
+        - name: answer
+          summary: The answer to store_attachment
+          payload:
+            uuid: 7c2e4a6b-8d0f-4b2c-9e4a-6c8e0a2c4e6a
+            fired_at: '2026-12-11T09:40:01.400Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+            attachment:
+              kind: caption
+              key: caption-es
+              language: es
+              origin: generated
+              sha256: 9b1c3e5a7d9f1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3a5c7e9b1d
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
     AttachmentRemoved:
       name: attachment_removed
       title: Attachment removed
       summary: An attachment of a file has been removed.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -449,6 +795,7 @@ components:
         The facts of each file that really differed (`file_created`, `file_available`,
         `file_updated`, `file_deleted`) are published on their own.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -478,6 +825,7 @@ components:
       title: Notification generated
       summary: A queued job of file manager ended in FAILED.
       tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
         allOf:
           - { $ref: '#/components/schemas/Envelope' }
@@ -500,6 +848,51 @@ components:
                 reason_code: retries_exhausted
                 attempts: 5
   schemas:
+    OrderRequest:
+      type: object
+      required: [uuid]
+      description: The request of an order, as the requester names it.
+      properties:
+        uuid: { type: string, format: uuid, description: 'Chosen by the requester; it recognises the answer.' }
+        reference: { type: [string, 'null'], maxLength: 200, description: 'An opaque text of the requester, given back unchanged. No secrets, no personal data.' }
+    AnsweredRequest:
+      type: object
+      required: [uuid, reference]
+      description: The request of the order an event answers.
+      properties:
+        uuid: { type: string, format: uuid }
+        reference: { type: [string, 'null'], description: 'The reference of the order, or null when it had none.' }
+    Requester:
+      type: string
+      pattern: '^[a-z0-9][a-z0-9._-]*$'
+      maxLength: 64
+      description: 'The EVENT_NAMESPACE of the service that sent the order. A field of the answer is sealed for it when its key is known.'
+    OrderFile:
+      type: object
+      required: [uuid]
+      properties: { uuid: {type: string, format: uuid} }
+    AttachmentWrite:
+      type: object
+      required: [kind, key, media_type, content]
+      additionalProperties: false
+      description: The attachment of store_attachment, as the API writes one.
+      properties:
+        kind: { type: string, maxLength: 40, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$', description: 'Class of the attachment, for example `caption` or `thumbnail`.' }
+        key: { type: string, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$', description: Unique inside the file and the kind. }
+        label: { type: [string, 'null'], maxLength: 255 }
+        language: { type: [string, 'null'], description: 'One BCP 47 tag, or `mul`.' }
+        origin: { type: string, enum: [manual, generated], default: manual }
+        media_type: { type: string, description: 'Media type of the content, for example `text/vtt`.' }
+        content: { type: string, minLength: 1, description: The content, as encoding says. }
+        encoding: { type: string, enum: [utf-8, base64], default: utf-8 }
+    Failure:
+      type: object
+      required: [reason_code, message, retryable]
+      description: Why an order was refused.
+      properties:
+        reason_code: { type: string }
+        message: { type: string, description: For people; never parsed. }
+        retryable: { type: boolean, description: Whether the same order may succeed if it is sent again later. }
     Envelope:
       type: object
       required: [uuid, fired_at]

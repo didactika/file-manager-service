@@ -82,6 +82,41 @@ export interface RetentionCleanupDetails extends ProcessDetailsBase {
         | "upload";
 }
 
+/** What every job of an order keeps: the order, who sent it and its file. */
+export interface OrderJobDetails extends ProcessDetailsBase {
+    /** The `uuid` of the order message; one job per order. */
+    orderUuid: string;
+    request: { uuid: string; reference: string | null };
+    /** The `EVENT_NAMESPACE` of the requester. */
+    requester: string;
+    /** The name of the key that signed the order, when its signature was checked. */
+    signer: string | null;
+    fileUuid: string;
+}
+
+/** The order `issue_read_grant`: a read grant of a file for the requester. */
+export interface IssueReadGrantDetails extends OrderJobDetails {
+    /** `audio`, `original` or the key of a rendition. */
+    rendition: string;
+    expiresInSeconds: number | null;
+    maxUses: number | null;
+}
+
+/** The order `store_attachment`: an attachment written for the requester. */
+export interface StoreAttachmentDetails extends OrderJobDetails {
+    attachment: {
+        kind: string;
+        key: string;
+        label: string | null;
+        language: string | null;
+        origin: "manual" | "generated";
+        media_type: string;
+        content: string;
+        encoding: "utf-8" | "base64";
+    };
+    replace: "always" | "generated_only" | "never";
+}
+
 /** The details of each type of job. */
 export interface ProcessDetailsByType {
     [ProcessType.PROVIDER_NOTIFICATION]: ProviderNotificationDetails;
@@ -91,6 +126,8 @@ export interface ProcessDetailsByType {
     [ProcessType.BATCH_UPDATE]: BatchUpdateDetails;
     [ProcessType.BATCH_DELETE]: BatchDeleteDetails;
     [ProcessType.RETENTION_CLEANUP]: RetentionCleanupDetails;
+    [ProcessType.ISSUE_READ_GRANT]: IssueReadGrantDetails;
+    [ProcessType.STORE_ATTACHMENT]: StoreAttachmentDetails;
 }
 
 /** The details of any job. */

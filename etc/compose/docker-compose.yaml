@@ -55,6 +55,17 @@ services:
       rabbitmq:
         condition: service_started
 
+  subscriber:
+    <<: *service
+    command: ["node", "dist/main.subscriber.js"]
+    healthcheck: { disable: true }
+    profiles: [events]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_started
+
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped

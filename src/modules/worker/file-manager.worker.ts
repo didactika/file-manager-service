@@ -2,7 +2,10 @@ import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ProcessStatus, ProcessType, type ProcessQueue } from "@prisma/client";
 import { runTransaction } from "../../database/transaction-context";
+import { StoreAttachmentRunner } from "../attachments/store-attachment.runner";
 import { EventOutbox } from "../events/event-outbox";
+import { IssueReadGrantRunner } from "../grants/issue-read-grant.runner";
+import { OrderAnswers } from "../orders/order-answers";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { RoutedWorker } from "../queue/routed.worker";
 import { TasksService } from "../tasks/tasks.service";
@@ -12,7 +15,7 @@ import { LibrarySyncRunner } from "./runners/library-sync.runner";
 import { ProviderNotificationRunner } from "./runners/provider-notification.runner";
 import { RetentionRunner } from "./runners/retention.runner";
 import { UploadVerificationRunner } from "./runners/upload-verification.runner";
-import type { RetentionCleanupDetails } from "../../types/queue/process-details.types";
+import type { IssueReadGrantDetails, RetentionCleanupDetails, StoreAttachmentDetails } from "../../types/queue/process-details.types";
 import type { ProcessRoutes, ProcessUpdate } from "../../types/queue/process-queue.types";
 
 const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
@@ -30,7 +33,8 @@ const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
 
 /**
  * The background worker: provider notices, upload checks, synchronisations,
- * batches and retention, each type with its share of `WORKER_CONCURRENCY`.
+ * batches, retention and the orders taken from the bus, each type with its
+ * share of `WORKER_CONCURRENCY`.
  *
  * A job that ends in FAILED publishes `notification_generated` in the same
  * transaction that records the failure, and closes its task when it has one.
@@ -56,12 +60,15 @@ export class FileManagerWorker extends RoutedWorker {
         private readonly config: ConfigService,
         private readonly outbox: EventOutbox,
         private readonly tasks: TasksService,
+        private readonly answers: OrderAnswers,
         notification: ProviderNotificationRunner,
         verification: UploadVerificationRunner,
         sync: LibrarySyncRunner,
         syncPage: LibrarySyncPageRunner,
         batch: BatchRunner,
         retention: RetentionRunner,
+        grant: IssueReadGrantRunner,
+        attachment: StoreAttachmentRunner,
     ) {
         super(queue);
 
@@ -79,6 +86,8 @@ export class FileManagerWorker extends RoutedWorker {
             [ProcessType.BATCH_UPDATE]: { runner: batch, concurrency: 1 },
             [ProcessType.BATCH_DELETE]: { runner: batch, concurrency: 1 },
             [ProcessType.RETENTION_CLEANUP]: { runner: retention, concurrency: 1 },
+            [ProcessType.ISSUE_READ_GRANT]: { runner: grant, concurrency: share(0.2) },
+            [ProcessType.STORE_ATTACHMENT]: { runner: attachment, concurrency: share(0.2) },
         };
     }
 
@@ -119,7 +128,30 @@ export class FileManagerWorker extends RoutedWorker {
             }]);
 
             if (typeof details.taskUuid === "string") await this.tasks.finish(details.taskUuid, "failed", { reason: "retries_exhausted" });
+            await this.answerExhausted(process);
         });
+    }
+
+    /**
+     * Answers an order whose job ran out of attempts, so that its requester
+     * does not wait for ever: `read_grant_refused` or `attachment_refused`
+     * with `retries_exhausted`, which may be asked again later.
+     *
+     * @param process - The job that failed.
+     */
+    private async answerExhausted(process: ProcessQueue): Promise<void> {
+        if (process.type !== ProcessType.ISSUE_READ_GRANT && process.type !== ProcessType.STORE_ATTACHMENT) return;
+
+        const details = process.details as unknown as IssueReadGrantDetails | StoreAttachmentDetails;
+
+        if (await this.answers.answered(details.orderUuid)) return;
+
+        const failure = { reason_code: "retries_exhausted" as const, message: "The file manager could not complete the order after several attempts.", retryable: true };
+        const origin = OrderAnswers.originOf(details);
+
+        await this.answers.answer(details.orderUuid, process.type === ProcessType.ISSUE_READ_GRANT
+            ? { name: "read_grant_refused", body: { ...origin, file: { uuid: details.fileUuid }, failure } }
+            : { name: "attachment_refused", body: { ...origin, file: { uuid: details.fileUuid }, attachment: { kind: (details as StoreAttachmentDetails).attachment.kind, key: (details as StoreAttachmentDetails).attachment.key }, failure } });
     }
 
     /** Queues the retention jobs once per `RETENTION_INTERVAL_MS`. */

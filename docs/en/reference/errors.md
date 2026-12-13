@@ -1,0 +1,128 @@
+---
+title: Errors
+summary: Every problem code the HTTP API answers and every reason code of the answers to orders and of the alerts, what each means, whether it is worth trying again and what to do.
+order: 40
+---
+
+The service reports failures in two ways: an HTTP call refused with a *problem*, and an order on the bus answered with a *reason code*. A background job that runs out of attempts also raises an alert with a reason code. This page lists all of them.
+
+## The shape of a problem
+
+Every refused call answers with the content type `application/problem+json`:
+
+```json
+{
+  "type": "https://files.example.org/problems/grant-expired",
+  "title": "Gone",
+  "status": 410,
+  "code": "grant_expired",
+  "detail": "The read grant expired at 2026-12-11T15:00:01.000Z."
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | Built from the code: `PUBLIC_BASE_URL`, then `/problems/`, then the code with `_` written as `-` |
+| `title` | Built from the HTTP status, the same for every code of that status. See the table below |
+| `status` | The HTTP status |
+| `code` | A stable code, written for programs. Decide on this field |
+| `detail` | What happened, in words. It may change between versions, and is left out when there is nothing to add |
+
+| Status | `title` |
+|---|---|
+| 400 | `Invalid request` |
+| 401 | `Unauthorized` |
+| 403 | `Forbidden` |
+| 404 | `Not found` |
+| 409 | `Conflict` |
+| 410 | `Gone` |
+| 412 | `Precondition failed` |
+| 413 | `Payload too large` |
+| 422 | `Unprocessable request` |
+| 429 | `Too many requests` |
+| 501 | `Not supported` |
+| 502 | `Provider error` |
+| 503 | `Unavailable` |
+| Any other status of 500 or more | `Internal error` |
+| Any other status under 500, such as 405 or 415 | `Error` |
+
+A problem never carries a stack trace, internal data or the message of a provider.
+
+## Problem codes
+
+| Status | `code` | Meaning | Try again? | What to do |
+|---|---|---|---|---|
+| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, a library is not written `<provider>:<external_id>`, a setting or credential name is unknown, a required credential is missing, or a key would leave a local library. `detail` names the first problem | No | Correct the call |
+| 401 | `unauthorized` | No credential, or one that is unknown, wrong, expired or disabled | No | Check the key or token, and the keys file |
+| 401 | `invalid_signature` | A provider notice whose signature does not match its body | No | Check the `webhook_secret` of the library and the header |
+| 403 | `insufficient_scope` | The credential lacks the scope of the route, named in `detail` | No | Use a credential with that scope |
+| 403 | `forbidden` | Refused by the framework before the service | No | Check the call |
+| 404 | `not_found` | The library, file, folder, attachment, rendition, grant, task, upload or content does not exist, or the credential may not see it; also an unknown route | No | Check the identifier and the libraries of the credential |
+| 405 | `method_not_allowed` | The route does not take that method | No | Use the method of the contract |
+| 409 | `library_exists` | The library is already registered | No | Change it with `PATCH` |
+| 409 | `file_not_available` | A read grant for a file whose content has not arrived | Yes, later | Wait for `file_available` |
+| 409 | `file_already_available` | An upload through the service for a file whose content already arrived | No | Create a new file for new content |
+| 409 | `folder_not_empty` | A folder that still holds files, directly or below | No | Move or delete its files first |
+| 410 | `grant_expired` | The read grant expired | No | Ask for a new grant |
+| 410 | `grant_revoked` | The read grant was revoked | No | Ask for a new grant |
+| 410 | `grant_exhausted` | The read grant has no uses left | No | Ask for a new grant |
+| 412 | `precondition_failed` | `If-Match` or `If-None-Match` of an attachment did not hold | No | Read it again and decide |
+| 413 | `payload_too_large` | An upload through the service over `PROXY_UPLOAD_MAX_BYTES`, or a JSON body over `BODY_LIMIT_BYTES` | No | Send less, or raise the limit |
+| 415 | `unsupported_media_type` | A body of a type the route does not read | No | Send JSON |
+| 422 | `provider_not_available` | The module of the library is not in `PROVIDERS` | No | Turn it on |
+| 422 | `upload_too_large` | `size_bytes` over the limit of the provider (5 GiB for S3, 5000 MiB for Azure) or over `PROXY_UPLOAD_MAX_BYTES` for uploads through the service | No | Split the content, or use another module |
+| 422 | `upload_body_not_raw` | An upload through the service sent as JSON | No | Send the content raw, with its media type |
+| 422 | `source_url_invalid` | `source_url` is not a valid address, or carries a user or password | No | Fix the address |
+| 422 | `source_url_not_https` | `source_url` is not HTTPS | No | Use HTTPS |
+| 422 | `source_url_unresolvable` | The host of `source_url` does not resolve | Maybe | Check the host |
+| 422 | `source_host_not_allowed` | The host is not in `SOURCE_URL_ALLOWED_HOSTS`, or resolves to a private address | No | Use an allowed public host |
+| 422 | `secret_store_not_configured` | A credential `secret:<name>` and no `SECRETS_DIR` | No | Set `SECRETS_DIR` |
+| 422 | `secret_not_found` | No file with that name in `SECRETS_DIR` | No | Create it |
+| 422 | `library_not_found_at_provider` | Google Cloud Storage or Azure: the bucket or container does not exist, or the credentials cannot see it | No | Check the name and the rights |
+| 422 | `credentials_invalid` | Google Cloud Storage: `service_account_json` is not a JSON key of a service account | No | Give the whole key |
+| 422 | `library_setting_missing` | A Bunny Stream library without `cdn_hostname`, asked to read | No | Set `cdn_hostname` |
+| 422 | `attachment_too_large` | An attachment over 5 MiB once decoded | No | Make it smaller |
+| 422 | `attachment_kind_not_supported` | Bunny Stream and an attachment of a kind other than `caption` | No | Use `caption`, or another library |
+| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on the route | Yes | Wait and try again |
+| 500 | `internal_error` | An error the service did not expect; it is written to the log of the API | Maybe | Look at the log; report it |
+| 501 | `not_supported` | The module of the library lacks the capability named in `detail` | No | Use another library, or another way |
+| 502 | `provider_error` | The provider failed or refused after the service tried `PROVIDER_MAX_ATTEMPTS` times; `detail` names the operation | Yes, when the provider recovers | Look at `operations.webservice_log`; check credentials and network |
+
+In a batch, a file the provider fails to delete is reported with `status: rejected` and its `code`, usually `provider_error`, and the call answers `200`. An attachment of a batch whose condition fails is reported with `status: precondition_failed`.
+
+## Reason codes of the answers to orders
+
+Answers to orders carry `failure` with `reason_code`, `message` (for people, never parsed) and `retryable` (whether the same order may succeed if sent again later).
+
+### `read_grant_refused`
+
+| `reason_code` | Retryable | Meaning | What to do |
+|---|---|---|---|
+| `file_not_found` | No | No such file | Check the `uuid` |
+| `file_not_available` | Yes | Its content has not arrived | Send a new order after `file_available` |
+| `no_audio` | No | `rendition: audio` and no rendition of the file has audio | Ask for `original` |
+| `rendition_not_found` | No | The file has no rendition with that key | Ask for `original`, or `audio` |
+| `retries_exhausted` | Yes | The job failed every attempt, for example because the provider did not answer | Send a new order later |
+
+### `attachment_refused`
+
+| `reason_code` | Retryable | Meaning | What to do |
+|---|---|---|---|
+| `manual_exists` | No | `replace: generated_only` and a person wrote the attachment | Leave it, or use `always` if you mean it |
+| `exists` | No | `replace: never` and there is one | Nothing, or another `replace` |
+| `file_not_found` | No | No such file | Check the `uuid` |
+| `invalid_attachment` | No | The attachment does not follow its schema, is larger than 5 MiB, or the library cannot keep it, such as a kind other than `caption` in Bunny Stream; `message` says which | Fix the attachment |
+| `retries_exhausted` | Yes | The job failed every attempt | Send a new order later |
+
+## Reason code of the alerts
+
+`notification_generated` carries `details.reason_code: retries_exhausted` when any background job ends `FAILED` after `WORKER_MAX_ATTEMPTS`, with `job_type` and `attempts`. The cause is in the `last_error` of the job, in `operations.process_queue`, and in the log of the worker.
+
+| `job_type` | Usual cause |
+|---|---|
+| `UPLOAD_VERIFICATION` | Bunny Stream failed to encode the video, or the provider did not answer the checks |
+| `PROVIDER_NOTIFICATION` | The provider did not answer when the state of the file was read |
+| `LIBRARY_SYNC`, `LIBRARY_SYNC_PAGE` | The provider did not answer a listing; the task ends `failed` |
+| `BATCH_UPDATE`, `BATCH_DELETE` | The database or the provider failed during the batch; the task ends `failed` |
+| `ISSUE_READ_GRANT`, `STORE_ATTACHMENT` | The provider did not answer; the order is answered with `retries_exhausted` |
+| `RETENTION_CLEANUP` | The database failed while deleting |

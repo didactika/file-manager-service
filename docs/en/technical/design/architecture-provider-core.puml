@@ -1,0 +1,54 @@
+@startuml architecture-provider-core
+abstract class StorageProvider {
+  name
+  title
+  capabilities
+  credentialNames
+  optionalCredentialNames
+  settingsSchema
+  maxPageSize
+  verifyLibrary()
+  reserve()
+  write()
+  stat()
+  read()
+  remove()
+  removeMany()
+  renditions()
+  uploadGrant()
+  signedReadUrl()
+  copyFrom()
+  putAttachment()
+  readAttachment()
+  removeAttachment()
+  list()
+  verifyNotice()
+}
+abstract class ObjectStoreProvider {
+  putObject()
+  getObject()
+  headObject()
+  deleteObject()
+  listKeys()
+}
+class LocalProvider
+class S3Provider
+class GcsProvider
+class AzureBlobProvider
+class WebdavProvider
+class BunnyStorageProvider
+class BunnyStreamProvider
+class ProviderRegistry
+class ProviderCallsService
+
+StorageProvider <|-- ObjectStoreProvider
+StorageProvider <|-- BunnyStreamProvider
+ObjectStoreProvider <|-- LocalProvider
+ObjectStoreProvider <|-- S3Provider
+ObjectStoreProvider <|-- GcsProvider
+ObjectStoreProvider <|-- AzureBlobProvider
+ObjectStoreProvider <|-- WebdavProvider
+ObjectStoreProvider <|-- BunnyStorageProvider
+ProviderRegistry o-- StorageProvider : modules in PROVIDERS
+StorageProvider ..> ProviderCallsService : every call
+@enduml

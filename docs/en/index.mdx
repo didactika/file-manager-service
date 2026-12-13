@@ -1,0 +1,51 @@
+---
+title: File manager service
+summary: One API to create, organise, read, share and delete files at any storage provider, without the content going through the service when the provider can avoid it.
+order: 1
+---
+
+The file manager service gives applications one HTTP API to keep files at a storage provider, whichever it is: a local disk, Amazon S3 and the stores compatible with it, Google Cloud Storage, Azure Blob Storage, a WebDAV server, Bunny Storage or Bunny Stream. A client asks the service for a new file and receives a permission to send the content straight to the provider. Other systems read a file through a *read grant*, an address of the service that expires, counts its uses, can be revoked and sends the reader on to an address the provider signed for a few minutes. The credentials of the providers never leave the service, and every change, such as a file becoming available, is published as an event on a RabbitMQ message bus.
+
+> [!NOTE]
+> The service keeps the record of every file (its `uuid`, name, folder, languages, metadata and state) but never keeps the content. The content stays at the provider; it goes through the service only for the providers that cannot sign an address, and then as a stream that is never stored.
+
+## Find your way
+
+Pick the route that matches what you want to do. Each one lists the pages to read, in order.
+
+<div class="d-paths">
+<Path title="I store and read files" icon="cloud-upload-rounded" time="20 min" goal="Register a library, upload a file, share it with a read grant and give it captions." pages={['getting-started/first-request', 'guides/register-a-library', 'guides/upload-a-file', 'guides/read-a-file', 'guides/manage-attachments']} />
+<Path title="I run the service" icon="admin-panel-settings-rounded" time="40 min" goal="Install it, give access, size it and watch it work." pages={['getting-started/installation', 'guides/authentication', 'guides/deployment-and-sizing', 'guides/operations', 'reference/environment-variables']} />
+<Path title="I integrate through the bus" icon="hub-rounded" time="30 min" goal="Listen to the events of the files and ask for read grants and attachments by orders." pages={['concepts/how-it-works', 'guides/events-and-orders', 'reference/events', 'concepts/security']} />
+<Path title="I build on it or review it" icon="code-rounded" time="45 min" goal="Understand the provider modules, add one, and see how the service is built." pages={['concepts/libraries-and-providers', 'reference/providers', 'guides/add-a-provider-module', 'technical/index']} />
+</div>
+
+## How this documentation is organised
+
+<FeatureGrid>
+  <Feature icon="rocket-launch-rounded" title="Getting started" href="page:getting-started/overview">What the service is, how to install it and a first file from nothing to a read.</Feature>
+  <Feature icon="lightbulb-rounded" title="Concepts" href="page:concepts/how-it-works">How a file lives, libraries and providers, grants, attachments, background work and security.</Feature>
+  <Feature icon="task-alt-rounded" title="Guides" href="page:guides/upload-a-file">One task per page: libraries, uploads, reads, attachments, synchronisation, events, deployment and operation.</Feature>
+  <Feature icon="menu-book-rounded" title="Reference" href="page:reference/api">Every endpoint, message, error, variable and provider module.</Feature>
+  <Feature icon="analytics-rounded" title="Studies" href="page:studies/performance">What the service was measured to take, and how to repeat the measurement.</Feature>
+  <Feature icon="schema-rounded" title="Technical documentation" href="page:technical">Vision, use cases, architecture, data and the map to the code.</Feature>
+</FeatureGrid>
+
+## Why it exists
+
+Applications that handle media and documents tend to end up tied to one storage provider. Its software library spreads through the code, its credentials end up in several places, uploads pass through the application's own servers and fill their disks and their network, and moving to another provider means rewriting.
+
+The file manager service puts that in one place. Applications speak one API that behaves the same with every provider; the content goes straight to the provider when the provider can sign an address; the credentials live only in the service, encrypted; and whatever needs to react to a file, such as a service that adds captions, learns about it from an event instead of asking.
+
+## What it does
+
+<FeatureGrid>
+  <Feature icon="storage-rounded" title="Seven provider modules">Local disk, S3 and compatibles, Google Cloud Storage, Azure Blob Storage, WebDAV, Bunny Storage and Bunny Stream, each one a module over a common core.</Feature>
+  <Feature icon="cloud-upload-rounded" title="Direct uploads">A signed `PUT` for the object stores and a resumable TUS upload for Bunny Stream; a stream through the service for the providers that cannot sign.</Feature>
+  <Feature icon="link-rounded" title="Read grants">Addresses that expire, count their uses, can be revoked and redirect to an address the provider signed for a few minutes.</Feature>
+  <Feature icon="subtitles-rounded" title="Attachments">Captions, thumbnails and other small files kept next to a file, written with conditions so that nobody overwrites the work of a person by mistake.</Feature>
+  <Feature icon="key-rounded" title="Write-only credentials">Provider credentials encrypted with a master key kept outside the database, or read from a directory of secrets, and never returned.</Feature>
+  <Feature icon="hub-rounded" title="Events and orders">Every change published on RabbitMQ from an outbox, and two orders, `issue_read_grant` and `store_attachment`, for services that work through the bus alone.</Feature>
+  <Feature icon="sync-rounded" title="Synchronisation on demand">Files created at the provider outside the service are adopted when asked for, and a file deleted through the service is never brought back.</Feature>
+  <Feature icon="speed-rounded" title="Background work that survives restarts">Upload checks, provider notices, large batches and retention on a PostgreSQL queue, with retries and alerts.</Feature>
+</FeatureGrid>

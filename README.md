@@ -258,10 +258,21 @@ every class and public member, and Zod at every edge. See [CONTRIBUTING.md](CONT
 
 ## Documentation
 
-- [User manual](docs/manual/README.md): libraries, files, uploads, grants, attachments,
-  synchronisation and operation, step by step.
+The full documentation is published on the Didactika documentation site, in English
+and Spanish, from `docs/en` and `docs/es`:
+
+- [Getting started](docs/en/getting-started/overview.md): what the service does,
+  installation and a first request.
+- [Concepts](docs/en/concepts/how-it-works.md) and [guides](docs/en/guides/upload-a-file.md):
+  libraries and providers, files, grants, attachments, synchronisation, orders, deployment
+  and operation.
+- [Postman](docs/en/guides/postman.md): the collection in `docs/_assets/postman/`, built
+  from the OpenAPI document.
+- [Reference](docs/en/reference/api.md): API, events, errors, providers and every
+  environment variable.
+- [Performance](docs/en/studies/performance.md): measured figures and how to repeat them.
+- [Technical documentation](docs/en/technical/README.md): requirements, architecture, data
+  and traceability.
 - [OpenAPI](docs/api/openapi.yaml) and [AsyncAPI](docs/api/asyncapi.yaml): the contracts,
   with examples; the tests check the service against both.
-- [Architecture and decisions](docs/rup/README.md).
-- [Performance](docs/performance.md): measured figures and how to repeat them.
 - [Changelog](CHANGELOG.md).

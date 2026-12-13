@@ -1,0 +1,34 @@
+@startuml architecture-processes
+skinparam componentStyle rectangle
+actor "Cliente" as client
+actor "Otro sistema" as other
+cloud "Proveedor de almacenamiento" as provider
+queue "RabbitMQ" as broker
+database "PostgreSQL\nfile_manager, operations, resilientmq" as db
+
+node "api" as apiNode {
+  [API HTTP v1] as api
+}
+node "worker" as workerNode {
+  [Trabajos en segundo plano] as worker
+}
+node "publisher" as publisherNode {
+  [Envío de la bandeja de salida] as publisher
+}
+node "subscriber" as subscriberNode {
+  [Recepción de órdenes] as subscriber
+}
+
+client --> api : HTTPS, clave o JWT
+other --> api : permiso de lectura
+client ..> provider : contenido, con un permiso firmado
+provider --> api : avisos firmados
+api --> db
+api --> provider : reservar, firmar, leer, borrar
+worker --> db
+worker --> provider : estado, listado, adjuntos
+publisher --> db : reclama filas de la bandeja de salida
+publisher --> broker : eventos
+broker --> subscriber : órdenes
+subscriber --> db : bandeja de entrada, un trabajo por orden
+@enduml

@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "uploadFile" as uploadFile {
+  state " " as Start
+  state " " as Checking
+  state " " as Pending
+  state " " as Arriving
+  state " " as Available
+
+  [*] --> Start
+  Start --> Checking : Application asks for a file with name and media type
+  Checking --> [*] : System reports a wrong request, an address it refuses or content too large
+  Checking --> Pending : System reserves the file, signs the grant and writes it as pending
+  Pending --> Arriving : Application sends the content as the grant says
+  Arriving --> Pending : System finds no content yet and checks again later
+  Arriving --> Available : System reads the state at the provider and writes file_available
+  Available --> [*]
+
+  note on link
+    Application: asks, then sends the content
+    System: reserves, signs, waits for the provider
+  end note
+}
+
+@enduml

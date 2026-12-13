@@ -1,0 +1,39 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Ordering service" as actor
+participant "OrderSubscriberService" as subscriber
+database "PostgreSQL" as db
+participant "StoreAttachmentRunner" as runner
+participant "AttachmentReplacePolicy" as policy
+participant "AttachmentsService" as attachments
+participant "StorageProvider" as provider
+
+actor -> subscriber : store_attachment (bus)
+alt only the attachment is invalid
+  subscriber -> db : outbox attachment_refused invalid_attachment
+else untrusted or invalid
+  subscriber --> actor : acknowledged, no answer
+else valid
+  subscriber -> db : inbox; queue STORE_ATTACHMENT by order uuid, priority 50
+end
+runner -> db : answered(order uuid)?
+loop up to three decisions
+  runner -> attachments : current(file, kind, key)
+  runner -> policy : decide(current, replace)
+  alt refused
+    runner -> db : outbox attachment_refused (exists, manual_exists)
+  else write
+    runner -> attachments : storeForOrder(conditions, receipt)
+    alt 412: the attachment changed since the decision
+      attachments --> runner : decide again
+    else the condition holds
+      attachments -> provider : putAttachment
+      attachments -> db : upsert sheet, outbox attachment_stored (one transaction)
+    end
+  end
+end
+
+@enduml

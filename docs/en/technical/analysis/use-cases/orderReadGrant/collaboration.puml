@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Ordering service" as user <<actor>>
+class "Order intake" as intake <<boundary>>
+class "Worker" as worker <<control>>
+class "Grant manager" as grants <<control>>
+class "Field sealer" as sealer <<control>>
+class "Order answers" as answers <<control>>
+class "Order" as order <<entity>>
+class "Read grant" as grant <<entity>>
+class "Event" as event <<entity>>
+
+user --> intake : 1: issue_read_grant
+intake --> order : 2: store once, queue one job
+worker --> answers : 3: answered already?
+worker --> grants : 4: file, rendition, issue
+grants --> grant : 5: keep the fingerprint
+worker --> sealer : 6: seal the address
+worker --> answers : 7: write the answer
+answers --> event : 8: read_grant_issued or refused
+
+@enduml

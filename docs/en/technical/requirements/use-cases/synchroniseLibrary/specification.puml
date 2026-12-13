@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "synchroniseLibrary" as synchroniseLibrary {
+  state " " as Start
+  state " " as Queued
+  state " " as Paging
+  state " " as Finishing
+  state " " as Done
+
+  [*] --> Start
+  Start --> Queued : Operator asks for a synchronisation
+  Start --> [*] : System answers the running task, or 501 when the module cannot list
+  Queued --> Paging : System marks the task running and reads the first page
+  Paging --> Paging : System applies a page, adopts unknown files and reads the next page
+  Paging --> Finishing : System reaches the last page
+  Finishing --> Done : System removes unlisted available files and writes library_synchronised
+  Paging --> [*] : System closes the task failed after the last attempt
+  Done --> [*]
+
+  note on link
+    Operator: asks, then follows the task
+    System: pages, adopts, removes
+  end note
+}
+
+@enduml

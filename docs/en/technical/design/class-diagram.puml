@@ -1,0 +1,111 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 50
+top to bottom direction
+
+package "Entry points" as Entry {
+  class "HTTP controllers" as Controllers
+  class FileManagerWorker
+  class OrderSubscriberService
+  class EventPublisherService
+}
+
+package "Domain" as Domain {
+  class LibrariesService {
+    +register()
+    +update()
+    +remove()
+    +setCredentials()
+    +synchronise()
+  }
+  class FilesService {
+    +create()
+    +list()
+    +update()
+    +delete()
+    +refresh()
+    +batchUpdate()
+    +batchDelete()
+  }
+  class GrantsService {
+    +create()
+    +redeem()
+    +revoke()
+  }
+  class AttachmentsService {
+    +put()
+    +content()
+    +delete()
+    +storeForOrder()
+  }
+  class "UploadsService\nWebhooksService\nTasksService" as Others
+  class IssueReadGrantRunner
+  class StoreAttachmentRunner
+  class AttachmentReplacePolicy
+  class FileStateService {
+    +apply()
+    +forget()
+  }
+  class LibraryResolver
+}
+
+package "Providers" as Providers {
+  class ProviderRegistry
+  abstract class StorageProvider
+  abstract class ObjectStoreProvider
+  class "local, s3, gcs, azure-blob,\nwebdav, bunny-storage" as ObjectModules
+  class "bunny-stream" as StreamModule
+  class ProviderCallsService
+}
+
+package "Messages and work" as Work {
+  abstract class BaseWorker
+  abstract class RoutedWorker
+  class ProcessQueueService
+  class OrderAnswers
+  class FieldSealer
+  class EventOutbox
+  class EventStores
+}
+
+Controllers --> LibrariesService
+Controllers --> FilesService
+Controllers --> GrantsService
+Controllers --> AttachmentsService
+Controllers --> Others
+FileManagerWorker --> IssueReadGrantRunner
+FileManagerWorker --> StoreAttachmentRunner
+FileManagerWorker -|> RoutedWorker
+RoutedWorker -|> BaseWorker
+BaseWorker --> ProcessQueueService
+OrderSubscriberService --> ProcessQueueService
+OrderSubscriberService --> EventStores
+EventPublisherService --> EventStores
+
+IssueReadGrantRunner --> GrantsService
+IssueReadGrantRunner --> FieldSealer
+StoreAttachmentRunner --> AttachmentsService
+StoreAttachmentRunner --> AttachmentReplacePolicy
+IssueReadGrantRunner --> OrderAnswers
+StoreAttachmentRunner --> OrderAnswers
+FilesService --> FileStateService
+Others --> FileStateService
+Others --> ProcessQueueService
+FileStateService --> EventOutbox
+OrderAnswers --> EventOutbox
+LibrariesService --> LibraryResolver
+FilesService --> LibraryResolver
+GrantsService --> LibraryResolver
+AttachmentsService --> LibraryResolver
+LibraryResolver --> ProviderRegistry
+ProviderRegistry --> StorageProvider
+ObjectStoreProvider -up-|> StorageProvider
+ObjectModules -up-|> ObjectStoreProvider
+StreamModule -up-|> StorageProvider
+ObjectModules ..> ProviderCallsService
+StreamModule ..> ProviderCallsService
+
+@enduml

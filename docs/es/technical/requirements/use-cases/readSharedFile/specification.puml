@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "readSharedFile" as readSharedFile {
+  state " " as Start
+  state " " as Counting
+  state " " as Redirected
+  state " " as Streamed
+
+  [*] --> Start
+  Start --> Counting : Other system opens the address of the grant
+  Counting --> [*] : System answers 404, or 410 with the reason, and audits it
+  Counting --> Redirected : System counts the use and the module signs an address
+  Counting --> Streamed : System counts the use and the module cannot sign
+  Redirected --> [*] : Other system reads from the provider
+  Streamed --> [*] : System streams the content
+
+  note on link
+    Other system: holds only the address
+    System: counts one use in one statement
+  end note
+}
+
+@enduml

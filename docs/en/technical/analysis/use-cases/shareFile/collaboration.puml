@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Application" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Access guard" as guard <<control>>
+class "Grant manager" as manager <<control>>
+class "Provider gateway" as gateway <<control>>
+class "File" as file <<entity>>
+class "Read grant" as grant <<entity>>
+
+user --> api : 1: create(rendition, duration, uses)
+api --> guard : 2: grants:create, libraries
+api --> manager : 3: create
+manager --> file : 4: is it available?
+manager --> gateway : 5: renditions of the file
+manager --> grant : 6: keep the fingerprint of the token
+user --> api : 7: revoke
+api --> manager : 8: revoke(uuid)
+manager --> grant : 9: mark revoked
+
+@enduml

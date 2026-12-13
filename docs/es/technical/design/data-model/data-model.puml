@@ -1,0 +1,133 @@
+@startuml
+!theme plain
+hide circle
+skinparam linetype ortho
+top to bottom direction
+
+entity "library" as library {
+  * id : bigint <<PK>>
+  --
+  * provider : varchar(40)
+  * external_id : varchar(255)
+  * name : varchar(255)
+  settings : jsonb
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
+}
+
+entity "library_credential" as credential {
+  * id : bigint <<PK>>
+  --
+  * library_id : bigint <<FK>>
+  * name : varchar(80)
+  * source : value | reference
+  ciphertext : bytea
+  reference : varchar(255)
+  last4 : varchar(4)
+  set_at : timestamptz(3)
+}
+
+entity "folder" as folder {
+  * id : bigint <<PK>>
+  --
+  * library_id : bigint <<FK>>
+  * path : varchar(1024)
+  created_at : timestamptz(3)
+}
+
+entity "file" as file {
+  * id : bigint <<PK>>
+  --
+  * uuid : uuid <<unique>>
+  * library_id : bigint <<FK>>
+  folder : varchar(1024)
+  * name : varchar(1024)
+  * media_type : varchar(255)
+  size_bytes : bigint
+  duration_seconds : float
+  languages : text[]
+  * status : pending | available
+  sha256 : char(64)
+  * provider_ref : varchar(1024)
+  provider_data : jsonb
+  metadata : jsonb
+  synced_at : timestamptz(3)
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
+}
+
+entity "attachment" as attachment {
+  * id : bigint <<PK>>
+  --
+  * file_id : bigint <<FK>>
+  * kind : varchar(40)
+  * key : varchar(120)
+  label : varchar(255)
+  language : varchar(35)
+  origin : manual | generated
+  sha256 : char(64)
+  * media_type : varchar(255)
+  * size_bytes : int
+  * provider_ref : varchar(1024)
+  updated_at : timestamptz(3)
+}
+
+entity "upload" as upload {
+  * id : bigint <<PK>>
+  --
+  * file_id : bigint <<FK>>
+  * protocol : varchar(20)
+  token_hash : char(64) <<unique>>
+  * expires_at : timestamptz(3)
+  created_at : timestamptz(3)
+}
+
+entity "access_grant" as grant {
+  * id : bigint <<PK>>
+  --
+  * uuid : uuid <<unique>>
+  * file_id : bigint <<FK>>
+  * rendition : varchar(120)
+  * token_hash : char(64) <<unique>>
+  * expires_at : timestamptz(3)
+  max_uses : int
+  uses : int
+  revoked_at : timestamptz(3)
+  * created_by : varchar(255)
+  created_at : timestamptz(3)
+}
+
+entity "task" as task {
+  * id : bigint <<PK>>
+  --
+  * uuid : uuid <<unique>>
+  * kind : library_sync | batch_update | batch_delete
+  * status : queued | running | completed | failed
+  library_id : bigint
+  total : int
+  done : int
+  failed : int
+  result : jsonb
+  * created_by : varchar(255)
+  created_at : timestamptz(3)
+  updated_at : timestamptz(3)
+  finished_at : timestamptz(3)
+}
+
+library ||--o{ credential : library_id
+library ||--o{ folder : library_id
+library ||--o{ file : library_id
+file ||--o{ attachment : file_id
+file ||--o{ upload : file_id
+file ||--o{ grant : file_id
+
+note bottom of file
+  Unique: library_id, provider_ref
+  Removing a library or a file removes what hangs from it.
+end note
+
+note bottom of task
+  library_id names a library without a foreign key.
+end note
+
+@enduml

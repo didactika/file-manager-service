@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "orderReadGrant" as orderReadGrant {
+  state " " as Start
+  state " " as Taken
+  state " " as Queued
+  state " " as Deciding
+  state " " as Answered
+
+  [*] --> Start
+  Start --> Taken : Ordering service publishes issue_read_grant
+  Taken --> [*] : System acknowledges an untrusted or invalid order without answer
+  Taken --> Queued : System stores it through the inbox and queues one job
+  Queued --> Deciding : System finds the file and the rendition
+  Deciding --> Queued : System cannot read the renditions now and tries again
+  Deciding --> Answered : System writes read_grant_issued with the grant, or read_grant_refused
+  Answered --> [*] : Ordering service receives the one answer
+
+  note on link
+    Ordering service: publishes, waits for one answer
+    System: stores once, issues, answers once
+  end note
+}
+
+@enduml

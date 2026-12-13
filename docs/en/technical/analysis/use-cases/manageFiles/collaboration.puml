@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Application" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Access guard" as guard <<control>>
+class "File manager" as manager <<control>>
+class "Provider gateway" as gateway <<control>>
+class "File state keeper" as state <<control>>
+class "Worker" as worker <<control>>
+class "File" as file <<entity>>
+class "Folder" as folder <<entity>>
+class "Task" as task <<entity>>
+class "Event" as event <<entity>>
+
+user --> api : 1: list, read, change, delete
+api --> guard : 2: scope and libraries
+api --> manager : 3: the operation
+manager --> file : 4: read or change
+manager --> folder : 5: create when new
+manager --> event : 6: file_updated
+manager --> gateway : 7: delete the content
+manager --> state : 8: forget the file
+manager --> task : 9: a batch over 100
+worker --> manager : 10: run the batch in chunks
+
+@enduml

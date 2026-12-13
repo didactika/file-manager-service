@@ -1,0 +1,31 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Application" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Public addresses" as addresses <<boundary>>
+class "File manager" as manager <<control>>
+class "Provider gateway" as gateway <<control>>
+class "File state keeper" as state <<control>>
+class "Worker" as worker <<control>>
+class "File" as file <<entity>>
+class "Upload" as upload <<entity>>
+class "Event" as event <<entity>>
+
+user --> api : 1: create(name, media type)
+api --> manager : 2: create
+manager --> gateway : 3: reserve, sign the grant
+manager --> file : 4: write as pending
+manager --> upload : 5: write the upload
+manager --> event : 6: file_created
+user --> addresses : 7: content (when the service relays it)
+addresses --> gateway : 8: write the stream
+worker --> state : 9: check later
+state --> gateway : 10: read the state
+state --> file : 11: make available
+state --> event : 12: file_available
+
+@enduml

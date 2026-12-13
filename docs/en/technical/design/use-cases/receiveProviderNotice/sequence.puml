@@ -1,0 +1,32 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Storage provider" as actor
+participant "WebhooksService" as service
+participant "BunnyStreamProvider" as provider
+database "PostgreSQL" as db
+participant "ProviderNotificationRunner" as runner
+participant "FileStateService" as state
+
+actor -> service : POST /v1/providers/{provider}/webhooks/{library}
+service -> service : open the library, require webhooks
+service -> provider : verifyNotice(headers, raw body)
+alt no valid signature
+  service -> db : audit receive_notice unauthorized
+  service --> actor : 401 invalid_signature
+else
+  service -> db : queue PROVIDER_NOTIFICATION (library, place), once
+  service --> actor : 202
+end
+runner -> db : find the file by library and place
+alt unknown file
+  runner -> runner : skipped
+else
+  runner -> provider : stat(ref)
+  runner -> state : apply(state)
+  state -> db : update or delete file, outbox the fact (one transaction)
+end
+
+@enduml

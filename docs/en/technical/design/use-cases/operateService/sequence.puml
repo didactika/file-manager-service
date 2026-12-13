@@ -1,0 +1,35 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Operator" as actor
+participant "OperationsController" as controller
+participant "OperationsService" as service
+database "PostgreSQL" as db
+participant "FileManagerWorker" as worker
+participant "RetentionRunner" as retention
+
+actor -> controller : GET /health/ready
+controller -> service : databaseReady()
+service -> db : SELECT 1
+controller --> actor : 200 or 503
+
+actor -> controller : GET /v1/operations/metrics
+controller -> service : metrics()
+service -> db : metric_events, process_queue, webservice_log, access_grant, audit_log (last hour)
+controller --> actor : 200 JSON or Prometheus text
+
+worker -> worker : a job reaches WORKER_MAX_ATTEMPTS
+worker -> db : begin
+worker -> db : job FAILED
+worker -> db : outbox notification_generated
+worker -> db : task failed, order answered with retries_exhausted
+worker -> db : commit
+
+worker -> db : on idle, every RETENTION_INTERVAL_MS, queue RETENTION_CLEANUP per target
+loop batches of 5,000
+  retention -> db : DELETE rows past their retention
+end
+
+@enduml

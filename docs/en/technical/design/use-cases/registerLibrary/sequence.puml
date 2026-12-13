@@ -1,0 +1,47 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Operator" as actor
+participant "LibrariesController" as controller
+participant "LibrariesService" as service
+participant "ProviderRegistry" as registry
+participant "StorageProvider" as provider
+participant "SecretStore" as secrets
+database "file_manager" as db
+participant "EventOutbox" as outbox
+
+actor -> controller : POST /v1/libraries
+controller -> service : register(identity, body)
+service -> registry : get(provider)
+service -> service : validate settings with the module
+alt already registered
+  service --> controller : 409 library_exists
+else new
+  opt the module needs no credentials
+    service -> provider : verifyLibrary(context)
+  end
+  service -> db : begin
+  service -> db : insert library
+  service -> outbox : record(library_registered)
+  service -> db : commit
+  service --> controller : library
+end
+controller --> actor : 201
+
+actor -> controller : PUT /v1/libraries/{library}/credentials
+controller -> service : setCredentials(identity, name, body)
+service -> service : check names, resolve secret references
+service -> provider : verifyLibrary(context with the credentials)
+alt the provider refuses
+  provider --> service : ProviderError
+  service --> controller : 422 or 502
+else accepted
+  service -> secrets : encrypt(value)
+  service -> db : upsert library_credential (one transaction)
+  service --> controller : names, sources, dates, last4
+end
+controller --> actor : 200
+
+@enduml

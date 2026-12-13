@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Ordering service" as user <<actor>>
+class "Order intake" as intake <<boundary>>
+class "Worker" as worker <<control>>
+class "Replace policy" as policy <<control>>
+class "Attachment manager" as manager <<control>>
+class "Order answers" as answers <<control>>
+class "Order" as order <<entity>>
+class "Attachment" as attachment <<entity>>
+class "Event" as event <<entity>>
+
+user --> intake : 1: store_attachment
+intake --> order : 2: store once, queue one job
+worker --> answers : 3: answered already?
+worker --> policy : 4: decide(attachment now, replace)
+worker --> manager : 5: write under the conditions
+manager --> attachment : 6: save the sheet
+manager --> event : 7: attachment_stored with the order
+worker --> answers : 8: or attachment_refused
+
+@enduml

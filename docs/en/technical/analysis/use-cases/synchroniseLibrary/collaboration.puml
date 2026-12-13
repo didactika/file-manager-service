@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Operator" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Library manager" as manager <<control>>
+class "Worker" as worker <<control>>
+class "Synchroniser" as sync <<control>>
+class "Provider gateway" as gateway <<control>>
+class "File state keeper" as state <<control>>
+class "Task" as task <<entity>>
+class "File" as file <<entity>>
+class "Event" as event <<entity>>
+
+user --> api : 1: synchronise(library)
+api --> manager : 2: synchronise
+manager --> task : 3: create, or answer the running one
+worker --> sync : 4: one page per job
+sync --> gateway : 5: list(cursor)
+sync --> state : 6: apply known files
+sync --> file : 7: adopt unknown files
+sync --> event : 8: file_created, file_available
+sync --> task : 9: counters, close
+sync --> event : 10: library_synchronised
+
+@enduml

@@ -1,0 +1,38 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Ordering service" as actor
+participant "OrderSubscriberService" as subscriber
+database "PostgreSQL" as db
+participant "IssueReadGrantRunner" as runner
+participant "GrantsService" as grants
+participant "OrderAnswers" as answers
+participant "FieldSealer" as sealer
+
+actor -> subscriber : issue_read_grant (bus)
+subscriber -> subscriber : MessageGuard: signature, sealed fields; schema
+alt untrusted or invalid
+  subscriber --> actor : acknowledged, no answer
+else
+  subscriber -> db : inbox by message id; queue ISSUE_READ_GRANT by order uuid, priority 50
+end
+runner -> answers : answered(order uuid)?
+alt already answered
+  runner -> runner : stop
+else
+  runner -> grants : find the file as order:<signer or requester>
+  alt not found, not available, no rendition
+    runner -> answers : answer read_grant_refused
+  else
+    runner -> db : begin
+    runner -> grants : issue(uuid derived from the order)
+    runner -> sealer : seal(url, requester)
+    runner -> answers : answer read_grant_issued (uuid derived from the order)
+    runner -> db : commit
+  end
+end
+answers --> actor : one answer, sent by the publisher
+
+@enduml

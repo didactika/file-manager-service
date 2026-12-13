@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Operator" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Access guard" as guard <<control>>
+class "Operations reader" as reader <<control>>
+class "Worker" as worker <<control>>
+class "Job" as job <<entity>>
+class "Task" as task <<entity>>
+class "Event" as event <<entity>>
+
+user --> api : 1: health, queue, metrics
+api --> guard : 2: operations:read
+api --> reader : 3: count
+reader --> job : 4: by type and status
+worker --> job : 5: record FAILED
+worker --> event : 6: notification_generated
+worker --> task : 7: close as failed
+worker --> job : 8: queue retention
+
+@enduml

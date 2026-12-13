@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Other system" as user <<actor>>
+class "Public addresses" as addresses <<boundary>>
+class "Grant manager" as manager <<control>>
+class "Provider gateway" as gateway <<control>>
+class "Read grant" as grant <<entity>>
+class "Audit entry" as audit <<entity>>
+
+user --> addresses : 1: GET the address of the grant
+addresses --> manager : 2: redeem(token)
+manager --> grant : 3: count one use if still valid
+manager --> audit : 4: write the use or the refusal
+manager --> gateway : 5: sign an address or read the content
+addresses --> user : 6: redirect or stream
+
+@enduml

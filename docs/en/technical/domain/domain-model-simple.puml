@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype polyline
+top to bottom direction
+
+class ProviderModule
+class Library
+class File
+class Attachment
+class ReadGrant
+class Folder
+class Upload
+class Rendition
+class Order
+class Event
+
+ProviderModule "1" -- "0..*" Library
+Library "1" *-- "0..*" File
+Library "1" *-- "0..*" Folder
+File "1" *-- "0..*" Attachment
+File "1" *-- "0..*" ReadGrant
+File "1" *-- "0..1" Upload
+File "1" -- "1..*" Rendition
+Order "0..*" -- "1" File
+Order "1" -- "0..1" Event
+File "1" -- "0..*" Event
+
+@enduml

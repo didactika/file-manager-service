@@ -1,0 +1,69 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 40
+skinparam ranksep 60
+top to bottom direction
+
+class "HTTP API" as Api <<boundary>>
+class "Public addresses" as Public <<boundary>>
+class "Order intake" as Intake <<boundary>>
+
+class "Access guard" as Guard <<control>>
+class "Library manager" as LibraryManager <<control>>
+class "File manager" as FileManager <<control>>
+class "Grant manager" as GrantManager <<control>>
+class "Attachment manager" as AttachmentManager <<control>>
+class "Synchroniser" as Synchroniser <<control>>
+class "Order runner" as OrderRunner <<control>>
+class "Worker" as Worker <<control>>
+class "File state keeper" as StateKeeper <<control>>
+class "Provider gateway" as Gateway <<control>>
+class "Event outbox" as Outbox <<control>>
+
+class Library <<entity>>
+class File <<entity>>
+class Attachment <<entity>>
+class "Read grant" as ReadGrant <<entity>>
+class Task <<entity>>
+class Job <<entity>>
+class Order <<entity>>
+class Event <<entity>>
+
+Api --> Guard
+Api --> LibraryManager
+Api --> FileManager
+Api --> GrantManager
+Api --> AttachmentManager
+Public --> GrantManager
+Public --> FileManager
+Public --> StateKeeper
+Intake --> Order
+Intake --> Job
+
+LibraryManager --> Gateway
+LibraryManager --> Library
+LibraryManager --> Task
+FileManager --> Gateway
+FileManager --> StateKeeper
+FileManager --> File
+FileManager --> Task
+GrantManager --> Gateway
+GrantManager --> ReadGrant
+AttachmentManager --> Gateway
+AttachmentManager --> Attachment
+Worker --> Job
+Worker --> Synchroniser
+Worker --> OrderRunner
+Worker --> StateKeeper
+Synchroniser --> Gateway
+Synchroniser --> StateKeeper
+OrderRunner --> GrantManager
+OrderRunner --> AttachmentManager
+StateKeeper --> File
+StateKeeper --> Outbox
+OrderRunner --> Outbox
+Outbox --> Event
+
+@enduml

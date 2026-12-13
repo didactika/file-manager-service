@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Storage provider" as user <<actor>>
+class "Public addresses" as addresses <<boundary>>
+class "Notice intake" as intake <<control>>
+class "Provider gateway" as gateway <<control>>
+class "Worker" as worker <<control>>
+class "File state keeper" as state <<control>>
+class "Job" as job <<entity>>
+class "File" as file <<entity>>
+class "Event" as event <<entity>>
+
+user --> addresses : 1: POST the notice
+addresses --> intake : 2: receive(provider, library, body)
+intake --> gateway : 3: verify the signature
+intake --> job : 4: queue one job per file
+worker --> state : 5: run the job
+state --> gateway : 6: read the state
+state --> file : 7: apply it
+state --> event : 8: the fact
+
+@enduml

@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "manageFiles" as manageFiles {
+  state " " as Start
+  state " " as Found
+  state " " as Changing
+  state " " as Deleting
+  state " " as Task
+
+  [*] --> Start
+  Start --> Found : Application lists, filters or reads files
+  Found --> Changing : Application changes name, folder, languages or metadata
+  Changing --> Found : System saves what differs and writes file_updated
+  Found --> Deleting : Application deletes a file
+  Deleting --> Found : System deletes it at the provider and here, and writes file_deleted
+  Found --> Task : Application sends a batch of more than 100 files
+  Task --> Found : System runs the task in the background and moves its counters
+  Found --> [*]
+
+  note on link
+    Application: finds, changes, deletes
+    System: answers only visible libraries
+  end note
+}
+
+@enduml

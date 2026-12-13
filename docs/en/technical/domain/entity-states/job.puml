@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+[*] --> PENDING : queued once per identity
+PENDING --> PROCESSING : claimed with a lease
+PROCESSING --> COMPLETED : succeeded
+PROCESSING --> PENDING : not yet, waits without spending an attempt
+PROCESSING --> RETRYING : retry, failure or error, attempts left
+RETRYING --> PROCESSING : claimed again after a growing wait
+PROCESSING --> FAILED : last attempt spent
+PROCESSING --> SKIPPED : nothing to do, or too many waits
+PROCESSING --> CANCELED : no runner for its type
+PROCESSING --> PENDING : lease expired, taken back
+COMPLETED --> [*]
+FAILED --> [*]
+SKIPPED --> [*]
+CANCELED --> [*]
+
+note right of FAILED
+  Writes notification_generated, closes the
+  task and answers the order in the same
+  transaction.
+end note
+
+@enduml

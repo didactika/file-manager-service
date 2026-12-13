@@ -1,0 +1,37 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Application" as actor
+participant "GrantsController" as controller
+participant "GrantsService" as service
+participant "FilesService" as files
+participant "StorageProvider" as provider
+database "access_grant" as table
+
+actor -> controller : POST /v1/files/{uuid}/grants
+controller -> service : create(identity, uuid, body)
+service -> files : find(identity, uuid)
+alt not available
+  service --> controller : 409 file_not_available
+else
+  opt rendition is not original
+    service -> provider : renditions(ref)
+    alt unknown rendition
+      service --> controller : 404
+    end
+  end
+  service -> service : token = 256 random bits
+  service -> table : insert (sha256 of token, expiry, max uses, creator)
+  service --> controller : grant and address
+end
+controller --> actor : 201
+
+actor -> controller : DELETE /v1/grants/{uuid}
+controller -> service : revoke(identity, uuid)
+service -> files : find(identity, file of the grant)
+service -> table : set revoked_at
+controller --> actor : 204
+
+@enduml

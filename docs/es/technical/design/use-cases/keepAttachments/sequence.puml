@@ -1,0 +1,36 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Application" as actor
+participant "AttachmentsController" as controller
+participant "AttachmentsService" as service
+participant "StorageProvider" as provider
+database "PostgreSQL" as db
+
+actor -> controller : PUT /v1/files/{uuid}/attachments/{kind}/{key}\nIf-Match or If-None-Match
+controller -> service : put(identity, uuid, kind, key, body, conditions)
+service -> db : find the file and the attachment stored now
+service -> service : require attachments, decode, check 5 MiB
+alt the condition fails
+  service --> controller : 412 precondition_failed
+else
+  service -> provider : putAttachment(file ref, content)
+  service -> db : begin
+  service -> db : upsert attachment (sha256, origin, language)
+  opt content, origin or language changed
+    service -> db : outbox attachment_stored
+  end
+  service -> db : commit
+  service --> controller : sheet, created or replaced
+end
+controller --> actor : 201 or 200, ETag
+
+actor -> controller : DELETE .../{kind}/{key}, If-Match
+controller -> service : delete(identity, uuid, kind, key, ifMatch)
+service -> provider : removeAttachment(refs)
+service -> db : delete attachment, outbox attachment_removed (one transaction)
+controller --> actor : 204
+
+@enduml

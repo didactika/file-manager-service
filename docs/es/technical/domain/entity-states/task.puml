@@ -1,0 +1,15 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+[*] --> Queued : synchronisation or batch over 100 asked for
+Queued --> Running : the worker starts its first job
+Running --> Running : counters moved by each page or chunk
+Running --> Completed : last page or chunk done
+Queued --> Failed : the library was removed
+Running --> Failed : a job ran out of attempts, or the library was removed
+Completed --> [*]
+Failed --> [*]
+
+@enduml

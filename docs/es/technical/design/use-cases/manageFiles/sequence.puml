@@ -1,0 +1,49 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Application" as actor
+participant "FilesController" as controller
+participant "FilesService" as service
+participant "StorageProvider" as provider
+participant "FileStateService" as state
+database "PostgreSQL" as db
+participant "BatchRunner" as runner
+
+actor -> controller : PATCH /v1/files/{uuid}
+controller -> service : update(identity, uuid, changes)
+service -> db : find the file in a visible library
+alt nothing differs
+  service --> controller : file as it was
+else
+  service -> db : begin, update file, folder when new
+  service -> db : outbox file_updated (only the changes), commit
+  service --> controller : file
+end
+controller --> actor : 200
+
+actor -> controller : DELETE /v1/files/{uuid}
+controller -> service : delete(identity, uuid)
+service -> provider : remove(ref)
+alt the provider fails
+  provider --> service : ProviderError
+  service --> controller : 502 provider_error
+else
+  service -> state : forget(file)
+  state -> db : delete file, upsert deletion mark, outbox file_deleted (one transaction)
+  controller --> actor : 204
+end
+
+actor -> controller : POST /v1/files/batch/delete (uuids)
+alt more than 100
+  service -> db : insert task, queue BATCH_DELETE (one transaction)
+  controller --> actor : 202 task
+  runner -> service : deleteMany(chunk), per library removeMany
+  runner -> db : move the counters, finish the task
+else up to 100
+  service -> provider : removeMany(refs) per library
+  controller --> actor : 200 results
+end
+
+@enduml

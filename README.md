@@ -271,8 +271,8 @@ and Spanish, from `docs/en` and `docs/es`:
 - [Reference](docs/en/reference/api.md): API, events, errors, providers and every
   environment variable.
 - [Performance](docs/en/studies/performance.md): measured figures and how to repeat them.
-- [Technical documentation](docs/en/technical/README.md): requirements, architecture, data
-  and traceability.
+- [Technical documentation](docs/en/technical/README.md): domain model, requirements,
+  use cases, analysis, design and the map to the code.
 - [OpenAPI](docs/api/openapi.yaml) and [AsyncAPI](docs/api/asyncapi.yaml): the contracts,
   with examples; the tests check the service against both.
 - [Changelog](CHANGELOG.md).

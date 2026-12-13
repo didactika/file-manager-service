@@ -1,0 +1,100 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 70
+top to bottom direction
+
+package "Level 1 - Core" <<level1>> {
+  class File {
+    uuid
+    name
+    folder
+    media_type
+    size_bytes
+    languages
+    status
+    provider_ref
+    metadata
+  }
+}
+
+package "Level 2 - Structural" <<level2>> {
+  class Library {
+    provider
+    external_id
+    name
+    settings
+  }
+  class ProviderModule {
+    name
+    capabilities
+  }
+  class Attachment {
+    kind
+    key
+    origin
+    sha256
+  }
+  class ReadGrant {
+    rendition
+    expires_at
+    max_uses
+    uses
+    revoked_at
+  }
+}
+
+package "Level 3 - Detail" <<level3>> {
+  class LibraryCredential {
+    name
+    source
+  }
+  class Folder {
+    path
+  }
+  class Upload {
+    protocol
+    expires_at
+  }
+  class Rendition {
+    key
+    has_audio
+  }
+  class Order {
+    request
+    requester
+  }
+  class Event {
+    uuid
+    fired_at
+  }
+}
+
+package "Level 4 - Support" <<level4>> {
+  class Task
+  class Job
+  class DeletionMark
+  class AuditEntry
+}
+
+Library "1" *-up- "0..*" File : holds
+Library "0..*" -right- "1" ProviderModule : is served by
+File "1" *-down- "0..*" Attachment : carries
+File "1" *-down- "0..*" ReadGrant : is read through
+Library "1" *-down- "0..*" LibraryCredential : is opened with
+Library "1" *-down- "0..*" Folder : groups in
+File "1" *-down- "0..1" Upload : awaits content through
+File "1" -down- "1..*" Rendition : is read as
+ReadGrant "0..*" -down- "1" Rendition : reads
+Order "0..*" -up- "1" File : asks about
+Order "1" -down- "0..1" Event : is answered by
+File "1" -down- "0..*" Event : is told by
+Task "0..1" -up- "0..*" Job : is carried out by
+Job "0..*" -up- "0..1" File : checks
+DeletionMark "0..1" -up- "0..1" File : remembers
+AuditEntry "0..*" -up- "0..1" File : records
+
+@enduml

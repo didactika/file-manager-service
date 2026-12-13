@@ -1,0 +1,37 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Operator" as actor
+participant "LibrariesService" as service
+database "PostgreSQL" as db
+participant "LibrarySyncRunner" as start
+participant "LibrarySyncPageRunner" as page
+participant "StorageProvider" as provider
+participant "FileStateService" as state
+
+actor -> service : POST /v1/libraries/{library}/sync
+service -> provider : require listing
+alt a task is queued or running
+  service --> actor : 202 that task
+else
+  service -> db : insert task, queue LIBRARY_SYNC (one transaction)
+  service --> actor : 202 task
+end
+start -> db : task running, queue page 1 with startedAt
+loop each page
+  page -> provider : list(cursor, maxPageSize)
+  page -> state : apply(known file, listed state)
+  page -> db : adopt unknown files without a mark, file_created, file_available (one transaction)
+  page -> db : synced_at, counters
+  opt next cursor
+    page -> db : queue the next page
+  end
+end
+loop batches of 500
+  page -> state : forget(available file not listed since startedAt)
+end
+page -> db : finish task, outbox library_synchronised (one transaction)
+
+@enduml

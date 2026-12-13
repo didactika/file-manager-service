@@ -1,0 +1,22 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Operator" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Access guard" as guard <<control>>
+class "Library manager" as manager <<control>>
+class "Provider gateway" as gateway <<control>>
+class "Event outbox" as outbox <<control>>
+class "Library" as library <<entity>>
+
+user --> api : 1: register, set credentials
+api --> guard : 2: key, scope, libraries
+api --> manager : 3: register(library) / setCredentials(values)
+manager --> gateway : 4: open the library with them
+manager --> library : 5: save, encrypt the values
+manager --> outbox : 6: library_registered
+
+@enduml

@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "keepAttachments" as keepAttachments {
+  state " " as Start
+  state " " as Checking
+  state " " as Writing
+  state " " as Stored
+  state " " as Removed
+
+  [*] --> Start
+  Start --> Checking : Application sends an attachment with its condition
+  Checking --> Start : System answers 412, or reports a size or kind it refuses
+  Checking --> Writing : System finds the condition holds
+  Writing --> Stored : System writes at the provider, saves the sheet and writes attachment_stored
+  Stored --> Stored : Application reads the sheet or the content
+  Stored --> Removed : Application deletes it, optionally with If-Match
+  Removed --> [*] : System writes attachment_removed
+  Stored --> [*]
+
+  note on link
+    Application: writes with a condition
+    System: checks, writes, keeps the fingerprint
+  end note
+}
+
+@enduml

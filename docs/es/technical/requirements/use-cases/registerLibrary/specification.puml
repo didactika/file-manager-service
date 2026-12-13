@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "registerLibrary" as registerLibrary {
+  state " " as Start
+  state " " as Checking
+  state " " as Registered
+  state " " as Opening
+  state " " as Ready
+
+  [*] --> Start
+  Start --> Checking : Operator registers provider, external id, name and settings
+  Checking --> Start : System reports an unknown module, an existing library or a wrong setting
+  Checking --> Registered : System saves the library and writes library_registered
+  Registered --> Opening : Operator sets the credentials
+  Opening --> Registered : System reports unknown, missing or refused credentials
+  Opening --> Ready : System opens the library at the provider and keeps the credentials
+  Ready --> Ready : Operator changes the name or the settings
+  Ready --> [*] : Operator removes the library
+
+  note on link
+    Operator: registers, then sets credentials
+    System: checks with the module and the provider, then saves
+  end note
+}
+
+@enduml

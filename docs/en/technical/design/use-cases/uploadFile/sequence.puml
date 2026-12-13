@@ -1,0 +1,49 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Application" as actor
+participant "FilesController" as controller
+participant "FilesService" as service
+participant "StorageProvider" as provider
+database "PostgreSQL" as db
+participant "UploadsService" as uploads
+participant "UploadVerificationRunner" as runner
+participant "FileStateService" as state
+
+actor -> controller : POST /v1/libraries/{library}/files
+controller -> service : create(identity, library, body)
+opt source_url
+  service -> service : AddressGuard.check(source_url)
+end
+service -> provider : reserve(object)
+alt source_url
+  service -> provider : copyFrom(ref, source_url)
+else the module can sign
+  service -> provider : uploadGrant(ref, expiresAt)
+else
+  service -> service : token for PUT /v1/uploads/{token}
+end
+service -> db : begin
+service -> db : insert file (pending), upload, folder
+service -> db : delete deletion mark, queue UPLOAD_VERIFICATION
+service -> db : outbox file_created
+service -> db : commit
+service --> controller : file and grant
+controller --> actor : 201
+
+alt the grant is an address of the service
+  actor -> uploads : PUT /v1/uploads/{token}
+  uploads -> provider : write(stream through the byte counter)
+  uploads -> provider : stat(ref)
+  uploads -> state : apply(state)
+  uploads --> actor : 200 available
+else the content goes to the provider
+  actor -> provider : content, with the signed grant
+  runner -> provider : stat(ref), with growing waits
+  runner -> state : apply(state)
+end
+state -> db : update file to available, outbox file_available (one transaction)
+
+@enduml

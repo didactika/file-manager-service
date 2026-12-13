@@ -1,0 +1,45 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+left to right direction
+
+node "Cluster or Compose host" {
+  node "migrate (job)" as migrate {
+    artifact "prisma migrate deploy" as migrateArt
+  }
+  node "api (2 replicas)" as api {
+    artifact "main.api.js" as apiArt
+  }
+  node "worker" as worker {
+    artifact "main.worker.js" as workerArt
+  }
+  node "subscriber" as subscriber {
+    artifact "main.subscriber.js" as subscriberArt
+  }
+  node "publisher" as publisher {
+    artifact "main.publisher.js" as publisherArt
+  }
+  folder "/run/secrets/file-manager\n(read-only)" as secrets
+  folder "/data\n(local library)" as data
+}
+
+cloud "Storage providers" as storage
+database "PostgreSQL\nfile_manager, operations, resilientmq" as db
+queue "RabbitMQ" as broker
+
+migrate --> db : migrations
+api --> db
+worker --> db
+subscriber --> db
+publisher --> db
+api --> storage : HTTPS
+worker --> storage : HTTPS
+subscriber --> broker : orders
+publisher --> broker : events
+api ..> secrets
+worker ..> secrets
+subscriber ..> secrets
+api ..> data
+worker ..> data
+
+@enduml

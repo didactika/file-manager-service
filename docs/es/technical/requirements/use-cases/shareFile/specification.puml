@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "shareFile" as shareFile {
+  state " " as Start
+  state " " as Checking
+  state " " as Granted
+  state " " as Revoked
+
+  [*] --> Start
+  Start --> Checking : Application asks for a grant with rendition, duration and uses
+  Checking --> [*] : System reports a file not available or a rendition it lacks
+  Checking --> Granted : System keeps the fingerprint of a new token and answers its address
+  Granted --> Revoked : Application revokes the grant
+  Granted --> [*] : the grant expires or runs out of uses
+  Revoked --> [*]
+
+  note on link
+    Application: asks, shares, revokes
+    System: checks the file, keeps only the fingerprint
+  end note
+}
+
+@enduml

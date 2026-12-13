@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+[*] --> Valid : issued for an available file
+Valid --> Valid : redeemed, one use counted
+Valid --> Exhausted : last use counted
+Valid --> Expired : expires_at reached
+Valid --> Revoked : revoked
+Exhausted --> [*]
+Expired --> [*]
+Revoked --> [*]
+
+note right of Valid
+  The use is counted by one conditional
+  UPDATE, so two readers cannot both take
+  the last use. Retention removes the row
+  RETENTION_GRANT_DAYS after its revocation
+  or expiry.
+end note
+
+@enduml

@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+[*] --> Received : delivered from ORDER_QUEUE
+Received --> Ignored : untrusted, or not following its schema
+Received --> Answered : store_attachment whose attachment alone is invalid
+Received --> Queued : stored through the inbox, one job
+Queued --> Queued : tried again by the queue
+Queued --> Answered : granted, stored or refused
+Queued --> Answered : retries_exhausted
+Ignored --> [*]
+Answered --> [*]
+
+note right of Answered
+  The answer has a uuid derived from the order,
+  so a second answer is refused by the outbox.
+end note
+
+@enduml

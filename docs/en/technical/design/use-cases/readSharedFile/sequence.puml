@@ -1,0 +1,33 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam responseMessageBelowArrow true
+
+actor "Other system" as actor
+participant "GrantsController" as controller
+participant "GrantsService" as service
+database "access_grant" as table
+participant "AuditService" as audit
+participant "StorageProvider" as provider
+
+actor -> controller : GET /v1/content/{token}
+controller -> service : redeem(token)
+service -> table : UPDATE uses = uses + 1 WHERE not revoked, not expired, uses left
+service -> table : read the grant by the sha256 of the token
+alt no grant
+  service --> controller : 404
+else the update counted nothing
+  service -> audit : redeem_grant, grant_revoked / grant_expired / grant_exhausted
+  service --> controller : 410 with the reason
+else counted
+  service -> audit : redeem_grant, ok
+  alt the module can sign
+    service -> provider : signedReadUrl(ref, rendition, READ_URL_SECONDS)
+    controller --> actor : 302 Location
+  else
+    service -> provider : read(ref, rendition)
+    controller --> actor : 200 content stream
+  end
+end
+
+@enduml

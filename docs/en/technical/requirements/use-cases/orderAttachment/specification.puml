@@ -1,0 +1,32 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "orderAttachment" as orderAttachment {
+  state " " as Start
+  state " " as Taken
+  state " " as Queued
+  state " " as Deciding
+  state " " as Writing
+  state " " as Answered
+
+  [*] --> Start
+  Start --> Taken : Ordering service publishes store_attachment with replace
+  Taken --> Answered : System answers attachment_refused for an invalid attachment
+  Taken --> [*] : System acknowledges an untrusted or invalid order without answer
+  Taken --> Queued : System stores it through the inbox and queues one job
+  Queued --> Deciding : System reads the attachment there now and applies replace
+  Deciding --> Answered : System refuses with exists or manual_exists
+  Deciding --> Writing : System writes under the condition of the decision
+  Writing --> Deciding : System finds the attachment changed and decides again
+  Writing --> Answered : System saves the sheet and writes attachment_stored
+  Answered --> [*]
+
+  note on link
+    Ordering service: says what to do with an existing attachment
+    System: decides and writes as one step, answers once
+  end note
+}
+
+@enduml

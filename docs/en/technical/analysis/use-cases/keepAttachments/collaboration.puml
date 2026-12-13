@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+top to bottom direction
+
+class "Application" as user <<actor>>
+class "HTTP API" as api <<boundary>>
+class "Access guard" as guard <<control>>
+class "Attachment manager" as manager <<control>>
+class "Provider gateway" as gateway <<control>>
+class "Attachment" as attachment <<entity>>
+class "Event" as event <<entity>>
+
+user --> api : 1: put, read, delete with a condition
+api --> guard : 2: scope and libraries
+api --> manager : 3: the operation
+manager --> attachment : 4: does the condition hold?
+manager --> gateway : 5: write or read the content
+manager --> attachment : 6: save the sheet with its fingerprint
+manager --> event : 7: attachment_stored or attachment_removed
+
+@enduml

@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "receiveProviderNotice" as receiveProviderNotice {
+  state " " as Start
+  state " " as Verifying
+  state " " as Queued
+  state " " as Applied
+
+  [*] --> Start
+  Start --> Verifying : Storage provider posts a signed notice
+  Verifying --> [*] : System answers 401 and audits a signature that does not match
+  Verifying --> Queued : System queues one job for the file and answers 202
+  Queued --> [*] : System skips a file it does not know
+  Queued --> Applied : System reads the state at the provider and applies it
+  Applied --> [*]
+
+  note on link
+    Storage provider: sends a hint
+    System: verifies, queues, reads the real state
+  end note
+}
+
+@enduml

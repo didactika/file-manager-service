@@ -1,0 +1,46 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+top to bottom direction
+
+actor "Application" as app
+actor "Other system" as reader
+actor "Ordering service" as orderer
+
+package "file-manager-service" {
+  component "HTTP API (api)" as api
+  component "Worker (worker)" as worker
+  component "Publisher (publisher)" as publisher
+  component "Subscriber (subscriber)" as subscriber
+  component "Provider core and modules" as providers
+  component "Job queue" as queue
+  component "Event outbox" as outbox
+}
+
+cloud "Storage providers" as storage
+database "PostgreSQL" as db
+queue "RabbitMQ" as broker
+
+app --> api : HTTPS, key or token
+reader --> api : grant address
+storage --> api : notices
+orderer --> broker : orders
+
+api --> providers
+worker --> providers
+providers --> storage : provider APIs
+api --> queue : enqueues
+worker --> queue : claims
+api --> outbox : writes events
+worker --> outbox : writes events and answers
+queue --> db : operations
+outbox --> db : resilientmq
+api --> db : file_manager
+worker --> db : file_manager
+publisher --> outbox : reads
+publisher --> broker : events and answers
+subscriber --> broker : consumes orders
+subscriber --> queue : one job per order
+broker --> orderer : answers
+
+@enduml

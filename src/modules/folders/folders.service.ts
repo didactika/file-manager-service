@@ -22,9 +22,10 @@ export class FoldersService {
      *
      * @param identity - The caller.
      * @param libraryName - `<provider>:<external_id>`.
+     * @param parent - When given, only the folders directly inside this one.
      * @returns The folders, by path.
      */
-    public async list(identity: Identity, libraryName: string): Promise<{ path: string; files: number }[]> {
+    public async list(identity: Identity, libraryName: string, parent?: string): Promise<{ path: string; files: number }[]> {
         const library = await this.resolver.find(identity, libraryName);
         const [folders, counts] = await Promise.all([
             this.prisma.folder.findMany({ where: { libraryId: library.id }, select: { path: true } }),
@@ -34,7 +35,11 @@ export class FoldersService {
 
         for (const count of counts) if (count.folder) byPath.set(count.folder, count._count._all);
 
-        return [...byPath.entries()].sort(([one], [other]) => one.localeCompare(other)).map(([path, files]) => ({ path, files }));
+        const prefix = parent === undefined ? null : `${parent}/`;
+
+        return [...byPath.entries()]
+            .filter(([path]) => prefix === null || (path.startsWith(prefix) && !path.slice(prefix.length).includes("/")))
+            .sort(([one], [other]) => one.localeCompare(other)).map(([path, files]) => ({ path, files }));
     }
 
     /**

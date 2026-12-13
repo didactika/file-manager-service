@@ -10,6 +10,7 @@ import BunnyToken from "../../src/modules/providers/bunny/bunny-token";
 import { SecretStore } from "../../src/modules/secrets/secret-store.service";
 import { AddressGuard } from "../../src/shared/utils/address-guard";
 import CursorUtils from "../../src/shared/utils/cursor.utils";
+import DatabaseUrlUtils from "../../src/shared/utils/database-url.utils";
 import { Semaphore } from "../../src/shared/utils/semaphore";
 import { ExtensionModules } from "../../src/modules/extensions/extension-modules";
 
@@ -108,6 +109,45 @@ describe("the environment", () => {
     it("asks each runtime only for what it uses", () => {
         expect(EnvironmentValidator.validate("publisher", { DATABASE_URL: base.DATABASE_URL, RABBITMQ_URL: "amqps://u:p@broker.example.org/vhost" })).toMatchObject({ EVENT_EXCHANGE: "events" });
         expect(() => EnvironmentValidator.validate("publisher", { DATABASE_URL: base.DATABASE_URL })).toThrow("RABBITMQ_URL");
+    });
+});
+
+describe("the database pool", () => {
+    const withEnvironment = <T>(values: Record<string, string | undefined>, run: () => T): T => {
+        const saved = Object.fromEntries(Object.keys(values).map((name) => [name, process.env[name]]));
+
+        for (const [name, value] of Object.entries(values)) {
+            if (value === undefined) delete process.env[name];
+            else process.env[name] = value;
+        }
+
+        try {
+            return run();
+        } finally {
+            for (const [name, value] of Object.entries(saved)) {
+                if (value === undefined) delete process.env[name];
+                else process.env[name] = value;
+            }
+        }
+    };
+
+    it("gives the pg pool the limit and the wait of DB_CONNECTION_LIMIT and DB_POOL_TIMEOUT", () => {
+        const options = withEnvironment({ DB_CONNECTION_LIMIT: "25", DB_POOL_TIMEOUT: "5" }, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files?connection_limit=3&pool_timeout=9"));
+
+        expect(options).toEqual({ max: 25, connectionTimeoutMillis: 5000 });
+    });
+
+    it("falls back to the parameters of the connection string, then to the defaults", () => {
+        const unset = { DB_CONNECTION_LIMIT: undefined, DB_POOL_TIMEOUT: undefined };
+
+        expect(withEnvironment(unset, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files?connection_limit=3&pool_timeout=0"))).toEqual({ max: 3, connectionTimeoutMillis: 0 });
+        expect(withEnvironment(unset, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files"))).toEqual({ max: 10, connectionTimeoutMillis: 20_000 });
+        expect(withEnvironment({ DB_CONNECTION_LIMIT: "0", DB_POOL_TIMEOUT: "soon" }, () => DatabaseUrlUtils.poolOptions("not an address"))).toEqual({ max: 10, connectionTimeoutMillis: 20_000 });
+    });
+
+    it("validates both variables with the rest of the environment", () => {
+        expect(EnvironmentValidator.validate("publisher", { DATABASE_URL: "postgresql://u:p@db.example.org:5432/files", RABBITMQ_URL: "amqps://u:p@broker.example.org/vhost" })).toMatchObject({ DB_CONNECTION_LIMIT: 10, DB_POOL_TIMEOUT: 20 });
+        expect(() => EnvironmentValidator.validate("publisher", { DATABASE_URL: "postgresql://u:p@db.example.org:5432/files", RABBITMQ_URL: "amqps://u:p@broker.example.org/vhost", DB_CONNECTION_LIMIT: "0" })).toThrow("DB_CONNECTION_LIMIT");
     });
 });
 

@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Res } from "@nestjs/common";
-import { AttachmentBatchSchema, AttachmentName, AttachmentWriteSchema } from "../../types/api/api.schemas";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from "@nestjs/common";
+import { AttachmentBatchSchema, AttachmentListQuerySchema, AttachmentName, AttachmentWriteSchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import FileMapper from "../files/file.mapper";
 import { AttachmentsService } from "./attachments.service";
@@ -14,16 +14,17 @@ export class AttachmentsController {
     public constructor(private readonly attachments: AttachmentsService) {}
 
     /**
-     * The attachments of a file.
+     * The attachments of a file, all in one answer.
      *
      * @param identity - The caller.
      * @param uuid - The file.
+     * @param query - `kind`, to keep only the attachments of that kind.
      * @returns Their sheets.
      */
     @Get()
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
-        return { items: await this.attachments.list(identity, uuid), next_cursor: null };
+    public async list(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string, @Query() query: unknown): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
+        return { items: await this.attachments.list(identity, uuid, AttachmentListQuerySchema.parse(query).kind), next_cursor: null };
     }
 
     /**
@@ -116,17 +117,24 @@ export class AttachmentsController {
     }
 
     /**
-     * Deletes an attachment.
+     * Deletes an attachment, with `If-Match` as a condition.
      *
      * @param identity - The caller.
      * @param uuid - The file.
      * @param kind - The kind of the attachment.
      * @param key - Its key.
+     * @param ifMatch - The `If-Match` header.
      */
     @Delete(":kind/:key")
     @HttpCode(204)
     @RequireScope("attachments:write")
-    public async delete(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string, @Param("kind") kind: string, @Param("key") key: string): Promise<void> {
-        await this.attachments.delete(identity, uuid, kind, key);
+    public async delete(
+        @CurrentIdentity() identity: Identity,
+        @Param("uuid", ParseUUIDPipe) uuid: string,
+        @Param("kind") kind: string,
+        @Param("key") key: string,
+        @Headers("if-match") ifMatch: string | undefined,
+    ): Promise<void> {
+        await this.attachments.delete(identity, uuid, kind, key, ifMatch);
     }
 }

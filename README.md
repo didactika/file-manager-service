@@ -47,7 +47,15 @@ other system ──(6) GET /v1/content/{token} ──► file manager ──302�
 The service keeps a record of each file (its `uuid`, name, folder, languages, metadata
 and state) so that listing, filtering and access rules are the same for every provider.
 Files created outside the service are adopted by a synchronisation, asked for when
-needed and never run on its own.
+needed and never run on its own. A synchronisation removes only files whose content had
+arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
+
+`GET /v1/libraries/{library}/files` is paged with a cursor and filters by `folder`,
+`status` (`pending` or `available`), `media_type` (`video/*` is accepted), `language`
+(the file has that tag), `q` (the name contains it, whatever the case) and
+`updated_since`. Libraries, folders (`parent`: only those directly inside it) and the
+attachments of a file (`kind`) come whole, in one answer. A parameter the contract does
+not have answers `400`.
 
 It runs as four processes of the same image:
 
@@ -80,7 +88,13 @@ curl -H "authorization: Bearer fmk_admin.…" -H "content-type: application/json
   -d '{"provider":"local","external_id":"media","name":"Media"}' http://localhost:3000/v1/libraries
 ```
 
-Add `--profile events` to start RabbitMQ, the publisher and the subscriber.
+To publish facts and take orders, start RabbitMQ, the publisher and the subscriber with
+the `events` profile and turn the outbox on with `EVENTS_ENABLED` (the compose file sets
+it to `false` unless you give it):
+
+```bash
+EVENTS_ENABLED=true POSTGRES_PASSWORD=change-me docker compose --profile events up -d
+```
 
 ## Kubernetes
 
@@ -106,6 +120,9 @@ with their defaults.
 | Variable | Default | What |
 |---|---|---|
 | `DATABASE_URL` | | PostgreSQL. Or `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` |
+| `DB_CONNECTION_LIMIT` | `10` | Connections of the pool of each process |
+| `DB_POOL_TIMEOUT` | `20` | Seconds a query waits for a free connection of the pool; `0` waits without limit |
+| `DB_TRANSACTION_MAX_WAIT_MS`, `DB_TRANSACTION_TIMEOUT_MS` | `30000`, `300000` | How long a transaction waits for a connection, and how long it may run |
 | `PUBLIC_BASE_URL` | | Address clients reach the service at; grants and upload addresses use it |
 | `APP_PORT` | `3000` | Port of the API |
 | `CORS_ORIGINS` | none | Browser origins allowed, comma-separated |
@@ -135,7 +152,7 @@ with their defaults.
 | `ORDER_QUEUE` | `file-manager.orders` | Queue of the subscriber; `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead` go with it |
 | `ORDER_PREFETCH`, `ORDER_MAX_ATTEMPTS`, `ORDER_RETRY_DELAY_MS` | `16`, `5`, `10000` | Orders held at once, and how an order that could not be stored is retried |
 | `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
-| `RETENTION_*` | | How long each kind of record is kept |
+| `RETENTION_*` | | Days each kind of record is kept: finished and failed jobs, provider calls, audit lines, messages (`RETENTION_MESSAGE_DAYS`: published ones and received ones already handled), metrics, marks of deleted files, tasks and grants |
 | `EXTENSION_MODULES` | none | Extra API modules under `src/modules/extensions/<name>` |
 
 ## Access: keys and tokens

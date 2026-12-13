@@ -68,7 +68,10 @@ export const FileUpdateSchema = z.object({
 /** Query of `GET /v1/libraries/{library}/files`. */
 export const FileListQuerySchema = z.object({
     folder: z.string().max(1024).optional(),
+    status: z.enum(["pending", "available"]).optional(),
     media_type: z.string().max(255).optional(),
+    language: LanguageTag.optional(),
+    q: z.string().min(1).max(1024).optional(),
     updated_since: z.iso.datetime({ offset: true }).optional(),
     include: z.union([z.string(), z.array(z.string())]).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -80,10 +83,12 @@ export const IncludeQuerySchema = z.object({
     include: z.union([z.string(), z.array(z.string())]).optional(),
 }).strict();
 
-/** Query of a plain page. */
-export const PageQuerySchema = z.object({
-    limit: z.coerce.number().int().min(1).max(200).default(50),
-    cursor: z.string().max(512).optional(),
+/** Query of `GET /v1/libraries`: none; the whole list comes in one answer. */
+export const LibraryListQuerySchema = z.object({}).strict();
+
+/** Query of `GET /v1/libraries/{library}/folders`; the whole list comes in one answer. */
+export const FolderListQuerySchema = z.object({
+    parent: FolderPath.optional(),
 }).strict();
 
 /** Body of `POST /v1/files/batch/get`. */
@@ -128,6 +133,11 @@ export const AttachmentWriteSchema = z.object({
 
 /** Kind and key of an attachment. */
 export const AttachmentName = z.string().min(1).max(120).regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]*$/, "use letters, digits, _ . : -");
+
+/** Query of `GET /v1/files/{uuid}/attachments`; the whole list comes in one answer. */
+export const AttachmentListQuerySchema = z.object({
+    kind: AttachmentName.max(40).optional(),
+}).strict();
 
 /** Body of `POST /v1/files/{uuid}/attachments/batch`. */
 export const AttachmentBatchSchema = z.object({

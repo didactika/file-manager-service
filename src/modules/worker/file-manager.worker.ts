@@ -24,6 +24,7 @@ const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
     "provider_call",
     "audit_entry",
     "message",
+    "received_message",
     "metric",
     "deleted_record",
     "task",

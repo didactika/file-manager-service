@@ -7,6 +7,8 @@ x-service: &service
     target: runtime
   restart: unless-stopped
   env_file: ${FILE_MANAGER_ENV_FILE:-./file-manager.env}
+  environment:
+    EVENTS_ENABLED: ${EVENTS_ENABLED:-false}
   read_only: true
   tmpfs: [/tmp]
   cap_drop: [ALL]

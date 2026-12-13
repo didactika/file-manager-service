@@ -72,6 +72,7 @@ describe("the API with the local provider", () => {
 
         expect((await request("GET", "/v1/libraries/local:media", keys["other-library"]!)).status).toBe(404);
         expect((await request("GET", "/v1/libraries", keys["other-library"]!)).body).toEqual({ items: [], next_cursor: null });
+        expect((await request("GET", "/v1/libraries?limit=10", keys.admin!)).status).toBe(400);
     });
 
     it("rejects a body with fields the contract does not have", async () => {
@@ -146,6 +147,13 @@ describe("the API with the local provider", () => {
         expect(first.raw.equals(content)).toBe(true);
         expect((await request("GET", path, null)).status).toBe(410);
         expect((await request("GET", "/v1/content/not-a-token", null)).status).toBe(404);
+
+        const { AuditService } = await import("../../src/modules/audit/audit.service");
+
+        await app.get(AuditService).flush();
+
+        expect((await request("GET", "/v1/operations/metrics", keys.admin!)).body).toMatchObject({ grants: { created: 1, redeemed: 1, refused: 1 } });
+        expect((await request("GET", "/v1/operations/metrics", keys.admin!, undefined, { accept: "text/plain" })).body).toEqual(expect.stringContaining("file_manager_grants_refused_last_hour 1"));
     });
 
     it("stops a revoked grant at once", async () => {
@@ -174,7 +182,8 @@ describe("the API with the local provider", () => {
         expect((await request("PUT", url, keys.admin!, { ...caption, content: "WEBVTT\n" }, { "if-match": etag })).status).toBe(200);
         expect((await request("GET", url, keys.reader!, undefined, { accept: "text/vtt" })).body).toBe("WEBVTT\n");
         expect((await request("GET", url, keys.reader!)).body).toMatchObject({ kind: "caption", key: "es-auto", language: "es", origin: "generated" });
-        expect((await request("DELETE", url, keys.admin!)).status).toBe(204);
+        expect((await request("DELETE", url, keys.admin!, undefined, { "if-match": etag })).status).toBe(412);
+        expect((await request("DELETE", url, keys.admin!, undefined, { "if-match": (await request("GET", url, keys.reader!)).headers.etag as string })).status).toBe(204);
         expect((await outboxEvents(app)).filter((event) => event.name.startsWith("attachment_")).map((event) => event.name)).toEqual(["attachment_stored", "attachment_stored", "attachment_removed"]);
     });
 
@@ -187,6 +196,24 @@ describe("the API with the local provider", () => {
         expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("es"), item("en")] })).status).toBe(200);
         expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("fr"), item("es")] })).body).toEqual({ results: [expect.objectContaining({ key: "fr", status: "stored" }), { kind: "caption", key: "es", status: "precondition_failed" }] });
         expect(((await request("GET", `/v1/files/${uuid}/attachments`, keys.reader!)).body as { items: unknown[] }).items).toHaveLength(3);
+    });
+
+    it("lists the attachments of one kind, all in one answer", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+        const items = [
+            { kind: "caption", key: "es", media_type: "text/vtt", content: "WEBVTT\n" },
+            { kind: "caption", key: "en", media_type: "text/vtt", content: "WEBVTT\n" },
+            { kind: "transcript", key: "es", media_type: "text/plain", content: "Hola" },
+        ];
+
+        await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items });
+
+        const captions = await request("GET", `/v1/files/${uuid}/attachments?kind=caption`, keys.reader!);
+
+        expect(captions.body).toEqual({ items: [expect.objectContaining({ kind: "caption", key: "en" }), expect.objectContaining({ kind: "caption", key: "es" })], next_cursor: null });
+        expect((await request("GET", `/v1/files/${uuid}/attachments?limit=10`, keys.reader!)).status).toBe(400);
     });
 
     it("lists files newest first, page by page, with filters", async () => {
@@ -203,6 +230,23 @@ describe("the API with the local provider", () => {
         expect((second.body as { items: { name: string }[] }).items.map((item) => item.name)).toEqual(["f2.mp4", "f1.mp4"]);
         expect((odd.body as { items: unknown[] }).items).toHaveLength(2);
         expect((await request("GET", "/v1/libraries/local:media/files?cursor=garbage", keys.reader!)).status).toBe(400);
+    });
+
+    it("filters the file list by status, language and text of the name", async () => {
+        await registerLibrary();
+        await uploadFile(Buffer.from("1"), { name: "Lesson 01.mp4", languages: ["es", "en"] });
+        await uploadFile(Buffer.from("2"), { name: "Summary.pdf", media_type: "application/pdf", languages: ["en"] });
+        await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "lesson 02.mp4", media_type: "video/mp4", languages: ["es"] });
+
+        const names = async (query: string) => ((await request("GET", `/v1/libraries/local:media/files?${query}`, keys.reader!)).body as { items: { name: string }[] }).items.map((item) => item.name).sort();
+
+        expect(await names("status=pending")).toEqual(["lesson 02.mp4"]);
+        expect(await names("status=available")).toEqual(["Lesson 01.mp4", "Summary.pdf"]);
+        expect(await names("language=es")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
+        expect(await names("q=LESSON")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
+        expect(await names("q=lesson&status=available&language=en")).toEqual(["Lesson 01.mp4"]);
+        expect((await request("GET", "/v1/libraries/local:media/files?status=gone", keys.reader!)).status).toBe(400);
+        expect((await request("GET", "/v1/libraries/local:media/files?language=not%20a%20tag", keys.reader!)).status).toBe(400);
     });
 
     it("reads, changes and deletes files in batches", async () => {
@@ -228,6 +272,11 @@ describe("the API with the local provider", () => {
 
         expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "empty" })).status).toBe(201);
         expect((await request("GET", "/v1/libraries/local:media/folders", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }, { path: "empty", files: 0 }], next_cursor: null });
+        expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "courses/2026/term-1" })).status).toBe(201);
+        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }], next_cursor: null });
+        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses/2026", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026/term-1", files: 0 }], next_cursor: null });
+        expect((await request("GET", "/v1/libraries/local:media/folders?cursor=x", keys.reader!)).status).toBe(400);
+        expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses/2026/term-1", keys.admin!)).status).toBe(204);
         expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses", keys.admin!)).status).toBe(409);
         expect((await request("DELETE", "/v1/libraries/local:media/folders?path=empty", keys.admin!)).status).toBe(204);
     });

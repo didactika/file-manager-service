@@ -43,11 +43,12 @@ export class AttachmentsService {
      *
      * @param identity - The caller.
      * @param uuid - The file.
+     * @param kind - When given, only the attachments of this kind.
      * @returns Their sheets.
      */
-    public async list(identity: Identity, uuid: string): Promise<Record<string, unknown>[]> {
+    public async list(identity: Identity, uuid: string, kind?: string): Promise<Record<string, unknown>[]> {
         const file = await this.files.find(identity, uuid);
-        const rows = await this.prisma.attachment.findMany({ where: { fileId: file.id }, orderBy: [{ kind: "asc" }, { key: "asc" }] });
+        const rows = await this.prisma.attachment.findMany({ where: { fileId: file.id, ...(kind === undefined ? {} : { kind }) }, orderBy: [{ kind: "asc" }, { key: "asc" }] });
 
         return rows.map((row) => FileMapper.attachmentToApi(row));
     }
@@ -188,18 +189,22 @@ export class AttachmentsService {
     }
 
     /**
-     * Deletes an attachment.
+     * Deletes an attachment; with `If-Match`, only if it has not changed since
+     * it was read.
      *
      * @param identity - The caller.
      * @param uuid - The file.
      * @param kind - The kind of the attachment.
      * @param key - Its key.
+     * @param ifMatch - The fingerprint it must have, when given.
+     * @throws ProblemError 412 when the attachment does not have that fingerprint.
      */
-    public async delete(identity: Identity, uuid: string, kind: string, key: string): Promise<void> {
+    public async delete(identity: Identity, uuid: string, kind: string, key: string, ifMatch?: string): Promise<void> {
         const file = await this.files.find(identity, uuid);
         const row = await this.prisma.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
 
         if (!row) throw ProblemError.notFound("Attachment");
+        if (!AttachmentsService.conditionHolds(row, ifMatch, undefined)) throw ProblemError.preconditionFailed(`${kind}/${key} does not meet the condition of the request.`);
 
         const library = await this.resolver.openRow(file.library);
 

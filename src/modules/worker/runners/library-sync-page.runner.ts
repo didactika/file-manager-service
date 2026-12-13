@@ -195,7 +195,10 @@ export class LibrarySyncPageRunner implements ProcessRunner {
 
     /**
      * Ends the synchronisation: removes the files the provider no longer has, in
-     * batches, and publishes `library_synchronised`.
+     * batches, and publishes `library_synchronised`. Only files whose content had
+     * arrived at the provider (`available`) are removed; a `pending` file is
+     * still arriving (an upload or a copy in progress), so the provider not
+     * listing it says nothing about it.
      *
      * @param library - The open library.
      * @param details - The details of the last page.
@@ -206,7 +209,7 @@ export class LibrarySyncPageRunner implements ProcessRunner {
 
         for (;;) {
             const gone = await this.prisma.file.findMany({
-                where: { libraryId: library.row.id, createdAt: { lt: startedAt }, OR: [{ syncedAt: null }, { syncedAt: { lt: startedAt } }] },
+                where: { libraryId: library.row.id, status: "available", createdAt: { lt: startedAt }, OR: [{ syncedAt: null }, { syncedAt: { lt: startedAt } }] },
                 include: { library: true },
                 take: 500,
             });

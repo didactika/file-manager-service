@@ -90,6 +90,10 @@ curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/files/0d0f4a
 ```
 
 Lists come newest first, in pages; pass `next_cursor` back as `cursor` for the next one.
+Filter with `folder`, `status` (`pending` or `available`), `media_type` (`video/*` works),
+`language` (the file has that tag), `q` (the name contains it, whatever the case) and
+`updated_since`. The lists of libraries, folders (`parent`) and attachments (`kind`) are
+short and come whole.
 A change publishes `file_updated` with only what changed.
 
 For many files at once use `POST /v1/files/batch/get`, `…/batch/update` and
@@ -132,7 +136,7 @@ curl -H "$AUTH" -H "content-type: application/json" -H "if-none-match: *" -X PUT
 
 Writes can be conditional so that nobody overwrites by mistake: `If-None-Match: *` only
 if it does not exist yet, `If-Match: "<etag>"` only if it has not changed since you read
-it. A failed condition answers `412`. `origin` says whether a person (`manual`) or an
+it. `DELETE` takes `If-Match` too. A failed condition answers `412`. `origin` says whether a person (`manual`) or an
 automatic process (`generated`) produced it; `language` is a BCP 47 tag, or `mul` when it
 mixes several.
 
@@ -150,6 +154,7 @@ curl -H "$AUTH" -X POST $FM/v1/libraries/s3:media-example/sync
 
 It is a task. It adopts what the service did not know, brings known files in line,
 removes what the provider no longer has, and publishes a fact only for real differences.
+A file whose content is still arriving (`pending`) is never removed by it.
 A file deleted through the service is never brought back. For a single file use
 `POST /v1/files/{uuid}/refresh`.
 
@@ -184,7 +189,7 @@ Every error is `application/problem+json` with a stable `code`:
 | 401 | `unauthorized`, `invalid_signature` | No valid credential, or a notice not signed by its provider |
 | 403 | `insufficient_scope` | The credential lacks the scope of the route |
 | 404 | `not_found` | It does not exist, or your credential may not see it |
-| 409 | `library_exists`, `file_not_available`, `folder_not_empty` | The state does not allow it |
+| 409 | `library_exists`, `file_not_available`, `file_already_available`, `folder_not_empty` | The state does not allow it |
 | 410 | `grant_expired`, `grant_revoked`, `grant_exhausted` | The read grant no longer works |
 | 412 | `precondition_failed` | An `If-Match` or `If-None-Match` did not hold |
 | 413 | `payload_too_large` | The content is larger than the deployment accepts |

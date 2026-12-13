@@ -75,6 +75,7 @@ export interface RetentionCleanupDetails extends ProcessDetailsBase {
         | "provider_call"
         | "audit_entry"
         | "message"
+        | "received_message"
         | "metric"
         | "deleted_record"
         | "task"

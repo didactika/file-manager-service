@@ -1,5 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from "@nestjs/common";
-import { CredentialsWriteSchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import { CredentialsWriteSchema, LibraryListQuerySchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import { LibrariesService } from "./libraries.service";
 import type { Identity } from "../../types/auth/identity.types";
@@ -23,14 +23,17 @@ export class LibrariesController {
     }
 
     /**
-     * The libraries the caller may see.
+     * The libraries the caller may see, all in one answer.
      *
      * @param identity - The caller.
+     * @param query - The query, which takes no parameter.
      * @returns The libraries.
      */
     @Get("libraries")
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
+    public async list(@CurrentIdentity() identity: Identity, @Query() query: unknown): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
+        LibraryListQuerySchema.parse(query);
+
         return { items: await this.libraries.list(identity), next_cursor: null };
     }
 

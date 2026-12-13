@@ -150,6 +150,7 @@ export class GrantsService {
         if (!grant) throw ProblemError.notFound("Grant");
 
         if (counted === 0) {
+            // The audit line is also what the metric `grants.refused` counts.
             const reason = grant.revokedAt ? "grant_revoked" : grant.expiresAt <= new Date() ? "grant_expired" : "grant_exhausted";
             const details = { grant_revoked: "The read grant was revoked.", grant_expired: `The read grant expired at ${grant.expiresAt.toISOString()}.`, grant_exhausted: "The read grant has no uses left." };
 

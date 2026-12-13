@@ -10,8 +10,8 @@ info:
 
     **Language.** A *library* is a container of files at a provider and is named
     `<provider>:<external_id>` in the routes. A *file* is a video, an audio or a document. A
-    *rendition* is a version of the content the provider offers (the original, a quality, the
-    audio alone). An *attachment* is a small file attached to another one (a caption, a
+    *rendition* is a version of the content the provider offers (the original, a quality). An
+    *attachment* is a small file attached to another one (a caption, a
     thumbnail). A *read grant* is an address of file manager that expires and redirects to the
     content.
 
@@ -72,19 +72,20 @@ paths:
                         capabilities:
                           - direct_upload
                           - resumable_upload
+                          - signed_urls
                           - renditions
                           - attachments
                           - webhooks
                           - copy_from_url
                           - listing
-                        credentials: [api_key, read_only_key]
+                        credentials: [api_key, token_key, webhook_secret]
                       - provider: bunny-storage
                         title: Bunny Storage
-                        capabilities: [attachments, listing]
-                        credentials: [access_key]
+                        capabilities: [signed_urls, attachments, listing]
+                        credentials: [password, token_key]
                       - provider: local
                         title: Local disk
-                        capabilities: [direct_upload, signed_urls, attachments, batch_delete, listing]
+                        capabilities: [attachments, batch_delete, listing]
                         credentials: []
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -94,13 +95,11 @@ paths:
       tags: [libraries]
       operationId: listLibraries
       summary: List the libraries the identity may see
+      description: The whole list comes in one answer; it takes no paging parameter.
       security: [{bearer: ['files:read']}]
-      parameters:
-        - { $ref: '#/components/parameters/Limit' }
-        - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
-          description: One page.
+          description: Every library the identity may see.
           content:
             application/json:
               schema:
@@ -108,7 +107,7 @@ paths:
                 required: [items, next_cursor]
                 properties:
                   items: { type: array, items: {$ref: '#/components/schemas/Library'} }
-                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+                  next_cursor: { type: 'null', description: Always null; the list is not paged. }
               examples:
                 page:
                   value:
@@ -116,10 +115,11 @@ paths:
                       - provider: bunny-stream
                         external_id: '100001'
                         name: Example library
-                        settings: { default_folder: courses }
+                        settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                         capabilities:
                           - direct_upload
                           - resumable_upload
+                          - signed_urls
                           - renditions
                           - attachments
                           - webhooks
@@ -131,6 +131,7 @@ paths:
                         created_at: '2026-12-11T08:00:00.000Z'
                         updated_at: '2026-12-11T08:00:30.000Z'
                     next_cursor: null
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -154,7 +155,7 @@ paths:
                   provider: bunny-stream
                   external_id: '100001'
                   name: Example library
-                  settings: { default_folder: courses }
+                  settings: { cdn_hostname: media.example.org }
       responses:
         '201':
           description: Registered.
@@ -167,8 +168,8 @@ paths:
                     provider: bunny-stream
                     external_id: '100001'
                     name: Example library
-                    settings: { default_folder: courses }
-                    capabilities: [direct_upload, resumable_upload, renditions, attachments, webhooks, copy_from_url, listing]
+                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials: { fields: [] }
                     created_at: '2026-12-11T08:00:00.000Z'
                     updated_at: '2026-12-11T08:00:00.000Z'
@@ -196,8 +197,8 @@ paths:
                     provider: bunny-stream
                     external_id: '100001'
                     name: Example library
-                    settings: { default_folder: courses }
-                    capabilities: [direct_upload, resumable_upload, renditions, attachments, webhooks, copy_from_url, listing]
+                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
                       fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
                     created_at: '2026-12-11T08:00:00.000Z'
@@ -230,8 +231,8 @@ paths:
                     provider: bunny-stream
                     external_id: '100001'
                     name: Example library 2026
-                    settings: { default_folder: courses }
-                    capabilities: [direct_upload, resumable_upload, renditions, attachments, webhooks, copy_from_url, listing]
+                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
                       fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
                     created_at: '2026-12-11T08:00:00.000Z'
@@ -273,7 +274,8 @@ paths:
                 value:
                   credentials:
                     api_key: 'secret:bunny_stream_100001'
-                    read_only_key: 'secret:bunny_stream_100001_ro'
+                    token_key: 'secret:bunny_stream_100001_token'
+                    webhook_secret: 'secret:bunny_stream_100001_webhook'
       responses:
         '200':
           description: What is known about the credentials now.
@@ -285,7 +287,8 @@ paths:
                   value:
                     fields:
                       - { name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
-                      - { name: read_only_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
+                      - { name: token_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
+                      - { name: webhook_secret, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null }
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -371,19 +374,23 @@ paths:
                       folder: courses/2026
                       name: Lesson 01
                       media_type: video/mp4
-                      size_bytes: null
+                      size_bytes: 734003200
                       duration_seconds: null
                       languages: []
                       status: pending
                       metadata: { unit: '01' }
                       sha256: null
-                      provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 0 }
+                      provider: { status: 0 }
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T08:58:00.000Z'
                     upload:
                       protocol: tus
-                      url: 'https://upload.example.org/tus'
-                      headers: { Upload-Signature: <computed by the server>, Upload-Expires: '1797073200' }
+                      url: 'https://video.bunnycdn.com/tusupload'
+                      headers:
+                        AuthorizationSignature: 9c1d6f0e3b8a47d2a5e4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2
+                        AuthorizationExpire: '1797001080'
+                        VideoId: e0297f5d-82c3-480c-93fd-2ef0e290799b
+                        LibraryId: '100001'
                       expires_at: '2026-12-11T14:58:00.000Z'
                 copyFromUrl:
                   value:
@@ -399,7 +406,7 @@ paths:
                       status: pending
                       metadata: {}
                       sha256: null
-                      provider: { video_uuid: 6848c0d7-d8b2-4a6e-9a37-825f68e49fd2, encode_progress: 0 }
+                      provider: { status: 0 }
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T08:58:00.000Z'
                     upload: null
@@ -420,14 +427,26 @@ paths:
           description: Only the files of this folder.
           schema: { type: string }
           example: courses/2026
-        - { name: status, in: query, schema: {type: string, enum: [pending, available]}, example: available }
+        - name: status
+          in: query
+          description: Only the files in this status.
+          schema: { type: string, enum: [pending, available] }
+          example: available
         - name: media_type
           in: query
           description: A media type; `*` is accepted as the subtype.
           schema: { type: string }
           example: video/*
-        - { name: language, in: query, schema: {type: string}, example: es }
-        - { name: q, in: query, description: Text the name contains., schema: {type: string}, example: Lesson }
+        - name: language
+          in: query
+          description: Only the files that have this BCP 47 tag among their `languages` (the tag as it was written).
+          schema: { type: string }
+          example: es
+        - name: q
+          in: query
+          description: Only the files whose name contains this text, whatever the case.
+          schema: { type: string, minLength: 1, maxLength: 1024 }
+          example: Lesson
         - name: updated_since
           in: query
           schema: { type: string, format: date-time }
@@ -461,7 +480,7 @@ paths:
                         status: available
                         metadata: { unit: '01' }
                         sha256: null
-                        provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                        provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                         created_at: '2026-12-11T08:58:00.000Z'
                         updated_at: '2026-12-11T09:00:00.000Z'
                     next_cursor: eyJhZnRlciI6IjBkMGY0YThlIn0
@@ -498,7 +517,7 @@ paths:
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T09:00:00.000Z'
                 withExtras:
@@ -514,7 +533,7 @@ paths:
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T09:00:00.000Z'
                     renditions:
@@ -524,26 +543,26 @@ paths:
                         has_audio: true
                         has_video: true
                         size_bytes: 734003200
-                      - key: mp4-240p
+                      - key: play_240p
                         kind: video
                         media_type: video/mp4
                         has_audio: true
                         has_video: true
-                        size_bytes: 58720256
-                      - key: audio
-                        kind: audio
-                        media_type: audio/mp4
+                        size_bytes: null
+                      - key: play_360p
+                        kind: video
+                        media_type: video/mp4
                         has_audio: true
-                        has_video: false
-                        size_bytes: 43253760
+                        has_video: true
+                        size_bytes: null
                     attachments:
-                      - kind: thumbnail
-                        key: default
-                        label: null
-                        language: null
-                        origin: generated
+                      - kind: caption
+                        key: en
+                        label: English
+                        language: en
+                        origin: manual
                         sha256: a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a
-                        media_type: image/jpeg
+                        media_type: text/vtt
                         size_bytes: 20480
                         updated_at: '2026-12-11T09:00:00.000Z'
                       - kind: caption
@@ -594,7 +613,7 @@ paths:
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T09:00:40.200Z'
         '400': { $ref: '#/components/responses/Invalid' }
@@ -648,7 +667,7 @@ paths:
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T10:12:00.000Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -702,7 +721,7 @@ paths:
                         status: available
                         metadata: { unit: '01' }
                         sha256: null
-                        provider: { video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b, encode_progress: 100 }
+                        provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                         created_at: '2026-12-11T08:58:00.000Z'
                         updated_at: '2026-12-11T09:00:00.000Z'
                         attachments:
@@ -750,16 +769,20 @@ paths:
                 items:
                   type: array
                   minItems: 1
+                  maxItems: 10000
                   items:
-                    allOf:
-                      - { type: object, required: [uuid], properties: {uuid: {type: string, format: uuid}} }
-                      - { $ref: '#/components/schemas/FileUpdate' }
+                    type: object
+                    required: [uuid, changes]
+                    additionalProperties: false
+                    properties:
+                      uuid: { type: string, format: uuid }
+                      changes: { $ref: '#/components/schemas/FileUpdate' }
             examples:
               move:
                 value:
                   items:
-                    - { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, folder: courses/2027 }
-                    - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, folder: courses/2027 }
+                    - { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, changes: {folder: courses/2027} }
+                    - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, changes: {folder: courses/2027, languages: [es]} }
       responses:
         '200':
           description: Done inside the call.
@@ -848,6 +871,7 @@ paths:
       tags: [folders]
       operationId: listFolders
       summary: List the folders of a library
+      description: The whole list comes in one answer; it takes no paging parameter.
       security: [{bearer: ['files:read']}]
       parameters:
         - name: parent
@@ -855,11 +879,9 @@ paths:
           description: Only the folders directly inside this one.
           schema: { type: string }
           example: courses
-        - { $ref: '#/components/parameters/Limit' }
-        - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
-          description: One page.
+          description: The folders, by path.
           content:
             application/json:
               schema:
@@ -867,12 +889,13 @@ paths:
                 required: [items, next_cursor]
                 properties:
                   items: { type: array, items: {$ref: '#/components/schemas/Folder'} }
-                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+                  next_cursor: { type: 'null', description: Always null; the list is not paged. }
               examples:
                 page:
                   value:
                     items: [{path: courses/2026, files: 42}, {path: courses/2027, files: 0}]
                     next_cursor: null
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -881,6 +904,7 @@ paths:
       tags: [folders]
       operationId: createFolder
       summary: Create a folder
+      description: Creating a folder that already exists is not an error.
       security: [{bearer: ['files:write']}]
       requestBody:
         required: true
@@ -899,7 +923,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/RateLimited' }
     delete:
       tags: [folders]
@@ -926,18 +949,17 @@ paths:
       tags: [attachments]
       operationId: listAttachments
       summary: List the attachments of a file
+      description: The whole list comes in one answer; it takes no paging parameter.
       security: [{bearer: ['files:read']}]
       parameters:
         - name: kind
           in: query
-          description: Only the attachments of this class.
+          description: Only the attachments of this kind.
           schema: { type: string }
           example: caption
-        - { $ref: '#/components/parameters/Limit' }
-        - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
-          description: One page.
+          description: The attachments, by kind and key.
           content:
             application/json:
               schema:
@@ -945,18 +967,18 @@ paths:
                 required: [items, next_cursor]
                 properties:
                   items: { type: array, items: {$ref: '#/components/schemas/Attachment'} }
-                  next_cursor: { type: [string, 'null'], description: Cursor of the next page; null on the last one. }
+                  next_cursor: { type: 'null', description: Always null; the list is not paged. }
               examples:
                 page:
                   value:
                     items:
-                      - kind: thumbnail
-                        key: default
-                        label: null
-                        language: null
-                        origin: generated
+                      - kind: caption
+                        key: en
+                        label: English
+                        language: en
+                        origin: manual
                         sha256: a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a
-                        media_type: image/jpeg
+                        media_type: text/vtt
                         size_bytes: 20480
                         updated_at: '2026-12-11T09:00:00.000Z'
                       - kind: caption
@@ -969,6 +991,7 @@ paths:
                         size_bytes: 48213
                         updated_at: '2026-12-11T09:02:18.300Z'
                     next_cursor: null
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1109,7 +1132,9 @@ paths:
       tags: [attachments]
       operationId: deleteAttachment
       summary: Remove an attachment
-      description: '`attachment_removed` is published.'
+      description: >-
+        With `If-Match` it is removed only if the one stored has not changed since it was
+        read (`412` otherwise). `attachment_removed` is published.
       security: [{bearer: ['attachments:write']}]
       parameters: [{$ref: '#/components/parameters/IfMatch'}]
       responses:
@@ -1216,13 +1241,17 @@ paths:
       description: >-
         The grant is an address of file manager, not of the provider. It works for one file
         and one rendition, expires, can have a maximum number of uses and can be revoked.
+        `rendition` is the key of a rendition of the file (`original`, or one the provider
+        offers, such as `play_360p` on Bunny Stream). The keyword `audio`, which picks the
+        lightest rendition with audio, belongs only to the order `issue_read_grant` of the
+        bus.
       security: [{bearer: ['grants:create']}]
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/GrantCreate' }
-            examples: { audio: {value: {rendition: audio, expires_in_seconds: 21600}} }
+            examples: { playback: {value: {rendition: play_360p, expires_in_seconds: 21600}} }
       responses:
         '201':
           description: Created. The address is returned only here.
@@ -1230,11 +1259,11 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Grant' }
               examples:
-                audio:
+                playback:
                   value:
                     uuid: b1411949-95d0-42b9-a668-f39d675b0a9e
                     file_uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    rendition: audio
+                    rendition: play_360p
                     url: 'https://files.example.org/v1/content/l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8'
                     expires_at: '2026-12-11T15:00:01.000Z'
                     max_uses: null
@@ -1243,6 +1272,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
   '/v1/grants/{uuid}':
@@ -1300,7 +1330,7 @@ paths:
                     type: 'https://files.example.org/problems/not-found'
                     title: Not found
                     status: 404
-                    detail: No read grant with this token.
+                    detail: Grant not found.
                     code: not_found
         '410':
           description: 'The grant has expired, was revoked or has no uses left.'
@@ -1322,6 +1352,13 @@ paths:
                     status: 410
                     detail: The read grant was revoked.
                     code: grant_revoked
+                exhausted:
+                  value:
+                    type: 'https://files.example.org/problems/grant-exhausted'
+                    title: Gone
+                    status: 410
+                    detail: The read grant has no uses left.
+                    code: grant_exhausted
         '429': { $ref: '#/components/responses/RateLimited' }
   '/v1/providers/{provider}/webhooks/{library}':
     post:
@@ -1329,9 +1366,10 @@ paths:
       operationId: receiveProviderWebhook
       summary: Notice of a provider about a library
       description: >-
-        A notice is a hint. Its signature is checked, a repeated one is dropped by its
-        identifier, and the state is then read from the provider before anything is
-        published. The body is whatever the provider sends.
+        A notice is a hint. Its signature is checked and a job is queued to read the state of
+        the file from the provider before anything is published; a notice about a file whose
+        job has not run yet joins that job. The body is whatever the provider sends (Bunny
+        Stream: `VideoLibraryId`, `VideoGuid`, `Status`).
       security: [{providerSignature: []}]
       parameters:
         - name: provider
@@ -1352,11 +1390,11 @@ paths:
           application/json:
             schema: { type: object, additionalProperties: true }
             examples:
-              contentReady:
+              bunnyStreamEncoded:
                 value:
-                  reference: ntf-000123
-                  kind: content_ready
-                  video_uuid: e0297f5d-82c3-480c-93fd-2ef0e290799b
+                  VideoLibraryId: 100001
+                  VideoGuid: e0297f5d-82c3-480c-93fd-2ef0e290799b
+                  Status: 3
       responses:
         '202':
           description: Accepted and queued.
@@ -1365,10 +1403,10 @@ paths:
               schema:
                 type: object
                 required: [accepted]
+                additionalProperties: false
                 properties:
-                  accepted: { type: boolean }
-                  duplicate: { type: boolean, description: True when the notice had already been received. }
-              examples: { accepted: {value: {accepted: true, duplicate: false}} }
+                  accepted: { type: boolean, const: true }
+              examples: { accepted: {value: {accepted: true}} }
         '401':
           description: The signature is missing or does not match.
           content:
@@ -1425,24 +1463,48 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                unknown:
+                  value:
+                    type: 'https://files.example.org/problems/not-found'
+                    title: Not found
+                    status: 404
+                    detail: Upload not found.
+                    code: not_found
         '409': { $ref: '#/components/responses/Conflict' }
         '413':
           description: The content is larger than `PROXY_UPLOAD_MAX_BYTES`.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                tooLarge:
+                  value:
+                    type: 'https://files.example.org/problems/payload-too-large'
+                    title: Payload too large
+                    status: 413
+                    detail: The content is larger than this deployment accepts.
+                    code: payload_too_large
         '422':
           description: The body was not sent raw.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                notRaw:
+                  value:
+                    type: 'https://files.example.org/problems/upload-body-not-raw'
+                    title: Unprocessable request
+                    status: 422
+                    detail: Send the content as the raw body of the request, not as JSON.
+                    code: upload_body_not_raw
   '/v1/tasks/{uuid}':
     parameters: [{$ref: '#/components/parameters/TaskUuid'}]
     get:
       tags: [tasks]
       operationId: getTask
       summary: State of a long task
-      security: [{bearer: ['operations:read']}]
+      security: [{bearer: ['files:read']}]
       responses:
         '200':
           description: The task.
@@ -1548,10 +1610,20 @@ paths:
               examples:
                 prometheus:
                   value: |
-                    file_manager_messages_published_total 1840
-                    file_manager_queue_pending{type="PROVIDER_NOTIFICATION"} 4
-                    file_manager_provider_calls_total{provider="bunny-stream"} 2310
-                    file_manager_grants_redeemed_total 498
+                    file_manager_messages_published_last_hour 1840
+                    file_manager_messages_consumed_last_hour 1795
+                    file_manager_messages_retried_last_hour 3
+                    file_manager_messages_dead_lettered_last_hour 0
+                    file_manager_messages_reconnections_last_hour 0
+                    file_manager_queue_pending 5
+                    file_manager_queue_processing 3
+                    file_manager_queue_failed 0
+                    file_manager_provider_calls_last_hour{provider="bunny-stream"} 2310
+                    file_manager_provider_calls_failed_last_hour{provider="bunny-stream"} 4
+                    file_manager_provider_call_average_ms{provider="bunny-stream"} 182
+                    file_manager_grants_created_last_hour 312
+                    file_manager_grants_redeemed_last_hour 498
+                    file_manager_grants_refused_last_hour 2
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -1593,21 +1665,22 @@ components:
       description: |
         `Authorization: Bearer` with a service key (random, stored only as its SHA-256 fingerprint, with an expiry date) or a JWT of the configured OpenID issuer. Both give an identity with scopes; each operation lists the scopes it asks for.
 
-        - `files:read`: read libraries, files, folders and attachments.
+        - `files:read`: read libraries, files, folders, attachments and long tasks.
         - `files:write`: create and change files and folders.
         - `files:delete`: delete files and folders.
         - `attachments:write`: store and remove attachments.
         - `grants:create`: create and revoke read grants.
         - `libraries:admin`: register, change, synchronise and remove libraries, and set their credentials.
-        - `operations:read`: read long tasks, the queue and the metrics.
+        - `operations:read`: read the queue and the metrics.
     providerSignature:
       type: apiKey
       in: header
-      name: X-Webhook-Signature
+      name: X-BunnyStream-Signature
       description: >-
-        HMAC-SHA256 of the body exactly as it arrived, with the signing secret of the
-        library, compared in constant time. Each provider module declares the header it
-        uses; this is the default name.
+        HMAC-SHA256 of the body exactly as it arrived, in hex, with the `webhook_secret`
+        credential of the library, compared in constant time. Bunny Stream is the module
+        that takes notices; the header is its setting `webhook_signature_header`, by default
+        `X-BunnyStream-Signature`.
   parameters:
     Limit:
       name: limit
@@ -1695,7 +1768,7 @@ components:
                 type: 'https://files.example.org/problems/invalid-request'
                 title: Invalid request
                 status: 400
-                detail: name is required.
+                detail: 'name: Invalid input: expected string, received undefined'
                 code: invalid_request
     Unauthorized:
       description: 'The credential is missing, unknown or expired.'
@@ -1708,23 +1781,25 @@ components:
                 type: 'https://files.example.org/problems/unauthorized'
                 title: Unauthorized
                 status: 401
-                detail: The bearer token is missing or not valid.
+                detail: A valid service key or token is required.
                 code: unauthorized
     Forbidden:
-      description: 'The identity lacks the scope of the operation, or the object is outside what it may see.'
+      description: >-
+        The identity lacks the scope of the operation. An object in a library the identity
+        may not see answers `404`, as if it did not exist.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
             forbidden:
               value:
-                type: 'https://files.example.org/problems/library-out-of-scope'
+                type: 'https://files.example.org/problems/insufficient-scope'
                 title: Forbidden
                 status: 403
-                detail: 'The key has no access to the library bunny-stream:100001.'
-                code: library_out_of_scope
+                detail: This operation needs the scope files:write.
+                code: insufficient_scope
     NotFound:
-      description: There is no such object.
+      description: 'There is no such object, or it is in a library the identity may not see: both answer the same.'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1734,7 +1809,7 @@ components:
                 type: 'https://files.example.org/problems/not-found'
                 title: Not found
                 status: 404
-                detail: No file 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e.
+                detail: File not found.
                 code: not_found
     RateLimited:
       description: Too many requests from this identity on this route.
@@ -1748,7 +1823,7 @@ components:
                 type: 'https://files.example.org/problems/rate-limited'
                 title: Too many requests
                 status: 429
-                detail: The limit of this route is 120 requests a minute for this identity.
+                detail: Too many requests; try again later.
                 code: rate_limited
     NotSupported:
       description: The provider of the library cannot do this.
@@ -1758,11 +1833,11 @@ components:
           examples:
             notSupported:
               value:
-                type: 'https://files.example.org/problems/capability-not-supported'
+                type: 'https://files.example.org/problems/not-supported'
                 title: Not supported
                 status: 501
-                detail: The provider bunny-storage has no capability direct_upload.
-                code: capability_not_supported
+                detail: The provider bunny-storage does not offer copy_from_url.
+                code: not_supported
     PreconditionFailed:
       description: The condition of `If-Match` or `If-None-Match` does not hold.
       content:
@@ -1774,21 +1849,47 @@ components:
                 type: 'https://files.example.org/problems/precondition-failed'
                 title: Precondition failed
                 status: 412
-                detail: The attachment caption/es already exists.
+                detail: caption/es does not meet the condition of the request.
                 code: precondition_failed
     Conflict:
-      description: The state of the object does not allow the operation.
+      description: >-
+        The state of the object does not allow the operation. The code tells which case:
+        `library_exists` (registering a library already registered), `folder_not_empty`
+        (deleting a folder that holds files), `file_not_available` (a read grant for a file
+        whose content has not arrived) and `file_already_available` (sending the content of
+        a file twice).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
           examples:
-            conflict:
+            libraryExists:
               value:
-                type: 'https://files.example.org/problems/conflict'
+                type: 'https://files.example.org/problems/library-exists'
                 title: Conflict
                 status: 409
-                detail: 'The library bunny-stream:100001 is already registered.'
-                code: conflict
+                detail: This library is already registered.
+                code: library_exists
+            folderNotEmpty:
+              value:
+                type: 'https://files.example.org/problems/folder-not-empty'
+                title: Conflict
+                status: 409
+                detail: The folder still holds files.
+                code: folder_not_empty
+            fileNotAvailable:
+              value:
+                type: 'https://files.example.org/problems/file-not-available'
+                title: Conflict
+                status: 409
+                detail: The content of the file has not arrived yet.
+                code: file_not_available
+            fileAlreadyAvailable:
+              value:
+                type: 'https://files.example.org/problems/file-already-available'
+                title: Conflict
+                status: 409
+                detail: The content of this file has already arrived.
+                code: file_already_available
   schemas:
     Problem:
       type: object
@@ -1878,7 +1979,7 @@ components:
       required: [key, kind, has_audio, has_video]
       description: A version of the content the provider offers.
       properties:
-        key: { type: string, description: Name of the rendition inside the file. }
+        key: { type: string, description: "Name of the rendition inside the file: `original`, or one the provider offers (Bunny Stream: `play_<resolution>`, such as `play_720p`)." }
         kind: { type: string, enum: [original, video, audio] }
         media_type: { type: string }
         has_audio: { type: boolean }
@@ -2065,7 +2166,7 @@ components:
     GrantCreate:
       type: object
       properties:
-        rendition: { type: string, description: Key of the rendition to read; the original when left out. }
+        rendition: { type: string, description: "Key of the rendition to read (`original`, `play_<resolution>` on Bunny Stream); the original when left out. The keyword `audio` belongs only to the order `issue_read_grant`." }
         expires_in_seconds: { type: integer, description: At most `READ_GRANT_MAX_SECONDS`., minimum: 60 }
         max_uses: { type: [integer, 'null'], description: Null for no limit. }
     Grant:
@@ -2134,4 +2235,5 @@ components:
               average_ms: { type: integer }
         grants:
           type: object
+          description: 'Read grants of the period: created, uses counted and redemptions refused because the grant had expired, was revoked or had no uses left.'
           properties: { created: {type: integer}, redeemed: {type: integer}, refused: {type: integer} }

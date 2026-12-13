@@ -4,6 +4,9 @@ import { PrismaService } from "../../database/prisma.service";
 
 const WINDOW_SECONDS = 3600;
 
+/** The audit results of a redemption refused because the grant no longer works. */
+const REFUSED_REDEMPTIONS = ["grant_expired", "grant_revoked", "grant_exhausted"] as const;
+
 /**
  * What an operator needs to see without opening the database: the queue by type
  * and status, the figures of the messaging library, the calls to each provider
@@ -47,7 +50,7 @@ export class OperationsService {
      */
     public async metrics(): Promise<Record<string, unknown>> {
         const since = new Date(Date.now() - WINDOW_SECONDS * 1000);
-        const [metricRows, queue, calls, grants] = await Promise.all([
+        const [metricRows, queue, calls, grants, refused] = await Promise.all([
             this.prisma.resilientMqMetricEvent.groupBy({ by: ["name"], where: { timestamp: { gte: since } }, _count: { _all: true } }),
             this.queue(),
             // Grouped in SQL because the provider is the prefix of the call name and
@@ -62,6 +65,9 @@ export class OperationsService {
                 GROUP BY 1
                 ORDER BY 1`),
             this.prisma.accessGrant.aggregate({ where: { createdAt: { gte: since } }, _count: { _all: true }, _sum: { uses: true } }),
+            // A refused redemption leaves no trace on the grant; the audit line
+            // written where it is refused is what counts it.
+            this.prisma.auditLog.count({ where: { createdAt: { gte: since }, action: "redeem_grant", result: { in: [...REFUSED_REDEMPTIONS] } } }),
         ]);
         const metric = (names: string[]): number => metricRows.filter((row) => names.some((name) => row.name.includes(name))).reduce((sum, row) => sum + row._count._all, 0);
 
@@ -80,7 +86,7 @@ export class OperationsService {
                 failed: queue.types.reduce((sum, one) => sum + Number(one.failed), 0),
             },
             provider_calls: calls.map((row) => ({ provider: row.provider, total: Number(row.total), failed: Number(row.failed), average_ms: Math.round(row.average_ms ?? 0) })),
-            grants: { created: grants._count._all, redeemed: grants._sum.uses ?? 0, refused: 0 },
+            grants: { created: grants._count._all, redeemed: grants._sum.uses ?? 0, refused },
         };
     }
 
@@ -108,6 +114,7 @@ export class OperationsService {
 
         lines.push(`file_manager_grants_created_last_hour ${grants.created ?? 0}`);
         lines.push(`file_manager_grants_redeemed_last_hour ${grants.redeemed ?? 0}`);
+        lines.push(`file_manager_grants_refused_last_hour ${grants.refused ?? 0}`);
 
         return `${lines.join("\n")}\n`;
     }

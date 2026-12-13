@@ -121,7 +121,10 @@ export class FilesService {
     }
 
     /**
-     * One page of the files of a library, newest first.
+     * One page of the files of a library, newest first. Filters: folder (exact),
+     * status (exact), media type (exact or `type/*`), language (the file has
+     * that tag among its languages), `q` (the name contains it, whatever the
+     * case) and the last change.
      *
      * @param identity - The caller.
      * @param libraryName - `<provider>:<external_id>`.
@@ -134,6 +137,9 @@ export class FilesService {
         const where: Prisma.FileWhereInput = { libraryId: library.row.id };
 
         if (query.folder !== undefined) where.folder = query.folder;
+        if (query.status) where.status = query.status;
+        if (query.language) where.languages = { has: query.language };
+        if (query.q) where.name = { contains: query.q, mode: "insensitive" };
         if (query.updated_since) where.updatedAt = { gte: new Date(query.updated_since) };
         if (query.media_type) where.mediaType = query.media_type.endsWith("/*") ? { startsWith: query.media_type.slice(0, -1) } : query.media_type;
 

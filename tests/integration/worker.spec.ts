@@ -80,6 +80,23 @@ describe("the background work", () => {
         expect(names.filter((name) => name === "file_deleted")).toHaveLength(2);
     });
 
+    it("keeps a pending file that the synchronisation does not find, because its content is still arriving", async () => {
+        await request("POST", "/v1/libraries", { provider: "local", external_id: "arriving", name: "Arriving" });
+
+        const created = await request("POST", "/v1/libraries/local:arriving/files", { name: "arriving.mp4", media_type: "video/mp4" });
+        const uuid = (created.body!.file as { uuid: string }).uuid;
+
+        await new Promise((resolve) => setTimeout(resolve, 5));
+
+        const task = await request("POST", "/v1/libraries/local:arriving/sync");
+
+        await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
+
+        expect((await request("GET", `/v1/tasks/${String(task.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 0, deleted: 0 } });
+        expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ uuid, status: "pending" });
+        expect((await outboxEvents(app)).map((event) => event.name)).not.toContain("file_deleted");
+    });
+
     it("answers with the running synchronisation instead of starting a second one", async () => {
         await request("POST", "/v1/libraries", { provider: "local", external_id: "sync", name: "Synchronised" });
 
@@ -165,7 +182,11 @@ describe("the background work", () => {
         await prisma.webserviceLog.create({ data: { webserviceName: "local.put_object", status: "completed", createdAt: old } });
         await prisma.auditLog.create({ data: { subject: "key:admin", action: "create_file", target: "local:media", result: "ok", createdAt: old } });
         await prisma.deletedRecord.create({ data: { modelName: "file", key: "1:x", deletedAt: old, expiresAt: old } });
-        await prisma.processQueue.createMany({ data: ["finished_job", "provider_call", "audit_entry", "deleted_record"].map((target) => ({ type: ProcessType.RETENTION_CLEANUP, status: ProcessStatus.PENDING, details: { target } })) });
+
+        const inbox = (messageId: string, status: string, createdAt: Date) => ({ namespace: "example", serviceId: "file-manager", messageId, type: "example.issue_read_grant", payloadJson: {}, status, createdAt });
+
+        await prisma.resilientMqInboxEvent.createMany({ data: [inbox("done-old", "DONE", old), inbox("done-new", "DONE", new Date()), inbox("failed-old", "ERROR", old)] });
+        await prisma.processQueue.createMany({ data: ["finished_job", "provider_call", "audit_entry", "deleted_record", "received_message"].map((target) => ({ type: ProcessType.RETENTION_CLEANUP, status: ProcessStatus.PENDING, details: { target } })) });
 
         await drainQueue(app, [ProcessType.RETENTION_CLEANUP]);
 
@@ -173,6 +194,7 @@ describe("the background work", () => {
         expect(await prisma.auditLog.count({ where: { createdAt: old } })).toBe(0);
         expect(await prisma.deletedRecord.count()).toBe(0);
         expect(await prisma.processQueue.count({ where: { type: ProcessType.UPLOAD_VERIFICATION } })).toBe(0);
+        expect((await prisma.resilientMqInboxEvent.findMany({ orderBy: { messageId: "asc" } })).map((row) => row.messageId)).toEqual(["done-new", "failed-old"]);
     });
 
     it("publishes notification_generated when a job ends in FAILED, and closes its task", async () => {

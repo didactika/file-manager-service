@@ -96,7 +96,7 @@ file ||--o{ access_grant
 | `operations.webservice_log` | Every call to a provider: operation, result, duration | `RETENTION_PROVIDER_CALL_DAYS` |
 | `operations.audit_log` | Who did what and every refusal | `RETENTION_AUDIT_DAYS` |
 | `operations.deleted_record` | Marks of deleted files, so that they are not brought back | `RETENTION_DELETED_RECORD_DAYS` |
-| `resilientmq.*` | Outbox and delivery metrics of the messaging library | `RETENTION_MESSAGE_DAYS`, `RETENTION_METRIC_DAYS` |
+| `resilientmq.*` | Outbox, inbox and delivery metrics of the messaging library | `RETENTION_MESSAGE_DAYS` (published and handled messages), `RETENTION_METRIC_DAYS` |
 
 Nothing is copied between tables: a log line names the object by its `uuid` and the
 object is read from its own table when needed. Migrations are additive.

@@ -1,0 +1,51 @@
+---
+title: Servicio gestor de archivos
+summary: Una sola API para crear, organizar, leer, compartir y borrar archivos en cualquier proveedor de almacenamiento, sin que el contenido pase por el servicio cuando el proveedor puede evitarlo.
+order: 1
+---
+
+El servicio gestor de archivos ofrece a las aplicaciones una sola API HTTP para guardar archivos en un proveedor de almacenamiento, sea cual sea: un disco local, Amazon S3 y los almacenes compatibles con él, Google Cloud Storage, Azure Blob Storage, un servidor WebDAV, Bunny Storage o Bunny Stream. Un cliente pide al servicio un archivo nuevo y recibe un permiso para enviar el contenido directamente al proveedor. Otros sistemas leen un archivo mediante un *permiso de lectura*: una dirección del servicio que caduca, cuenta sus usos, se puede revocar y redirige al lector a una dirección que el proveedor ha firmado para unos pocos minutos. Las credenciales de los proveedores nunca salen del servicio, y cada cambio, como que un archivo pase a estar disponible, se publica como un evento en un bus de mensajes RabbitMQ.
+
+> [!NOTE]
+> El servicio guarda el registro de cada archivo (su `uuid`, nombre, carpeta, idiomas, metadatos y estado), pero nunca guarda el contenido. El contenido se queda en el proveedor; solo pasa por el servicio en el caso de los proveedores que no pueden firmar una dirección, y entonces lo hace como un flujo que nunca se almacena.
+
+## Encuentre su camino
+
+Elija el recorrido que corresponde a lo que quiere hacer. Cada uno indica las páginas que conviene leer, en orden.
+
+<div class="d-paths">
+<Path title="Guardo y leo archivos" icon="cloud-upload-rounded" time="20 min" goal="Registrar una biblioteca, subir un archivo, compartirlo con un permiso de lectura y añadirle subtítulos." pages={['getting-started/first-request', 'guides/register-a-library', 'guides/upload-a-file', 'guides/read-a-file', 'guides/manage-attachments']} />
+<Path title="Opero el servicio" icon="admin-panel-settings-rounded" time="40 min" goal="Instalarlo, dar acceso, dimensionarlo y vigilar su funcionamiento." pages={['getting-started/installation', 'guides/authentication', 'guides/deployment-and-sizing', 'guides/operations', 'reference/environment-variables']} />
+<Path title="Me integro a través del bus" icon="hub-rounded" time="30 min" goal="Escuchar los eventos de los archivos y pedir permisos de lectura y adjuntos mediante órdenes." pages={['concepts/how-it-works', 'guides/events-and-orders', 'reference/events', 'concepts/security']} />
+<Path title="Construyo sobre él o lo reviso" icon="code-rounded" time="45 min" goal="Entender los módulos de proveedor, añadir uno y ver cómo está construido el servicio." pages={['concepts/libraries-and-providers', 'reference/providers', 'guides/add-a-provider-module', 'technical/index']} />
+</div>
+
+## Cómo está organizada esta documentación
+
+<FeatureGrid>
+  <Feature icon="rocket-launch-rounded" title="Primeros pasos" href="page:getting-started/overview">Qué es el servicio, cómo instalarlo y un primer archivo, desde cero hasta su lectura.</Feature>
+  <Feature icon="lightbulb-rounded" title="Conceptos" href="page:concepts/how-it-works">El ciclo de vida de un archivo, las bibliotecas y los proveedores, los permisos, los adjuntos, el trabajo en segundo plano y la seguridad.</Feature>
+  <Feature icon="task-alt-rounded" title="Guías" href="page:guides/upload-a-file">Una tarea por página: bibliotecas, subidas, lecturas, adjuntos, sincronización, eventos, despliegue y operación.</Feature>
+  <Feature icon="menu-book-rounded" title="Referencia" href="page:reference/api">Todos los endpoints, mensajes, errores, variables y módulos de proveedor.</Feature>
+  <Feature icon="analytics-rounded" title="Estudios" href="page:studies/performance">Cuánto tarda el servicio, según las mediciones, y cómo repetir la medición.</Feature>
+  <Feature icon="schema-rounded" title="Documentación técnica" href="page:technical">Visión, casos de uso, arquitectura, datos y la correspondencia con el código.</Feature>
+</FeatureGrid>
+
+## Por qué existe
+
+Las aplicaciones que manejan medios y documentos suelen acabar atadas a un único proveedor de almacenamiento. Su biblioteca de software se extiende por el código, sus credenciales acaban en varios sitios, las subidas pasan por los servidores de la propia aplicación y llenan sus discos y su red, y cambiar de proveedor obliga a reescribir.
+
+El servicio gestor de archivos reúne todo eso en un solo lugar. Las aplicaciones usan una sola API que se comporta igual con todos los proveedores; el contenido va directamente al proveedor cuando el proveedor puede firmar una dirección; las credenciales solo viven en el servicio, cifradas; y lo que necesite reaccionar ante un archivo, como un servicio que añade subtítulos, se entera por un evento en lugar de preguntar.
+
+## Qué hace
+
+<FeatureGrid>
+  <Feature icon="storage-rounded" title="Siete módulos de proveedor">Disco local, S3 y compatibles, Google Cloud Storage, Azure Blob Storage, WebDAV, Bunny Storage y Bunny Stream, cada uno un módulo sobre un núcleo común.</Feature>
+  <Feature icon="cloud-upload-rounded" title="Subidas directas">Un `PUT` firmado para los almacenes de objetos y una subida TUS reanudable para Bunny Stream; un flujo a través del servicio para los proveedores que no pueden firmar.</Feature>
+  <Feature icon="link-rounded" title="Permisos de lectura">Direcciones que caducan, cuentan sus usos, se pueden revocar y redirigen a una dirección que el proveedor ha firmado para unos pocos minutos.</Feature>
+  <Feature icon="subtitles-rounded" title="Adjuntos">Subtítulos, miniaturas y otros archivos pequeños guardados junto a un archivo, escritos con condiciones para que nadie sobrescriba por error el trabajo de una persona.</Feature>
+  <Feature icon="key-rounded" title="Credenciales de solo escritura">Credenciales de los proveedores cifradas con una clave maestra guardada fuera de la base de datos, o leídas de un directorio de secretos, y nunca devueltas.</Feature>
+  <Feature icon="hub-rounded" title="Eventos y órdenes">Cada cambio se publica en RabbitMQ desde una bandeja de salida, y dos órdenes, `issue_read_grant` y `store_attachment`, sirven a los servicios que solo trabajan a través del bus.</Feature>
+  <Feature icon="sync-rounded" title="Sincronización bajo demanda">Los archivos creados en el proveedor fuera del servicio se adoptan cuando se pide, y un archivo borrado a través del servicio nunca vuelve.</Feature>
+  <Feature icon="speed-rounded" title="Trabajo en segundo plano que sobrevive a los reinicios">Comprobaciones de subidas, avisos de los proveedores, lotes grandes y retención en una cola de PostgreSQL, con reintentos y alertas.</Feature>
+</FeatureGrid>

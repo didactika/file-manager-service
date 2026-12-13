@@ -1,0 +1,210 @@
+/// A container of files at a provider: a bucket, a video library, a folder of a disk.
+/// It is named outside by its provider and the identifier the provider gives it.
+model Library {
+  id         BigInt   @id @default(autoincrement())
+  provider   String   @db.VarChar(40)
+  externalId String   @map("external_id") @db.VarChar(255)
+  name       String   @db.VarChar(255)
+  /// Settings of the provider module for this library. Never a credential.
+  settings   Json     @default("{}")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  credentials LibraryCredential[]
+  files       File[]
+  folders     Folder[]
+
+  @@unique([provider, externalId])
+  @@map("library")
+  @@schema("file_manager")
+}
+
+enum CredentialSource {
+  value
+  reference
+
+  @@schema("file_manager")
+}
+
+/// One credential of a library. A value is kept encrypted with the master key; a
+/// reference names a secret of the secret directory and is resolved when used.
+model LibraryCredential {
+  id         BigInt           @id @default(autoincrement())
+  libraryId  BigInt           @map("library_id")
+  name       String           @db.VarChar(80)
+  source     CredentialSource
+  /// AES-256-GCM: twelve bytes of nonce, the ciphertext and sixteen bytes of tag.
+  ciphertext Bytes?
+  reference  String?          @db.VarChar(255)
+  last4      String?          @db.VarChar(4)
+  setAt      DateTime         @default(now()) @map("set_at") @db.Timestamptz(3)
+
+  library Library @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+
+  @@unique([libraryId, name])
+  @@map("library_credential")
+  @@schema("file_manager")
+}
+
+enum FileStatus {
+  pending
+  available
+
+  @@schema("file_manager")
+}
+
+/// A video, an audio or a document of a library.
+model File {
+  id              BigInt     @id @default(autoincrement())
+  uuid            String     @unique @db.Uuid
+  libraryId       BigInt     @map("library_id")
+  folder          String?    @db.VarChar(1024)
+  name            String     @db.VarChar(1024)
+  mediaType       String     @map("media_type") @db.VarChar(255)
+  sizeBytes       BigInt?    @map("size_bytes")
+  durationSeconds Float?     @map("duration_seconds")
+  /// BCP 47 tags, the main language first.
+  languages       String[]   @default([])
+  status          FileStatus @default(pending)
+  sha256          String?    @db.Char(64)
+  /// Key, path or identifier of the content at the provider.
+  providerRef     String     @map("provider_ref") @db.VarChar(1024)
+  /// Whatever the provider module wants to show about the file.
+  providerData    Json       @default("{}") @map("provider_data")
+  metadata        Json       @default("{}")
+  /// When a synchronisation last found the file at the provider.
+  syncedAt        DateTime?  @map("synced_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  library     Library       @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+  attachments Attachment[]
+  uploads     Upload[]
+  grants      AccessGrant[]
+
+  @@unique([libraryId, providerRef])
+  @@index([libraryId, createdAt, uuid])
+  @@index([libraryId, folder])
+  @@map("file")
+  @@schema("file_manager")
+}
+
+/// A grouping inside a library. Its path is its identity.
+model Folder {
+  id        BigInt   @id @default(autoincrement())
+  libraryId BigInt   @map("library_id")
+  path      String   @db.VarChar(1024)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  library Library @relation(fields: [libraryId], references: [id], onDelete: Cascade)
+
+  @@unique([libraryId, path])
+  @@map("folder")
+  @@schema("file_manager")
+}
+
+enum AttachmentOrigin {
+  manual
+  generated
+
+  @@schema("file_manager")
+}
+
+/// The record of a small file attached to another one. Its content is at the provider.
+model Attachment {
+  id          BigInt           @id @default(autoincrement())
+  fileId      BigInt           @map("file_id")
+  kind        String           @db.VarChar(40)
+  key         String           @db.VarChar(120)
+  label       String?          @db.VarChar(255)
+  language    String?          @db.VarChar(35)
+  origin      AttachmentOrigin @default(manual)
+  /// Null for an attachment adopted from the provider whose content was never read.
+  sha256      String?          @db.Char(64)
+  mediaType   String           @map("media_type") @db.VarChar(255)
+  sizeBytes   Int              @map("size_bytes")
+  providerRef String           @map("provider_ref") @db.VarChar(1024)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, kind, key])
+  @@map("attachment")
+  @@schema("file_manager")
+}
+
+/// An upload the client has been allowed to make and has not finished yet.
+model Upload {
+  id        BigInt    @id @default(autoincrement())
+  fileId    BigInt    @map("file_id")
+  protocol  String    @db.VarChar(20)
+  /// SHA-256 of the token of an upload that goes through the service; null otherwise.
+  tokenHash String?   @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("upload")
+  @@schema("file_manager")
+}
+
+/// A read grant. Only the fingerprint of its token is kept.
+model AccessGrant {
+  id        BigInt    @id @default(autoincrement())
+  uuid      String    @unique @db.Uuid
+  fileId    BigInt    @map("file_id")
+  rendition String    @db.VarChar(120)
+  tokenHash String    @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  maxUses   Int?      @map("max_uses")
+  uses      Int       @default(0)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  createdBy String    @map("created_by") @db.VarChar(255)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("access_grant")
+  @@schema("file_manager")
+}
+
+enum TaskKind {
+  library_sync
+  batch_update
+  batch_delete
+
+  @@schema("file_manager")
+}
+
+enum TaskStatus {
+  queued
+  running
+  completed
+  failed
+
+  @@schema("file_manager")
+}
+
+/// Work too long to finish inside a call, and how far it has gone.
+model Task {
+  id         BigInt     @id @default(autoincrement())
+  uuid       String     @unique @db.Uuid
+  kind       TaskKind
+  status     TaskStatus @default(queued)
+  libraryId  BigInt?    @map("library_id")
+  total      Int?
+  done       Int        @default(0)
+  failed     Int        @default(0)
+  result     Json?
+  createdBy  String     @map("created_by") @db.VarChar(255)
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  finishedAt DateTime?  @map("finished_at") @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@map("task")
+  @@schema("file_manager")
+}

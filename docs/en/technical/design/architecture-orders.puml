@@ -1,0 +1,20 @@
+@startuml architecture-orders
+participant "Ordering service" as requester
+queue "RabbitMQ" as broker
+participant "subscriber" as subscriber
+database "PostgreSQL" as db
+participant "worker" as worker
+participant "Provider" as provider
+participant "publisher" as publisher
+
+requester -> broker : issue_read_grant or store_attachment
+broker -> subscriber : order
+subscriber -> subscriber : check signature, validate
+subscriber -> db : inbox, one job per order
+worker -> db : claim the job
+worker -> provider : renditions, or write the attachment
+worker -> db : grant or attachment, and the one answer,\nin one transaction
+publisher -> db : claim outbox rows
+publisher -> broker : read_grant_issued, read_grant_refused,\nattachment_stored or attachment_refused
+broker -> requester : the answer
+@enduml

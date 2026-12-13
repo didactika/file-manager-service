@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs:
+      app.kubernetes.io/name: file-manager
+      app.kubernetes.io/part-of: file-manager
+    includeSelectors: false
+resources:
+  - service-account.yaml
+  - migrate-job.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - worker-deployment.yaml
+  - publisher-deployment.yaml
+  - subscriber-deployment.yaml
+  - pod-disruption-budget.yaml
+  - network-policy.yaml
+configMapGenerator:
+  - name: file-manager-config
+    literals:
+      - SERVICE_ENVIRONMENT=production
+      - APP_PORT=3000
+      - AUTH_KEYS_FILE=/run/secrets/file-manager/keys.json
+      - SECRET_MASTER_KEY_FILE=/run/secrets/file-manager/master.key
+      - SECRETS_DIR=/run/secrets/file-manager/providers
+      - LOCAL_STORAGE_ROOT=/data
+      - EVENT_NAMESPACE=file-manager
+      - EVENT_EXCHANGE=events
+images:
+  - name: file-manager-service
+    newName: ghcr.io/didactika/file-manager-service
+    newTag: 1.0.0
+  - name: file-manager-service-migrate
+    newName: ghcr.io/didactika/file-manager-service
+    newTag: 1.0.0-migrate

@@ -1,0 +1,276 @@
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { ConfigService } from "@nestjs/config";
+import { ProcessType } from "@prisma/client";
+import { connect, type Channel, type ChannelModel } from "amqplib";
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PrismaService } from "../../src/database/prisma.service";
+import { AuditService } from "../../src/modules/audit/audit.service";
+import { StoreAttachmentRunner } from "../../src/modules/attachments/store-attachment.runner";
+import { EventStores } from "../../src/modules/events/event-stores";
+import EventCrypto from "../../src/modules/events/security/event-crypto";
+import { MessageGuard } from "../../src/modules/events/security/message-guard";
+import { MessageKeys } from "../../src/modules/events/security/message-keys";
+import { MessageSigner } from "../../src/modules/events/security/message-signer";
+import { GrantsService } from "../../src/modules/grants/grants.service";
+import { IssueReadGrantRunner } from "../../src/modules/grants/issue-read-grant.runner";
+import { OrderAnswers } from "../../src/modules/orders/order-answers";
+import { OrderSubscriberService } from "../../src/modules/orders/order-subscriber.service";
+import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
+import { encryptionKeyFiles, signingKeyFiles } from "../support/message-keys";
+import { drainQueue } from "../support/queue-drain";
+import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
+import type { TestKey } from "../support/types/test-application.types";
+
+const BROKER = process.env.TEST_RABBITMQ_URL ?? "amqp://guest:guest@127.0.0.1:55672";
+const EXCHANGE = "events-orders-test";
+const NAMESPACE = "file-manager";
+
+describe("the orders", () => {
+    const sealing = encryptionKeyFiles("captioning");
+    const signing = signingKeyFiles();
+    let app: NestFastifyApplication;
+    let admin: TestKey;
+    let subscriber: OrderSubscriberService;
+    let connection: ChannelModel;
+    let channel: Channel;
+    let queue: string;
+
+    const signer = new MessageSigner(new MessageKeys(new ConfigService({ EVENT_SIGNING_KEY_FILE: signing.privateKey })));
+
+    const send = (name: string, payload: Record<string, unknown>, signed = false): void => {
+        const type = `${NAMESPACE}.${name}`;
+        const messageId = String(payload.uuid ?? randomUUID());
+        const headers = signed ? signer.headersFor({ type, messageId, payload }) : {};
+
+        channel.publish(EXCHANGE, type, Buffer.from(JSON.stringify(payload)), { type, messageId, contentType: "application/json", persistent: true, headers });
+    };
+
+    const until = async (check: () => Promise<boolean>): Promise<void> => {
+        for (let wait = 0; wait < 100; wait++) {
+            if (await check()) return;
+
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+
+        throw new Error("The condition was not met in time");
+    };
+
+    const done = async (count: number): Promise<void> => {
+        await until(async () => (await app.get(PrismaService).resilientMqInboxEvent.count({ where: { status: "DONE" } })) === count);
+    };
+
+    const request = async (method: "POST" | "PUT", url: string, body: unknown, headers: Record<string, string> = {}) => {
+        const raw = Buffer.isBuffer(body);
+        const response = await app.inject({ method, url, headers: { ...admin.header, ...(raw ? {} : { "content-type": "application/json" }), ...headers }, payload: raw ? (body as Buffer) : JSON.stringify(body) });
+
+        return response.body ? JSON.parse(response.body) as Record<string, unknown> : {};
+    };
+
+    const file = async (name: string, mediaType: string, content?: string): Promise<string> => {
+        const created = await request("POST", "/v1/libraries/local:media/files", { name, media_type: mediaType });
+
+        if (content !== undefined) await request("PUT", new URL((created.upload as { url: string }).url).pathname, Buffer.from(content), { "content-type": mediaType });
+
+        return (created.file as { uuid: string }).uuid;
+    };
+
+    const envelope = (fileUuid: string, requester = "captioning") => ({
+        uuid: randomUUID(),
+        fired_at: new Date().toISOString(),
+        request: { uuid: randomUUID(), reference: "captioning-0042" },
+        requester,
+        file: { uuid: fileUuid },
+    });
+
+    const answers = async (name: string) => (await outboxEvents(app)).filter((event) => event.name === name).map((event) => event.payload);
+
+    beforeAll(async () => {
+        process.env.EVENT_RECIPIENT_KEYS_FILE = sealing.recipients;
+        admin = (await writeKeys([{ id: "admin" }])).admin!;
+        app = await createTestApplication();
+        queue = `file-manager.orders.test-${randomUUID().slice(0, 8)}`;
+
+        const config = new ConfigService({
+            RABBITMQ_URL: BROKER,
+            EVENT_EXCHANGE: EXCHANGE,
+            EVENT_NAMESPACE: NAMESPACE,
+            EVENT_SIGNATURE_CHECK: "verify",
+            EVENT_TRUSTED_KEYS_FILE: signing.trusted,
+            ORDER_QUEUE: queue,
+            ORDER_PREFETCH: 4,
+            ORDER_MAX_ATTEMPTS: 3,
+            ORDER_RETRY_DELAY_MS: 200,
+            RESILIENTMQ_METRICS_ENABLED: false,
+        });
+
+        subscriber = new OrderSubscriberService(config, new EventStores(config, app.get(PrismaService)), new MessageGuard(config, new MessageKeys(config)), app.get(ProcessQueueService), app.get(OrderAnswers));
+        await subscriber.start();
+        connection = await connect(BROKER);
+        channel = await connection.createChannel();
+    });
+
+    afterAll(async () => {
+        await subscriber.onApplicationShutdown();
+        await channel.deleteQueue(queue);
+        await channel.deleteQueue(`${queue}.retry`);
+        await channel.deleteQueue(`${queue}.dead`);
+        await connection.close();
+        await app.close();
+        delete process.env.EVENT_RECIPIENT_KEYS_FILE;
+    });
+
+    beforeEach(async () => {
+        await resetDatabase(app);
+        await request("POST", "/v1/libraries", { provider: "local", external_id: "media", name: "Media" });
+    });
+
+    afterEach(async () => {
+        await until(async () => (await channel.checkQueue(queue)).messageCount === 0 && (await channel.checkQueue(`${queue}.retry`)).messageCount === 0);
+    });
+
+    it("queues one job per issue_read_grant however often it arrives and answers it once, with an address sealed for the requester that works", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const order = { ...envelope(uuid), rendition: "original", expires_in_seconds: 3600, max_uses: 20 };
+        const prisma = app.get(PrismaService);
+
+        send("issue_read_grant", order);
+        send("issue_read_grant", order);
+        await done(1);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+
+        expect(await prisma.processQueue.count({ where: { type: ProcessType.ISSUE_READ_GRANT } })).toBe(1);
+        expect(await drainQueue(app, [ProcessType.ISSUE_READ_GRANT])).toEqual([expect.objectContaining({ result: "succeeded", reason: "granted original" })]);
+
+        const [issued] = await answers("read_grant_issued");
+        const grant = issued!.grant as { uuid: string; rendition: string; url: string; expires_at: string; max_uses: number };
+
+        expect(issued).toMatchObject({ request: order.request, requester: "captioning", file: { uuid } });
+        expect(grant).toMatchObject({ rendition: "original", max_uses: 20 });
+        expect(EventCrypto.isSealed(grant.url)).toBe(true);
+
+        const opening = new MessageKeys(new ConfigService({ EVENT_ENCRYPTION_KEY_FILE: sealing.privateKey })).opening;
+        const url = EventCrypto.open(grant.url, opening, `${NAMESPACE}.read_grant_issued\ngrant.url`);
+        const redeemed = await app.get(GrantsService).redeem(url.split("/").pop()!);
+
+        expect(url.startsWith("http://files.test/v1/content/")).toBe(true);
+        expect(redeemed.kind).toBe("stream");
+
+        const chunks: Buffer[] = [];
+
+        for await (const chunk of (redeemed as { content: { stream: AsyncIterable<Buffer> } }).content.stream) chunks.push(Buffer.from(chunk));
+
+        expect(Buffer.concat(chunks).toString()).toBe("the lesson");
+
+        send("issue_read_grant", order);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+
+        const job = await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.ISSUE_READ_GRANT } });
+
+        expect(await app.get(IssueReadGrantRunner).run(job)).toMatchObject({ result: "succeeded", reason: "already answered" });
+        expect(await prisma.processQueue.count({ where: { type: ProcessType.ISSUE_READ_GRANT } })).toBe(1);
+        expect(await answers("read_grant_issued")).toHaveLength(1);
+        expect(await prisma.accessGrant.count()).toBe(1);
+    });
+
+    it("chooses the lightest rendition with audio and leaves the address in clear for a requester without a key", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+
+        send("issue_read_grant", { ...envelope(uuid, "reports"), rendition: "audio" });
+        await done(1);
+        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+
+        const [issued] = await answers("read_grant_issued");
+        const grant = issued!.grant as { rendition: string; url: string; max_uses: number | null };
+
+        expect(grant).toMatchObject({ rendition: "original", max_uses: null });
+        expect(grant.url.startsWith("http://files.test/v1/content/")).toBe(true);
+    });
+
+    it("refuses a grant with the reason: no audio, a file that is not there, content that has not arrived", async () => {
+        const notes = await file("notes.pdf", "application/pdf", "the notes");
+        const pending = await file("pending.mp4", "video/mp4");
+        const missing = randomUUID();
+
+        send("issue_read_grant", { ...envelope(notes), rendition: "audio" });
+        send("issue_read_grant", { ...envelope(missing), rendition: "original" });
+        send("issue_read_grant", { ...envelope(pending), rendition: "original" });
+        send("issue_read_grant", { ...envelope(notes), rendition: "720p" });
+        await done(4);
+        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+
+        const refused = await answers("read_grant_refused");
+        const byFile = (uuid: string) => refused.filter((one) => (one.file as { uuid: string }).uuid === uuid).map((one) => one.failure);
+
+        expect(byFile(notes)).toEqual(expect.arrayContaining([expect.objectContaining({ reason_code: "no_audio", retryable: false }), expect.objectContaining({ reason_code: "rendition_not_found", retryable: false })]));
+        expect(byFile(missing)).toEqual([expect.objectContaining({ reason_code: "file_not_found", retryable: false })]);
+        expect(byFile(pending)).toEqual([expect.objectContaining({ reason_code: "file_not_available", retryable: true })]);
+        expect(await answers("read_grant_issued")).toHaveLength(0);
+        expect(await app.get(PrismaService).accessGrant.count()).toBe(0);
+    });
+
+    it("keeps a caption a person wrote and replaces a generated one, as generated_only says", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const prisma = app.get(PrismaService);
+        const attachment = { kind: "caption", key: "caption-es", label: "Español (automatic)", language: "es", origin: "generated", media_type: "text/vtt", content: "WEBVTT\n\n00:00.000 --> 00:01.000\nHola\n", encoding: "utf-8" };
+
+        await request("PUT", `/v1/files/${uuid}/attachments/caption/caption-es`, { media_type: "text/vtt", language: "es", origin: "manual", content: "WEBVTT\n\nwritten by a person\n" });
+
+        const manual = { ...envelope(uuid), attachment, replace: "generated_only" };
+
+        send("store_attachment", manual);
+        await done(1);
+        expect(await drainQueue(app, [ProcessType.STORE_ATTACHMENT])).toEqual([expect.objectContaining({ result: "succeeded", reason: "refused: manual_exists" })]);
+        expect(await answers("attachment_refused")).toEqual([expect.objectContaining({ request: manual.request, requester: "captioning", file: { uuid }, attachment: { kind: "caption", key: "caption-es" }, failure: expect.objectContaining({ reason_code: "manual_exists", retryable: false }) })]);
+        expect(await prisma.attachment.findFirstOrThrow()).toMatchObject({ origin: "manual", sizeBytes: Buffer.byteLength("WEBVTT\n\nwritten by a person\n") });
+
+        await request("PUT", `/v1/files/${uuid}/attachments/caption/caption-es`, { media_type: "text/vtt", language: "es", origin: "generated", content: "WEBVTT\n\nan older draft\n" });
+
+        const generated = { ...envelope(uuid), attachment, replace: "generated_only" };
+
+        send("store_attachment", generated);
+        await done(2);
+        expect(await drainQueue(app, [ProcessType.STORE_ATTACHMENT])).toEqual([expect.objectContaining({ result: "succeeded", reason: "replaced" })]);
+        expect(await prisma.attachment.findFirstOrThrow()).toMatchObject({ origin: "generated", label: "Español (automatic)", sizeBytes: Buffer.byteLength(attachment.content) });
+
+        const stored = await answers("attachment_stored");
+
+        expect(stored.filter((one) => one.request)).toEqual([expect.objectContaining({ request: generated.request, requester: "captioning", attachment: expect.objectContaining({ kind: "caption", key: "caption-es", origin: "generated" }) })]);
+        expect(stored.filter((one) => !one.request).every((one) => !("requester" in one))).toBe(true);
+    });
+
+    it("stores when nothing is there, refuses an existing one with never and answers an invalid attachment at once", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const attachment = { kind: "caption", key: "caption-en", language: "en", origin: "generated", media_type: "text/vtt", content: "WEBVTT\n" };
+
+        send("store_attachment", { ...envelope(uuid), attachment, replace: "never" });
+        await done(1);
+        await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
+        send("store_attachment", { ...envelope(uuid), attachment, replace: "never" });
+        send("store_attachment", { ...envelope(uuid), attachment: { ...attachment, language: "not a language" }, replace: "always" });
+        send("store_attachment", { ...envelope(uuid), attachment, replace: "sometimes" });
+        await done(4);
+        await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
+
+        expect(await answers("attachment_stored")).toEqual([expect.objectContaining({ requester: "captioning", attachment: expect.objectContaining({ key: "caption-en" }) })]);
+        expect((await answers("attachment_refused")).map((one) => (one.failure as { reason_code: string }).reason_code).sort()).toEqual(["exists", "invalid_attachment"]);
+        expect(await app.get(PrismaService).processQueue.count({ where: { type: ProcessType.STORE_ATTACHMENT } })).toBe(2);
+        expect((await channel.checkQueue(`${queue}.dead`)).messageCount).toBe(0);
+    });
+
+    it("acts as the key that signed the order and writes it in the audit log", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const prisma = app.get(PrismaService);
+
+        send("store_attachment", { ...envelope(uuid), attachment: { kind: "caption", key: "caption-fr", origin: "generated", media_type: "text/vtt", content: "WEBVTT\n" }, replace: "always" }, true);
+        await done(1);
+
+        expect((await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.STORE_ATTACHMENT } })).details).toMatchObject({ signer: "example-signer", requester: "captioning" });
+
+        await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
+        await app.get(AuditService).flush();
+
+        expect(await prisma.auditLog.findMany({ where: { action: "put_attachment", targetUuid: uuid } })).toEqual([expect.objectContaining({ subject: "order:example-signer", target: "caption/caption-fr", targetUuid: uuid, result: "ok" })]);
+        expect(await app.get(StoreAttachmentRunner).run(await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.STORE_ATTACHMENT } }))).toMatchObject({ reason: "already answered" });
+    });
+});

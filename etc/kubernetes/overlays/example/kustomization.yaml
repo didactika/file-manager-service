@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: files
+resources:
+  - ../../base
+configMapGenerator:
+  - name: file-manager-config
+    behavior: merge
+    literals:
+      - PUBLIC_BASE_URL=https://files.example.org
+      - PROVIDERS=s3,bunny-stream
+      - EVENTS_ENABLED=true
+      - TRUST_PROXY=true
+secretGenerator:
+  - name: file-manager-env
+    type: Opaque
+    envs: [file-manager.env]
+  - name: file-manager-files
+    type: Opaque
+    files:
+      - keys.json=secrets/keys.json
+      - master.key=secrets/master.key
+replicas:
+  - name: file-manager-api
+    count: 3

@@ -1,0 +1,285 @@
+---
+title: API
+summary: Every endpoint of the HTTP API v1, with its method, path, scope, what it does, its parameters and its answers, grouped by topic.
+order: 20
+---
+
+This page lists every endpoint of the API. The [OpenAPI document](asset:api/openapi.yaml) is the contract, with every schema and an example of every answer.
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| Address | Every route is under `PUBLIC_BASE_URL`, such as `https://files.example.org` |
+| Credential | `Authorization: Bearer <service key or JWT>` on every route except the five marked "none" |
+| Scope | Each route needs one scope; without it, `403 insufficient_scope` |
+| Libraries | A library is written `<provider>:<external_id>` in paths, such as `s3:media-example`. One the credential may not see answers `404` |
+| Identifiers | Every identifier that is a uuid is called `uuid`; no internal database identifier is ever returned |
+| Bodies | JSON. A field not in the contract is refused with `400 invalid_request` |
+| Lists | `{ "items": [...], "next_cursor": … }`. The files of a library are paged: `limit` (1 to 200, 50 by default) and `cursor`, the `next_cursor` of the previous page, which is `null` on the last one. Libraries, folders and attachments come whole, with `next_cursor: null`. A query parameter a route does not have answers `400 invalid_request` |
+| Dates | ISO 8601 in UTC with milliseconds |
+| Errors | `application/problem+json` with a stable `code`; see [Errors](page:reference/errors) |
+| Limits | `RATE_LIMIT_PER_MINUTE` requests a minute per route and identity; above it, `429 rate_limited` with `Retry-After` |
+
+## Endpoints
+
+| Method and path | Scope | What it does |
+|---|---|---|
+| `GET /v1/providers` | `files:read` | The provider modules of the deployment |
+| `GET /v1/libraries` | `files:read` | The libraries the credential sees |
+| `POST /v1/libraries` | `libraries:admin` | Register a library |
+| `GET /v1/libraries/{library}` | `files:read` | Read a library |
+| `PATCH /v1/libraries/{library}` | `libraries:admin` | Change its name or settings |
+| `DELETE /v1/libraries/{library}` | `libraries:admin` | Remove it from the service |
+| `PUT /v1/libraries/{library}/credentials` | `libraries:admin` | Set or rotate its credentials |
+| `POST /v1/libraries/{library}/sync` | `libraries:admin` | Ask for a synchronisation |
+| `POST /v1/libraries/{library}/files` | `files:write` | Create a file and get its upload grant, or copy it from an address |
+| `GET /v1/libraries/{library}/files` | `files:read` | List its files |
+| `GET /v1/files/{uuid}` | `files:read` | Read a file |
+| `PATCH /v1/files/{uuid}` | `files:write` | Change a file |
+| `DELETE /v1/files/{uuid}` | `files:delete` | Delete a file |
+| `POST /v1/files/{uuid}/refresh` | `files:write` | Read its state again at the provider |
+| `POST /v1/files/batch/get` | `files:read` | Read several files |
+| `POST /v1/files/batch/update` | `files:write` | Change several files |
+| `POST /v1/files/batch/delete` | `files:delete` | Delete several files |
+| `PUT /v1/uploads/{token}` | None: the token | Send the content of a file through the service |
+| `GET /v1/libraries/{library}/folders` | `files:read` | List its folders |
+| `POST /v1/libraries/{library}/folders` | `files:write` | Create a folder |
+| `DELETE /v1/libraries/{library}/folders?path=…` | `files:delete` | Delete an empty folder |
+| `GET /v1/files/{uuid}/attachments` | `files:read` | List the attachments of a file |
+| `GET /v1/files/{uuid}/attachments/{kind}/{key}` | `files:read` | Read an attachment, sheet or content |
+| `PUT /v1/files/{uuid}/attachments/{kind}/{key}` | `attachments:write` | Store an attachment, with a condition if wanted |
+| `DELETE /v1/files/{uuid}/attachments/{kind}/{key}` | `attachments:write` | Remove an attachment |
+| `POST /v1/files/{uuid}/attachments/batch` | `attachments:write` | Store several attachments of a file |
+| `POST /v1/files/{uuid}/grants` | `grants:create` | Create a read grant |
+| `DELETE /v1/grants/{uuid}` | `grants:create` | Revoke a read grant |
+| `GET /v1/content/{token}` | None: the token | Read the content a grant gives access to |
+| `POST /v1/providers/{provider}/webhooks/{library}` | None: the signature | Receive a notice of a provider |
+| `GET /v1/tasks/{uuid}` | `files:read` | Read a long task |
+| `GET /v1/operations/queue` | `operations:read` | The queue of jobs by type |
+| `GET /v1/operations/metrics` | `operations:read` | Metrics of the last hour |
+| `GET /health/live` | None | The process is up |
+| `GET /health/ready` | None | The process can serve |
+
+## Providers
+
+### `GET /v1/providers`
+
+The modules turned on in `PROVIDERS`, in name order: `provider`, `title`, `capabilities` and `credentials` (the names a library asks for, required and optional). See [Providers](page:reference/providers).
+
+## Libraries
+
+### `GET /v1/libraries`
+
+Every library the credential sees, sorted by provider and external id, in one answer (`next_cursor` is always `null`). It takes no parameter.
+
+### `POST /v1/libraries`
+
+| Field | Required | Meaning |
+|---|---|---|
+| `provider` | Yes | A module turned on, at most 40 characters |
+| `external_id` | Yes | The identifier at the provider, without spaces or slashes, at most 255 characters |
+| `name` | Yes | A name for people, at most 255 characters |
+| `settings` | No | The settings of the module; checked against its schema |
+
+`201` with the library. `409 library_exists` if it is registered; `422 provider_not_available` if the module is off; `404` if the credential may not see that name. A local library is checked at once. Publishes `library_registered`.
+
+### The library
+
+| Field | Meaning |
+|---|---|
+| `provider`, `external_id`, `name` | As registered |
+| `settings` | The settings, with the defaults of the module filled in |
+| `capabilities` | What its module can do |
+| `credentials.fields` | One entry per credential set: `name`, `source` (`value` or `reference`), `set_at`, and `last4` for a value of at least 12 characters |
+| `created_at`, `updated_at` | When it was registered and last changed |
+
+### `GET /v1/libraries/{library}`
+
+`200` with the library, or `404`.
+
+### `PATCH /v1/libraries/{library}`
+
+`name`, `settings` or both; `settings` replaces the settings whole and is checked. `200` with the library. A new name publishes `library_updated`.
+
+### `DELETE /v1/libraries/{library}`
+
+`204`. Removes the library, its credentials and the records of its files, folders, attachments, uploads and grants from the service; the content at the provider stays. Publishes `library_removed`.
+
+### `PUT /v1/libraries/{library}/credentials`
+
+Body `{ "credentials": { "<name>": "<value or secret:<name>>" } }`. Names must be those of the module; required ones never set before must be present. The library is opened at the provider with them before they are kept. `200` with `{ "fields": [...] }` as in the library. Errors: `400` for unknown or missing names, `422 secret_store_not_configured`, `secret_not_found`, `library_not_found_at_provider`, `credentials_invalid`, `502 provider_error`.
+
+### `POST /v1/libraries/{library}/sync`
+
+`202` with a task of kind `library_sync`, or with the synchronisation already `queued` or `running`. `501` without `listing`. See [Synchronise a library](page:guides/synchronise-a-library).
+
+## Files
+
+### `POST /v1/libraries/{library}/files`
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | Yes | 1 to 1024 characters |
+| `media_type` | Yes | A media type, such as `video/mp4` |
+| `size_bytes` | No | A whole number, at least 0 |
+| `folder` | No | A relative folder path, or `null` |
+| `languages` | No | BCP 47 tags, at most 16, without repeats; `[]` by default |
+| `metadata` | No | At most 64 pairs and 4 KiB; `{}` by default |
+| `source_url` | No | An address the provider copies the content from |
+
+`201` with `{ "file": …, "upload": … }`. `upload` is the upload grant (`protocol`, `url`, `headers`, `expires_at`), or `null` with `source_url`. Errors: `422 upload_too_large`, `422 source_url_*` and `source_host_not_allowed`, `501 not_supported` for `source_url` without `copy_from_url`, `502 provider_error`. Publishes `file_created`. See [Upload a file](page:guides/upload-a-file).
+
+### The file
+
+| Field | Meaning |
+|---|---|
+| `uuid`, `library` | The file and its library (`provider`, `external_id`) |
+| `folder`, `name`, `media_type` | Where it is, its name, its media type |
+| `size_bytes`, `duration_seconds` | When known |
+| `languages`, `metadata` | As set |
+| `status` | `pending` or `available` |
+| `sha256` | When the provider gives it |
+| `provider` | What the module shows, such as Bunny's status and resolutions |
+| `created_at`, `updated_at` | |
+| `renditions` | Only with `include=renditions`: `key`, `kind` (`original`, `video`, `audio`), `media_type`, `has_audio`, `has_video`, `size_bytes` |
+| `attachments` | Only with `include=attachments`: the sheets of its attachments |
+
+### `GET /v1/libraries/{library}/files`
+
+| Parameter | Meaning |
+|---|---|
+| `folder` | Only the files directly in this folder |
+| `status` | `pending` or `available` |
+| `media_type` | A media type; `type/*` takes every subtype |
+| `language` | The file has this BCP 47 tag among its languages |
+| `q` | The name contains this text, whatever the case |
+| `updated_since` | Changed at or after this ISO 8601 time with a time zone |
+| `include` | `renditions`, `attachments`, separated by commas |
+| `limit`, `cursor` | Paging |
+
+`200` with a page, newest first. Filters combine.
+
+### `GET /v1/files/{uuid}`
+
+Takes `include`. `200` with the file. With `renditions`, the provider is asked at that moment.
+
+### `PATCH /v1/files/{uuid}`
+
+At least one of `name`, `folder` (or `null`), `languages`, `metadata` (replaced whole). `200` with the file. Publishes `file_updated` with only what changed.
+
+### `DELETE /v1/files/{uuid}`
+
+`204`. Deletes the content and attachments at the provider, the record, its attachments, uploads and grants; leaves a deletion mark. Publishes `file_deleted`.
+
+### `POST /v1/files/{uuid}/refresh`
+
+One call to the provider. `200` with the file up to date; `404` when an available file is gone at the provider, which removes it. Publishes `file_available`, `file_updated` or `file_deleted` only on a change.
+
+### `POST /v1/files/batch/get`
+
+Body `{ "uuids": [...], "include": ["renditions", "attachments"] }`, 1 to 500 uuids. `200` with `items` and `not_found`.
+
+### `POST /v1/files/batch/update`
+
+Body `{ "items": [{ "uuid": "…", "changes": { "name", "folder", "languages", "metadata" } }] }`, 1 to 10,000 items. Up to 100: `200` with `results`, one `{ "uuid", "status" }` per item (`updated`, `not_found`). More: `202` with a task of kind `batch_update`.
+
+### `POST /v1/files/batch/delete`
+
+Body `{ "uuids": [...] }`, 1 to 10,000. Up to 100: `200` with `results` (`deleted`, `not_found`, or `rejected` with a `code`). More: `202` with a task of kind `batch_delete`.
+
+### `PUT /v1/uploads/{token}`
+
+No credential: the token of the upload grant, used once. The body is the content, raw, with its media type. `200` with `{ "uuid", "status": "available" }`. Errors: `404` (unknown, used or expired token), `409 file_already_available`, `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `422 upload_body_not_raw` (sent as JSON), `502 provider_error`.
+
+## Folders
+
+### `GET /v1/libraries/{library}/folders`
+
+Every folder of the library, sorted by path, with `files`, the number of files directly in it, in one answer. `parent` keeps only the folders directly inside that path.
+
+### `POST /v1/libraries/{library}/folders`
+
+Body `{ "path": "courses/2027" }`. `201` with `{ "path", "files" }`. An existing folder is not an error.
+
+### `DELETE /v1/libraries/{library}/folders?path=…`
+
+`204`, with its subfolders. `409 folder_not_empty` when a file is in it or below; `404` when there is no such folder.
+
+## Attachments
+
+### `GET /v1/files/{uuid}/attachments`
+
+Every attachment of the file, sorted by kind and key, in one answer. `kind` keeps only the attachments of that kind.
+
+### The attachment
+
+`kind`, `key`, `label`, `language`, `origin` (`manual`, `generated`), `sha256`, `media_type`, `size_bytes`, `updated_at`.
+
+### `GET /v1/files/{uuid}/attachments/{kind}/{key}`
+
+With no `Accept`, or one that includes `application/json`: `200` with the sheet. With any other `Accept`: `200` with the content, in its media type, read from the provider. Both with `ETag`, the quoted `sha256`, when known. `404` when it does not exist.
+
+### `PUT /v1/files/{uuid}/attachments/{kind}/{key}`
+
+Headers `If-None-Match: *` or `If-Match: "<sha256>"`, optional. Body: `media_type` and `content` required; `label`, `language`, `origin` (`manual` by default), `encoding` (`utf-8` or `base64`). `201` when created, `200` when replaced, with the sheet and `ETag`. Errors: `412 precondition_failed`, `422 attachment_too_large` (over 5 MiB decoded), `422 attachment_kind_not_supported` (Bunny Stream, other than `caption`), `502 provider_error`. Publishes `attachment_stored` when the content, origin or language changed.
+
+### `DELETE /v1/files/{uuid}/attachments/{kind}/{key}`
+
+Header `If-Match: "<sha256>"`, optional. `204`; `412 precondition_failed` when the fingerprint differs; `404` when it does not exist. Publishes `attachment_removed`.
+
+### `POST /v1/files/{uuid}/attachments/batch`
+
+Body `{ "items": [...] }`, 1 to 64 items, each the body of a `PUT` plus `kind`, `key`, and optionally `if_match` (the fingerprint, quoted or not) and `if_none_match: "*"`. `200` with `results`: `{ "kind", "key", "status": "stored", "sha256" }` or `{ …, "status": "precondition_failed" }`. The same kind and key twice answers `400`; an item too large or of a kind the provider does not keep fails the whole call.
+
+## Grants
+
+### `POST /v1/files/{uuid}/grants`
+
+| Field | Default | Meaning |
+|---|---|---|
+| `rendition` | `original` | A rendition the file has |
+| `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | At least 60; cut to `READ_GRANT_MAX_SECONDS` |
+| `max_uses` | `null` | 1 to 1,000,000, or `null` for no limit |
+
+`201` with `uuid`, `file_uuid`, `rendition`, `url` (shown only here), `expires_at`, `max_uses`, `uses`. Errors: `409 file_not_available`, `404` for a rendition the file does not have. Through the API a rendition is named by its key, such as `play_720p`; the keyword `audio` belongs only to the order `issue_read_grant`.
+
+### `DELETE /v1/grants/{uuid}`
+
+`204`; the address stops working at once. `404` when the grant does not exist or its file is not visible.
+
+### `GET /v1/content/{token}`
+
+No credential: the token. Counts one use, then `302` with `Location`, an address of the provider signed for `READ_URL_SECONDS`, or `200` with the content streamed when the module cannot sign. Errors: `404` (unknown token), `410 grant_expired`, `grant_revoked`, `grant_exhausted`, `422 library_setting_missing`, `502 provider_error`.
+
+## Provider notices
+
+### `POST /v1/providers/{provider}/webhooks/{library}`
+
+No credential: the signature. `{library}` is the external id. The body is whatever the provider sends, checked byte for byte. `202` with `{ "accepted": true }` and a job queued; `401 invalid_signature`; `404` for an unknown library; `501` for a module without `webhooks`. See [Receive provider notices](page:guides/receive-provider-notices).
+
+## Tasks
+
+### `GET /v1/tasks/{uuid}`
+
+`200` with `uuid`, `kind` (`library_sync`, `batch_update`, `batch_delete`), `status` (`queued`, `running`, `completed`, `failed`), `progress` (`total`, `done`, `failed`), `result`, `created_at`, `finished_at`. Seen by the identity that started it or by one that sees every library; `404` otherwise.
+
+## Operations
+
+### `GET /v1/operations/queue`
+
+`200` with `types`: for each job type present, `pending`, `processing`, `retrying`, `failed` and `oldest_pending_seconds`. See [Operations](page:guides/operations).
+
+### `GET /v1/operations/metrics`
+
+`200` with `messaging`, `queue`, `provider_calls` and `grants` over the last hour. With `Accept: text/plain`, the Prometheus text format. See [Operations](page:guides/operations) for the names.
+
+## Health
+
+### `GET /health/live`
+
+`200 { "status": "ok" }`.
+
+### `GET /health/ready`
+
+`200 { "status": "ok", "checks": { "database": "ok" } }`, or `503 { "status": "unavailable", "checks": { "database": "unavailable" } }`.

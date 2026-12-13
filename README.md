@@ -1,3 +1,278 @@
 # file-manager-service
 
-Work in progress towards version 1.0.0.
+One API to create, organise, read, share and delete files at any storage provider,
+without the bytes going through the server.
+
+A client asks the service for a file and gets a permission to upload its content
+straight to the provider. Other systems get read grants: addresses of the service
+that expire, can be revoked and redirect to an address the provider signed for a few
+minutes. Credentials of the providers never leave the service, and every change is
+published as a fact on a message broker.
+
+| What | How |
+|---|---|
+| Providers | Local disk, S3 and compatibles (Amazon, MinIO, Cloudflare R2, Wasabi, SeaweedFS…), Google Cloud Storage, Azure Blob Storage, WebDAV, Bunny Storage and Bunny Stream. One module each, over a common core |
+| Content | Uploaded straight to the provider with a signed grant (TUS for Bunny Stream, signed `PUT` for the object stores); streamed through, never stored, when the provider cannot sign |
+| Access | Service keys kept as Argon2id fingerprints, or JWTs of an issuer you trust; scopes per action and per library; limits per identity; every refusal audited |
+| Secrets | Provider credentials encrypted with an external master key, or read from a mounted secret directory; written through the API, never returned |
+| Facts | `file_created`, `file_available`, `attachment_stored`… written to an outbox in the same transaction as the change and published to RabbitMQ |
+| Background work | Provider notices, upload checks, synchronisation on demand, large batches and retention, on a PostgreSQL queue that survives restarts |
+
+Version **1.0.0**. Licence: [Apache-2.0](LICENSE).
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Quick start with Docker Compose](#quick-start-with-docker-compose)
+- [Kubernetes](#kubernetes)
+- [Configuration](#configuration)
+- [Access: keys and tokens](#access-keys-and-tokens)
+- [Providers](#providers)
+- [Events](#events)
+- [Orders](#orders)
+- [Development](#development)
+- [Documentation](#documentation)
+
+## How it works
+
+```text
+client ──(1) POST /v1/libraries/{library}/files ──► file manager ──► provider: reserve
+client ◄─(2) file + upload grant (signed, expires) ─ file manager
+client ══(3) content ═════════════════════════════► provider
+                                file manager ◄─(4) signed notice, or its own check
+                                file manager ──(5) file_available ──► broker
+other system ──(6) GET /v1/content/{token} ──► file manager ──302──► provider
+```
+
+The service keeps a record of each file (its `uuid`, name, folder, languages, metadata
+and state) so that listing, filtering and access rules are the same for every provider.
+Files created outside the service are adopted by a synchronisation, asked for when
+needed and never run on its own. A synchronisation removes only files whose content had
+arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
+
+`GET /v1/libraries/{library}/files` is paged with a cursor and filters by `folder`,
+`status` (`pending` or `available`), `media_type` (`video/*` is accepted), `language`
+(the file has that tag), `q` (the name contains it, whatever the case) and
+`updated_since`. Libraries, folders (`parent`: only those directly inside it) and the
+attachments of a file (`kind`) come whole, in one answer. A parameter the contract does
+not have answers `400`.
+
+It runs as four processes of the same image:
+
+| Process | Entry point | What it does |
+|---|---|---|
+| `api` | `dist/main.api.js` | The HTTP API v1. Stateless; run as many as you need |
+| `worker` | `dist/main.worker.js` | Notices, upload checks, synchronisations, batches, retention. Several can run together |
+| `publisher` | `dist/main.publisher.js` | Sends the facts of the outbox to RabbitMQ. Not needed with `EVENTS_ENABLED=false` |
+| `subscriber` | `dist/main.subscriber.js` | Takes the [orders](#orders) from RabbitMQ and queues one job per order for the worker. Not needed when no service sends orders |
+
+Plus a migration image (`<version>-migrate`) that applies the database migrations.
+
+## Quick start with Docker Compose
+
+```bash
+cd etc/compose
+cp file-manager.env.example file-manager.env
+mkdir -p secrets/providers
+openssl rand -base64 32 > secrets/master.key
+docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
+  --id admin --scopes files:read,files:write,files:delete,attachments:write,grants:create,libraries:admin,operations:read
+# paste the printed entry into secrets/keys.json as {"keys": [ ... ]} and keep the key
+POSTGRES_PASSWORD=change-me docker compose up -d
+```
+
+Then, with the key printed above:
+
+```bash
+curl -H "authorization: Bearer fmk_admin.…" -H "content-type: application/json" \
+  -d '{"provider":"local","external_id":"media","name":"Media"}' http://localhost:3000/v1/libraries
+```
+
+To publish facts and take orders, start RabbitMQ, the publisher and the subscriber with
+the `events` profile and turn the outbox on with `EVENTS_ENABLED` (the compose file sets
+it to `false` unless you give it):
+
+```bash
+EVENTS_ENABLED=true POSTGRES_PASSWORD=change-me docker compose --profile events up -d
+```
+
+## Kubernetes
+
+`etc/kubernetes/base` holds the deployments of the four processes, the migration job,
+the service, a pod disruption budget and a network policy, all with a read-only root
+file system, no capabilities and a non-root user. `etc/kubernetes/overlays/example`
+shows an overlay: namespace, public address, providers and the two secrets the base
+expects (`file-manager-env` with `DATABASE_URL` and `RABBITMQ_URL`, `file-manager-files`
+with `keys.json` and `master.key`).
+
+```bash
+kubectl apply -k etc/kubernetes/overlays/example
+```
+
+Run the migration job before rolling out a new version.
+
+## Configuration
+
+Every variable is validated at start-up, per process: a process fails at once, listing
+every problem, and never asks for what it does not use. `.env.example` lists them all
+with their defaults.
+
+| Variable | Default | What |
+|---|---|---|
+| `DATABASE_URL` | | PostgreSQL. Or `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` |
+| `DB_CONNECTION_LIMIT` | `10` | Connections of the pool of each process |
+| `DB_POOL_TIMEOUT` | `20` | Seconds a query waits for a free connection of the pool; `0` waits without limit |
+| `DB_TRANSACTION_MAX_WAIT_MS`, `DB_TRANSACTION_TIMEOUT_MS` | `30000`, `300000` | How long a transaction waits for a connection, and how long it may run |
+| `PUBLIC_BASE_URL` | | Address clients reach the service at; grants and upload addresses use it |
+| `APP_PORT` | `3000` | Port of the API |
+| `CORS_ORIGINS` | none | Browser origins allowed, comma-separated |
+| `RATE_LIMIT_PER_MINUTE` | `600` | Requests per identity, or per address for anonymous routes |
+| `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` |
+| `AUTH_KEYS_FILE` | | File of service keys; read again when it changes |
+| `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` | | Trusted issuer of tokens and the audience they must name |
+| `AUTH_JWT_JWKS_URL` or `AUTH_JWT_PUBLIC_KEY_FILE` | | Where the issuer's public keys are |
+| `AUTH_JWT_ALGORITHMS` | `RS256,PS256,ES256,EdDSA` | Accepted signatures; shared secrets are never accepted |
+| `SECRET_MASTER_KEY_FILE` | | 32 random bytes in base64 that encrypt provider credentials |
+| `SECRETS_DIR` | | Directory of mounted secrets, for credentials given as `secret:<name>` |
+| `PROVIDERS` | all | Provider modules turned on |
+| `PROVIDER_MAX_CONCURRENCY` | `8` | Calls at once per provider |
+| `UPLOAD_GRANT_SECONDS` | `3600` | Life of an upload grant |
+| `READ_GRANT_MAX_SECONDS` | `86400` | Longest life of a read grant |
+| `READ_URL_SECONDS` | `300` | Life of the provider address a read grant redirects to |
+| `PROXY_UPLOAD_MAX_BYTES` | 5 GiB | Largest content streamed through the service |
+| `SOURCE_URL_ALLOWED_HOSTS` | any public host | Hosts a provider may copy content from |
+| `EVENTS_ENABLED` | `true` | Write facts to the outbox |
+| `EVENT_NAMESPACE` | `file-manager` | Prefix of the routing keys |
+| `EVENT_MAX_BYTES` | 1 MiB | Largest event written |
+| `RABBITMQ_URL`, `EVENT_EXCHANGE` | `events` | Broker and topic exchange of the publisher and the subscriber |
+| `EVENT_SIGNING_KEY_FILE` | none | Ed25519 key that signs every message written; `node dist/main.keys.js --event-keys --namespace file-manager` creates the keys |
+| `EVENT_SIGNATURE_CHECK`, `EVENT_TRUSTED_KEYS_FILE` | `off` | Whether the subscriber checks the signature of the orders (`off`, `verify`, `require`) and the keys it trusts |
+| `EVENT_ENCRYPTION_KEY_FILE`, `EVENT_ENCRYPTION_CHECK` | `off` | X25519 keys that open fields sealed for the service, and whether a field expected sealed may come in clear |
+| `EVENT_RECIPIENT_KEYS_FILE` | none | X25519 keys of other services, by namespace: the address of `read_grant_issued` is sealed for its requester |
+| `ORDER_QUEUE` | `file-manager.orders` | Queue of the subscriber; `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead` go with it |
+| `ORDER_PREFETCH`, `ORDER_MAX_ATTEMPTS`, `ORDER_RETRY_DELAY_MS` | `16`, `5`, `10000` | Orders held at once, and how an order that could not be stored is retried |
+| `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
+| `RETENTION_*` | | Days each kind of record is kept: finished and failed jobs, provider calls, audit lines, messages (`RETENTION_MESSAGE_DAYS`: published ones and received ones already handled), metrics, marks of deleted files, tasks and grants |
+| `EXTENSION_MODULES` | none | Extra API modules under `src/modules/extensions/<name>` |
+
+## Access: keys and tokens
+
+Every route needs `Authorization: Bearer <credential>` except the health routes, the
+read grants (`GET /v1/content/{token}`), the uploads through the service
+(`PUT /v1/uploads/{token}`) and the signed notices of providers.
+
+A **service key** is created with `node dist/main.keys.js --id <id> --scopes <scopes>
+[--libraries <provider:external_id,…>] [--expires <date>]`. It prints the key once and
+the entry for `AUTH_KEYS_FILE`, which holds only its Argon2id fingerprint. Editing the
+file adds, rotates or revokes keys without a restart.
+
+A **token** is a JWT of the issuer you configure, with the scopes in `scope` (a string
+separated by spaces, or a list) and the libraries in `libraries` (a list, or `"*"`).
+
+| Scope | Allows |
+|---|---|
+| `files:read` | Read libraries, files, folders, attachments and tasks |
+| `files:write` | Create and change files and folders; refresh a file |
+| `files:delete` | Delete files and folders |
+| `attachments:write` | Store and delete attachments |
+| `grants:create` | Create and revoke read grants |
+| `libraries:admin` | Register, change and remove libraries, set credentials, synchronise |
+| `operations:read` | Queue and metrics |
+
+A library an identity may not see answers `404`, as if it did not exist.
+
+## Providers
+
+A library is named `<provider>:<external_id>`.
+
+| Provider | `external_id` | Credentials | Settings |
+|---|---|---|---|
+| `local` | Directory under `LOCAL_STORAGE_ROOT` | none | `prefix` |
+| `s3` | Bucket | `access_key_id`, `secret_access_key`, `session_token`? | `region`, `endpoint`, `force_path_style`, `prefix` |
+| `gcs` | Bucket | `service_account_json` | `project_id`, `api_endpoint`, `prefix` |
+| `azure-blob` | Container | `account_name`, `account_key` | `endpoint`, `prefix` |
+| `webdav` | Folder under `base_url` | `username`, `password` | `base_url`, `prefix` |
+| `bunny-storage` | Storage zone | `password`, `token_key`? | `storage_endpoint`, `pull_zone_url`, `prefix` |
+| `bunny-stream` | Video library | `api_key`, `token_key`?, `webhook_secret`? | `cdn_hostname`, `collection_id`, `webhook_signature_header` |
+
+`GET /v1/providers` lists the modules of a deployment and what each one can do. An
+operation a provider cannot do answers `501`. Adding a provider is adding a class that
+extends `ObjectStoreProvider` (a store of objects under keys) or `StorageProvider`,
+listing it in `src/modules/providers/providers.module.ts`, and running it through the
+common suite in `tests/support/provider-harness.ts`.
+
+## Events
+
+Facts are published on the topic exchange `EVENT_EXCHANGE` with the routing key
+`<EVENT_NAMESPACE>.<name>`. The envelope is `uuid` and `fired_at`; the rest are the
+objects of the fact. No event carries content, credentials or a provider address.
+`docs/api/asyncapi.yaml` describes them all.
+
+| Event | When |
+|---|---|
+| `library_registered`, `library_updated`, `library_removed` | A library changes |
+| `file_created` | A file exists; its content has not arrived |
+| `file_available` | Its content is at the provider and can be read |
+| `file_updated` | Its name, folder, languages or metadata changed (only what changed) |
+| `file_deleted` | It was deleted |
+| `attachment_stored`, `attachment_removed` | An attachment changed |
+| `library_synchronised` | A synchronisation finished |
+| `notification_generated` | A background job ended in FAILED |
+| `read_grant_issued`, `read_grant_refused`, `attachment_refused` | The answers to the [orders](#orders) |
+
+## Orders
+
+A service can read a file and store an attachment through the bus alone, without the
+API. It sends an order on `EVENT_EXCHANGE` with the routing key `<EVENT_NAMESPACE>.<name>`
+of file manager; the `subscriber` validates it, stores it through the inbox (a repeated
+delivery does nothing twice) and queues one job per order message; the `worker` runs it
+and publishes the answer.
+
+| Order | Answer |
+|---|---|
+| `issue_read_grant`: a read grant of a file, for `original`, a rendition or `audio` (the lightest rendition with audio) | `read_grant_issued`, with the address sealed for the requester when `EVENT_RECIPIENT_KEYS_FILE` has its key; or `read_grant_refused` (`file_not_found`, `file_not_available`, `no_audio`, `rendition_not_found`) |
+| `store_attachment`: an attachment, with `replace` `always`, `generated_only` or `never` | `attachment_stored` with `request` and `requester`; or `attachment_refused` (`manual_exists`, `exists`, `file_not_found`, `invalid_attachment`) |
+
+Every order carries `request` (`uuid` chosen by the requester and an optional
+`reference`) and `requester` (its `EVENT_NAMESPACE`), and every answer gives them back.
+The order acts as `order:<requester>`, or as the key that signed it when signatures are
+checked, on every library, and is written to the audit log like a call to the API. An
+order that does not follow its schema is logged and dropped, except a `store_attachment`
+whose only fault is its attachment, which is answered with `invalid_attachment`.
+`docs/api/asyncapi.yaml` describes the orders and their answers.
+
+## Development
+
+```bash
+npm ci
+docker compose -f tests/compose.yaml up -d   # PostgreSQL, S3, GCS, Azure, WebDAV, RabbitMQ
+npm run lint && npm run typecheck
+npx vitest run                               # 90+ tests against real servers
+```
+
+On Windows run the tests from PowerShell: from Git Bash, vitest can load itself twice
+because of how the drive letter is written.
+
+The code follows one folder per feature under `src/modules`, one class per file, TSDoc on
+every class and public member, and Zod at every edge. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Documentation
+
+The full documentation is published on the Didactika documentation site, in English
+and Spanish, from `docs/en` and `docs/es`:
+
+- [Getting started](docs/en/getting-started/overview.md): what the service does,
+  installation and a first request.
+- [Concepts](docs/en/concepts/how-it-works.md) and [guides](docs/en/guides/upload-a-file.md):
+  libraries and providers, files, grants, attachments, synchronisation, orders, deployment
+  and operation.
+- [Postman](docs/en/guides/postman.md): the collection in `docs/_assets/postman/`, built
+  from the OpenAPI document.
+- [Reference](docs/en/reference/api.md): API, events, errors, providers and every
+  environment variable.
+- [Performance](docs/en/studies/performance.md): measured figures and how to repeat them.
+- [Technical documentation](docs/en/technical/README.md): requirements, architecture, data
+  and traceability.
+- [OpenAPI](docs/api/openapi.yaml) and [AsyncAPI](docs/api/asyncapi.yaml): the contracts,
+  with examples; the tests check the service against both.
+- [Changelog](CHANGELOG.md).

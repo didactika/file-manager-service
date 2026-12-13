@@ -1,0 +1,380 @@
+---
+title: Events
+summary: Every event the service publishes and every order it takes on the bus, with routing key, when it is sent, its fields and an example.
+order: 30
+---
+
+This page lists every message of the service on the bus. The [AsyncAPI document](asset:api/asyncapi.yaml) is the contract. [Events and orders](page:guides/events-and-orders) shows how to use them.
+
+## Conventions
+
+| Topic | Rule |
+|---|---|
+| Routing key | `<EVENT_NAMESPACE>.<name>`, `file-manager.<name>` by default, on the topic exchange `EVENT_EXCHANGE` (`events`). The AMQP property `type` holds the same value |
+| Properties | `message_id` is the `uuid` of the message; content type `application/json`; persistent; headers `type` and, when signed, `x-signature-key` and `x-signature` |
+| Envelope | `uuid`, the identifier of the message, and `fired_at`, when it happened in ISO 8601 UTC with milliseconds, by the clock of the process that wrote it. Domain objects follow, in snake_case |
+| Library | `{ "provider", "external_id" }` |
+| File reference | `{ "uuid", "library" }` |
+| File sheet | `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| Attachment reference | `kind`, `key`, `language`, `origin` |
+| Size | At most `EVENT_MAX_BYTES` (1 MiB) |
+| Order | None between messages is agreed; compare `fired_at` |
+| Content | No message carries the content of a file or attachment, a credential, or an address of a provider |
+
+## Summary
+
+| Routing key | Kind | Sent when |
+|---|---|---|
+| `file-manager.library_registered` | Event | A library is registered |
+| `file-manager.library_updated` | Event | A library is renamed |
+| `file-manager.library_removed` | Event | A library is removed |
+| `file-manager.file_created` | Event | A file is created or adopted |
+| `file-manager.file_available` | Event | Its content can be read |
+| `file-manager.file_updated` | Event | Its sheet changed |
+| `file-manager.file_deleted` | Event | It was deleted |
+| `file-manager.attachment_stored` | Event | An attachment was stored, or a `store_attachment` was done |
+| `file-manager.attachment_removed` | Event | An attachment was removed |
+| `file-manager.library_synchronised` | Event | A synchronisation finished |
+| `file-manager.notification_generated` | Event | A job ended `FAILED` |
+| `file-manager.issue_read_grant` | Order taken | |
+| `file-manager.read_grant_issued` | Event, answer | The grant was issued |
+| `file-manager.read_grant_refused` | Event, answer | It was not |
+| `file-manager.store_attachment` | Order taken | |
+| `file-manager.attachment_refused` | Event, answer | The attachment was not stored |
+
+## Events published
+
+### `file-manager.library_registered`
+
+A library was registered. `library` carries `provider`, `external_id`, `name` and `capabilities`; never credentials.
+
+```json
+{
+  "uuid": "c6c5b378-fac2-4d82-b22b-c4fbf1069668",
+  "fired_at": "2026-12-11T08:00:00.000Z",
+  "library": {
+    "provider": "bunny-stream",
+    "external_id": "100001",
+    "name": "Example library",
+    "capabilities": ["direct_upload", "resumable_upload", "signed_urls", "renditions", "attachments", "webhooks", "copy_from_url", "listing"]
+  }
+}
+```
+
+### `file-manager.library_updated`
+
+A library was renamed. `changes` holds only what changed; in this version, `name`. A change of settings publishes nothing.
+
+```json
+{
+  "uuid": "0723d178-1304-4a76-a9cf-140038e15d7a",
+  "fired_at": "2026-12-11T08:05:00.000Z",
+  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "changes": { "name": "Example library 2026" }
+}
+```
+
+### `file-manager.library_removed`
+
+A library was removed from the service. No `file_deleted` is published for its files; their content stays at the provider.
+
+```json
+{
+  "uuid": "20f361d6-d3f9-4fdf-a5dd-ea094708f9ca",
+  "fired_at": "2026-12-11T18:00:00.000Z",
+  "library": { "provider": "bunny-stream", "external_id": "100001" }
+}
+```
+
+### `file-manager.file_created`
+
+A file exists and its content has not arrived: created through the API, or adopted by a synchronisation (then followed by `file_available` when the provider already has the content). `file` is the sheet.
+
+```json
+{
+  "uuid": "0d9c119e-d470-4f89-9157-85fbc527ba70",
+  "fired_at": "2026-12-11T08:58:00.000Z",
+  "file": {
+    "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "folder": "courses/2026",
+    "name": "Lesson 01",
+    "media_type": "video/mp4",
+    "size_bytes": null,
+    "duration_seconds": null,
+    "languages": [],
+    "metadata": { "unit": "01" }
+  }
+}
+```
+
+### `file-manager.file_available`
+
+The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh or a synchronisation; the state is always read from the provider first.
+
+| Field | Meaning |
+|---|---|
+| `file` | The sheet |
+| `renditions` | Up to 16: `key`, `kind`, `has_audio`, `has_video`, `size_bytes`, read from the provider when published |
+| `attachments` | The attachment references of the file |
+
+```json
+{
+  "uuid": "cfd7bea1-3949-4e02-915b-ff5bfaf0a869",
+  "fired_at": "2026-12-11T09:00:00.000Z",
+  "file": {
+    "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "folder": "courses/2026",
+    "name": "Lesson 01",
+    "media_type": "video/mp4",
+    "size_bytes": 734003200,
+    "duration_seconds": 3605.2,
+    "languages": [],
+    "metadata": { "unit": "01" }
+  },
+  "renditions": [
+    { "key": "original", "kind": "original", "has_audio": true, "has_video": true, "size_bytes": 734003200 },
+    { "key": "play_240p", "kind": "video", "has_audio": true, "has_video": true, "size_bytes": null }
+  ],
+  "attachments": [{ "kind": "thumbnail", "key": "default", "language": null, "origin": "generated" }]
+}
+```
+
+### `file-manager.file_updated`
+
+Something of the sheet changed: `name`, `folder`, `languages` or `metadata` through the API, or `size_bytes` or `duration_seconds` from the provider for an available file. `changes` holds only those fields, each with its whole new value.
+
+```json
+{
+  "uuid": "39ce9dbf-6d13-474d-b733-92aaec49cf44",
+  "fired_at": "2026-12-11T09:00:40.200Z",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "changes": { "languages": ["es"] }
+}
+```
+
+### `file-manager.file_deleted`
+
+The file was deleted, at the provider too: through the API, a batch, or because the provider no longer has it.
+
+```json
+{
+  "uuid": "c9c0ccbc-efa4-4964-8a38-2834ab2f90b8",
+  "fired_at": "2026-12-11T09:03:09.000Z",
+  "file": { "uuid": "287c8838-4a49-47bc-9ac3-f7ef3efdd169", "library": { "provider": "bunny-stream", "external_id": "100001" } }
+}
+```
+
+### `file-manager.attachment_stored`
+
+An attachment was stored or replaced. Through the API it is published only when its fingerprint, origin or language changed. As the answer to `store_attachment` it is always published, carries `request` and `requester`, and its `uuid` is derived from the `uuid` of the order.
+
+| Field | Meaning |
+|---|---|
+| `file` | The file reference |
+| `attachment` | `kind`, `key`, `language`, `origin`, `sha256` |
+| `request`, `requester` | Only when it answers an order: `{ "uuid", "reference" }` and the namespace of the requester |
+
+```json
+{
+  "uuid": "56c5b9a4-8c35-43b5-8a1d-a3a8a3a0135a",
+  "fired_at": "2026-12-11T09:02:18.300Z",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "attachment": { "kind": "caption", "key": "es-auto", "language": "es", "origin": "generated", "sha256": "3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776" }
+}
+```
+
+### `file-manager.attachment_removed`
+
+An attachment was removed. `attachment` is the reference.
+
+```json
+{
+  "uuid": "53334719-ab8b-4344-a3b6-2f7027cd6632",
+  "fired_at": "2026-12-11T10:15:00.000Z",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "attachment": { "kind": "caption", "key": "en-auto", "language": "en", "origin": "generated" }
+}
+```
+
+### `file-manager.library_synchronised`
+
+A synchronisation asked for through the API finished. The events of each file that really differed are published on their own.
+
+```json
+{
+  "uuid": "75eabd12-3279-43ee-86c8-91d2220be298",
+  "fired_at": "2026-12-11T08:30:12.000Z",
+  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce" },
+  "counts": { "created": 12, "updated": 3, "deleted": 1 }
+}
+```
+
+### `file-manager.notification_generated`
+
+A background job ended `FAILED` after its last attempt. Meant for operators.
+
+| Field | Meaning |
+|---|---|
+| `notification.kind` | `file_manager_job_failed` |
+| `notification.severity` | `error` |
+| `notification.details_version` | `1` |
+| `notification.details` | `job_type`; `file_uuid` or `task_uuid` when the job has one; `reason_code` (`retries_exhausted`); `attempts` |
+
+```json
+{
+  "uuid": "d7e68b43-ff07-4470-8a5d-d7d27d27bf84",
+  "fired_at": "2026-12-11T09:40:02.000Z",
+  "notification": {
+    "kind": "file_manager_job_failed",
+    "severity": "error",
+    "details_version": 1,
+    "details": { "job_type": "PROVIDER_NOTIFICATION", "reason_code": "retries_exhausted", "attempts": 10 }
+  }
+}
+```
+
+## Orders taken
+
+Orders are read from `ORDER_QUEUE` (`file-manager.orders`). Each names:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `uuid`, `fired_at` | Yes | The envelope. One answer per `uuid` |
+| `request.uuid` | Yes | Chosen by the requester; given back in the answer |
+| `request.reference` | No | Text of the requester, at most 200 characters, given back unchanged |
+| `requester` | Yes | The `EVENT_NAMESPACE` of the requester: lowercase letters, digits, `.`, `_` and `-`, at most 64 characters |
+| `file.uuid` | Yes | The file |
+
+An order that does not follow its schema is acknowledged, logged and never answered, except a `store_attachment` whose only fault is its `attachment`.
+
+### `file-manager.issue_read_grant`
+
+Issue a read grant of the file for the requester.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio. 1 to 120 characters |
+| `expires_in_seconds` | No | At least 60; capped at, and by default, `READ_GRANT_MAX_SECONDS` |
+| `max_uses` | No | 1 to 1,000,000, or `null` for no limit |
+
+```json
+{
+  "uuid": "eb9814cc-5a18-4180-be7e-20e3b9431280",
+  "fired_at": "2026-12-11T09:06:00.000Z",
+  "request": { "uuid": "fb17732c-6ae7-482b-a96d-6ceee33c4ead" },
+  "requester": "reports",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "rendition": "original"
+}
+```
+
+Answered by `read_grant_issued` or `read_grant_refused`.
+
+### `file-manager.store_attachment`
+
+Store an attachment of the file for the requester.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `attachment` | Yes | `kind`, `key`, `media_type` and `content` required; `label`, `language`, `origin`, `encoding` optional; no other field. At most 5 MiB once decoded |
+| `replace` | Yes | `always`, `generated_only` or `never` |
+
+```json
+{
+  "uuid": "07e315f2-fbd6-4360-b627-c2db5f28989b",
+  "fired_at": "2026-12-11T09:40:00.000Z",
+  "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
+  "requester": "captioning",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "attachment": {
+    "kind": "caption", "key": "es-auto", "label": "Español (auto)", "language": "es", "origin": "generated",
+    "media_type": "text/vtt", "content": "WEBVTT\n\n00:00.000 --> 00:02.500\nBienvenidos al curso.\n", "encoding": "utf-8"
+  },
+  "replace": "generated_only"
+}
+```
+
+Answered by `attachment_stored` or `attachment_refused`.
+
+## Answers
+
+Every answer carries `request` (`uuid` and `reference`, `null` when the order had none) and `requester` as the order gave them, and `file.uuid`. Its `uuid` is derived from the `uuid` of the order, so an order is answered once however often it is delivered or its job runs.
+
+### `file-manager.read_grant_issued`
+
+| Field | Meaning |
+|---|---|
+| `grant.uuid` | The grant, derived from the order |
+| `grant.rendition` | The rendition it reads; for `audio`, the key of the one chosen |
+| `grant.url` | The address, or `sealed:v1:<fingerprint>:<data>` sealed for the requester |
+| `grant.expires_at` | When it stops working |
+| `grant.max_uses` | Uses allowed, or `null` |
+
+```json
+{
+  "uuid": "bf3944b0-22c8-4fbb-ad7f-d33ed8a6ec23",
+  "fired_at": "2026-12-11T09:06:00.800Z",
+  "request": { "uuid": "fb17732c-6ae7-482b-a96d-6ceee33c4ead", "reference": null },
+  "requester": "reports",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "grant": {
+    "uuid": "0603c21c-3f34-46c8-9f74-83acad2f4bf7",
+    "rendition": "original",
+    "url": "https://files.example.org/v1/content/MCglYedKFDR6HWzB_4fzQEGNmg4exk3BSjrpsCkLrLU",
+    "expires_at": "2026-12-12T09:06:00.800Z",
+    "max_uses": null
+  }
+}
+```
+
+### `file-manager.read_grant_refused`
+
+`failure` holds `reason_code`, `message` (for people) and `retryable`.
+
+| `reason_code` | Retryable |
+|---|---|
+| `file_not_found` | No |
+| `file_not_available` | Yes |
+| `no_audio` | No |
+| `rendition_not_found` | No |
+| `retries_exhausted` | Yes |
+
+```json
+{
+  "uuid": "3b1f6d2a-8c4e-4f7a-9b2d-5e6f7a8b9c0d",
+  "fired_at": "2026-12-11T09:05:01.000Z",
+  "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
+  "requester": "captioning",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "failure": { "reason_code": "file_not_available", "message": "The content of the file has not arrived yet.", "retryable": true }
+}
+```
+
+### `file-manager.attachment_refused`
+
+`attachment` holds `kind` and `key`; `failure` as above.
+
+| `reason_code` | Retryable |
+|---|---|
+| `manual_exists` | No |
+| `exists` | No |
+| `file_not_found` | No |
+| `invalid_attachment` | No |
+| `retries_exhausted` | Yes |
+
+```json
+{
+  "uuid": "5d7e9f1a-3b5c-4d7e-8f9a-1b3c5d7e9f1a",
+  "fired_at": "2026-12-11T09:40:01.000Z",
+  "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
+  "requester": "captioning",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "attachment": { "kind": "caption", "key": "es-auto" },
+  "failure": { "reason_code": "exists", "message": "The attachment already exists.", "retryable": false }
+}
+```
+
+`attachment_stored`, the other answer to `store_attachment`, is described above.

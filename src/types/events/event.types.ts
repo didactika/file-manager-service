@@ -1,0 +1,98 @@
+/** A library named by its provider and its identifier in it. */
+export interface LibraryReferenceBody {
+    provider: string;
+    external_id: string;
+}
+
+/** A file named by its `uuid` and its library. */
+export interface FileReferenceBody {
+    uuid: string;
+    library: LibraryReferenceBody;
+}
+
+/** The sheet of a file, as the events carry it. */
+export interface FileSheetBody extends FileReferenceBody {
+    folder: string | null;
+    name: string;
+    media_type: string;
+    size_bytes: number | null;
+    duration_seconds: number | null;
+    languages: string[];
+    metadata: Record<string, string>;
+}
+
+/** A rendition, as the events carry it. */
+export interface RenditionSummaryBody {
+    key: string;
+    kind: "original" | "video" | "audio";
+    has_audio: boolean;
+    has_video: boolean;
+    size_bytes: number | null;
+}
+
+/** An attachment, as the events carry it: its sheet, never its content. */
+export interface AttachmentReferenceBody {
+    kind: string;
+    key: string;
+    language: string | null;
+    origin: "manual" | "generated";
+}
+
+/** The request of an order, as its answer carries it back. */
+export interface OrderRequestBody {
+    uuid: string;
+    reference: string | null;
+}
+
+/** Who asked, carried by every answer to an order. */
+export interface OrderOriginBody {
+    request: OrderRequestBody;
+    /** The `EVENT_NAMESPACE` of the service that sent the order. */
+    requester: string;
+}
+
+/** Why an order was refused. */
+export interface OrderFailureBody<Code extends string> {
+    reason_code: Code;
+    message: string;
+    retryable: boolean;
+}
+
+/** Why `issue_read_grant` was refused. */
+export type ReadGrantRefusalCode = "file_not_found" | "file_not_available" | "no_audio" | "rendition_not_found" | "retries_exhausted";
+
+/** Why `store_attachment` was refused. */
+export type AttachmentRefusalCode = "manual_exists" | "exists" | "file_not_found" | "invalid_attachment" | "retries_exhausted";
+
+/** A read grant, as `read_grant_issued` carries it; `url` is sealed for the requester when its key is known. */
+export interface IssuedGrantBody {
+    uuid: string;
+    rendition: string;
+    url: string;
+    expires_at: string;
+    max_uses: number | null;
+}
+
+/** Every fact the service publishes, by name, with its domain objects. */
+export type FileManagerEvent =
+    | { name: "library_registered"; body: { library: LibraryReferenceBody & { name: string; capabilities: string[] } } }
+    | { name: "library_updated"; body: { library: LibraryReferenceBody; changes: { name?: string; capabilities?: string[] } } }
+    | { name: "library_removed"; body: { library: LibraryReferenceBody } }
+    | { name: "file_created"; body: { file: FileSheetBody } }
+    | { name: "file_available"; body: { file: FileSheetBody; renditions: RenditionSummaryBody[]; attachments: AttachmentReferenceBody[] } }
+    | { name: "file_updated"; body: { file: FileReferenceBody; changes: Partial<Omit<FileSheetBody, "uuid" | "library">> } }
+    | { name: "file_deleted"; body: { file: FileReferenceBody } }
+    | { name: "attachment_stored"; body: { file: FileReferenceBody; attachment: AttachmentReferenceBody & { sha256: string | null } } & Partial<OrderOriginBody> }
+    | { name: "attachment_refused"; body: OrderOriginBody & { file: { uuid: string }; attachment: { kind: string; key: string }; failure: OrderFailureBody<AttachmentRefusalCode> } }
+    | { name: "read_grant_issued"; body: OrderOriginBody & { file: { uuid: string }; grant: IssuedGrantBody } }
+    | { name: "read_grant_refused"; body: OrderOriginBody & { file: { uuid: string }; failure: OrderFailureBody<ReadGrantRefusalCode> } }
+    | { name: "attachment_removed"; body: { file: FileReferenceBody; attachment: AttachmentReferenceBody } }
+    | { name: "library_synchronised"; body: { library: LibraryReferenceBody; task: { uuid: string }; counts: { created: number; updated: number; deleted: number } } }
+    | { name: "notification_generated"; body: { notification: { kind: string; severity: "warning" | "error"; details_version: number; details: Record<string, unknown> } } };
+
+/**
+ * A fact to write to the outbox, with the `uuid` of its message when it must
+ * be the same however often it is written: the answer to an order, so that
+ * the order is answered once.
+ */
+export type OutboxEntry = FileManagerEvent & { uuid?: string };

@@ -1,0 +1,335 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
+import type { TestKey } from "../support/types/test-application.types";
+
+describe("the API with the local provider", () => {
+    let app: NestFastifyApplication;
+    let keys: Record<string, TestKey>;
+
+    beforeAll(async () => {
+        keys = await writeKeys([
+            { id: "admin" },
+            { id: "reader", scopes: ["files:read"] },
+            { id: "other-library", libraries: ["local:other"] },
+        ]);
+        app = await createTestApplication();
+    });
+
+    afterAll(async () => {
+        await app.close();
+    });
+
+    beforeEach(async () => {
+        await resetDatabase(app);
+    });
+
+    const request = async (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, key: TestKey | null, body?: unknown, headers: Record<string, string> = {}) => {
+        const response = await app.inject({
+            method,
+            url,
+            headers: { ...(key ? key.header : {}), ...(body !== undefined && typeof body !== "string" && !Buffer.isBuffer(body) ? { "content-type": "application/json" } : {}), ...headers },
+            payload: body === undefined ? undefined : typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body),
+        });
+
+        return { status: response.statusCode, headers: response.headers, body: response.body ? safeJson(response.body) : null, raw: response.rawPayload };
+    };
+
+    const registerLibrary = async (externalId = "media") => await request("POST", "/v1/libraries", keys.admin!, { provider: "local", external_id: externalId, name: "Example library" });
+
+    const uploadFile = async (content: Buffer, extra: Record<string, unknown> = {}) => {
+        const created = await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "lesson-01.mp4", media_type: "video/mp4", ...extra });
+        const url = new URL((created.body as { upload: { url: string } }).upload.url);
+        const uploaded = await request("PUT", url.pathname, null, content, { "content-type": "video/mp4" });
+
+        return { created, uploaded, uuid: (created.body as { file: { uuid: string } }).file.uuid };
+    };
+
+    it("refuses a request without a credential and one with a wrong key", async () => {
+        expect((await request("GET", "/v1/libraries", null)).status).toBe(401);
+        expect((await request("GET", "/v1/libraries", { id: "x", token: "x", header: { authorization: "Bearer fmk_admin.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } })).status).toBe(401);
+    });
+
+    it("answers 403 when the key lacks the scope of the route", async () => {
+        const answer = await request("POST", "/v1/libraries", keys.reader!, { provider: "local", external_id: "media", name: "Example library" });
+
+        expect(answer.status).toBe(403);
+        expect(answer.body).toMatchObject({ code: "insufficient_scope", status: 403 });
+        expect(answer.headers["content-type"]).toContain("application/problem+json");
+    });
+
+    it("registers a library once and publishes the fact", async () => {
+        const first = await registerLibrary();
+
+        expect(first.status).toBe(201);
+        expect(first.body).toMatchObject({ provider: "local", external_id: "media", capabilities: expect.arrayContaining(["listing"]) });
+        expect((await registerLibrary()).status).toBe(409);
+        expect((await outboxEvents(app)).map((event) => event.name)).toEqual(["library_registered"]);
+    });
+
+    it("hides libraries the key may not see, as if they did not exist", async () => {
+        await registerLibrary();
+
+        expect((await request("GET", "/v1/libraries/local:media", keys["other-library"]!)).status).toBe(404);
+        expect((await request("GET", "/v1/libraries", keys["other-library"]!)).body).toEqual({ items: [], next_cursor: null });
+        expect((await request("GET", "/v1/libraries?limit=10", keys.admin!)).status).toBe(400);
+    });
+
+    it("rejects a body with fields the contract does not have", async () => {
+        const answer = await request("POST", "/v1/libraries", keys.admin!, { provider: "local", external_id: "media", name: "x", owner: "someone" });
+
+        expect(answer.status).toBe(400);
+        expect(answer.body).toMatchObject({ code: "invalid_request" });
+    });
+
+    it("creates a file, receives its content through the service and makes it available", async () => {
+        await registerLibrary();
+
+        const content = Buffer.from("example content of a video");
+        const { created, uploaded, uuid } = await uploadFile(content, { folder: "courses/2026", languages: ["es", "en"], metadata: { unit: "01" } });
+
+        expect(created.status).toBe(201);
+        expect(created.body).toMatchObject({ file: { status: "pending", languages: ["es", "en"] }, upload: { protocol: "put" } });
+        expect(uploaded.status).toBe(200);
+
+        const file = await request("GET", `/v1/files/${uuid}?include=renditions,attachments`, keys.reader!);
+
+        expect(file.body).toMatchObject({ uuid, status: "available", size_bytes: content.length, folder: "courses/2026", renditions: [{ key: "original", has_video: true }], attachments: [] });
+        expect((await outboxEvents(app)).map((event) => event.name)).toEqual(["library_registered", "file_created", "file_available"]);
+    });
+
+    it("does not accept the content of a file twice", async () => {
+        await registerLibrary();
+
+        const created = await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "a.mp4", media_type: "video/mp4" });
+        const path = new URL((created.body as { upload: { url: string } }).upload.url).pathname;
+
+        expect((await request("PUT", path, null, Buffer.from("one"), { "content-type": "video/mp4" })).status).toBe(200);
+        expect((await request("PUT", path, null, Buffer.from("two"), { "content-type": "video/mp4" })).status).toBe(404);
+    });
+
+    it("publishes file_updated with only what changed, and nothing when nothing did", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"), { name: "a.mp4" });
+
+        expect((await request("PATCH", `/v1/files/${uuid}`, keys.admin!, { name: "b.mp4", languages: [] })).status).toBe(200);
+        expect((await request("PATCH", `/v1/files/${uuid}`, keys.admin!, { name: "b.mp4" })).status).toBe(200);
+
+        const updates = (await outboxEvents(app)).filter((event) => event.name === "file_updated");
+
+        expect(updates).toHaveLength(1);
+        expect(updates[0]!.payload).toMatchObject({ changes: { name: "b.mp4" } });
+        expect(updates[0]!.payload.changes).not.toHaveProperty("languages");
+    });
+
+    it("validates languages and metadata", async () => {
+        await registerLibrary();
+
+        const tooMany = Object.fromEntries(Array.from({ length: 65 }, (_, index) => [`k${index}`, "v"]));
+
+        expect((await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "a", media_type: "video/mp4", languages: ["es", "es"] })).status).toBe(400);
+        expect((await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "a", media_type: "video/mp4", metadata: tooMany })).status).toBe(400);
+        expect((await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "a", media_type: "video/mp4", folder: "../up" })).status).toBe(400);
+    });
+
+    it("gives a read grant that works for its uses and then answers 410", async () => {
+        await registerLibrary();
+
+        const content = Buffer.from("content read through a grant");
+        const { uuid } = await uploadFile(content);
+        const grant = await request("POST", `/v1/files/${uuid}/grants`, keys.admin!, { max_uses: 1 });
+        const path = new URL((grant.body as { url: string }).url).pathname;
+        const first = await request("GET", path, null);
+
+        expect(grant.status).toBe(201);
+        expect(first.status).toBe(200);
+        expect(first.raw.equals(content)).toBe(true);
+        expect((await request("GET", path, null)).status).toBe(410);
+        expect((await request("GET", "/v1/content/not-a-token", null)).status).toBe(404);
+
+        const { AuditService } = await import("../../src/modules/audit/audit.service");
+
+        await app.get(AuditService).flush();
+
+        expect((await request("GET", "/v1/operations/metrics", keys.admin!)).body).toMatchObject({ grants: { created: 1, redeemed: 1, refused: 1 } });
+        expect((await request("GET", "/v1/operations/metrics", keys.admin!, undefined, { accept: "text/plain" })).body).toEqual(expect.stringContaining("file_manager_grants_refused_last_hour 1"));
+    });
+
+    it("stops a revoked grant at once", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+        const grant = await request("POST", `/v1/files/${uuid}/grants`, keys.admin!, {});
+        const body = grant.body as { uuid: string; url: string };
+
+        expect((await request("DELETE", `/v1/grants/${body.uuid}`, keys.admin!)).status).toBe(204);
+        expect((await request("GET", new URL(body.url).pathname, null)).status).toBe(410);
+    });
+
+    it("stores attachments with conditions and serves their sheet or their content", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+        const url = `/v1/files/${uuid}/attachments/caption/es-auto`;
+        const caption = { media_type: "text/vtt", language: "es", origin: "generated", content: "WEBVTT\n\n00:00.000 --> 00:01.000\nHola\n" };
+        const created = await request("PUT", url, keys.admin!, caption, { "if-none-match": "*" });
+        const etag = created.headers.etag as string;
+
+        expect(created.status).toBe(201);
+        expect((await request("PUT", url, keys.admin!, caption, { "if-none-match": "*" })).status).toBe(412);
+        expect((await request("PUT", url, keys.admin!, { ...caption, content: "WEBVTT\n" }, { "if-match": '"0000000000000000000000000000000000000000000000000000000000000000"' })).status).toBe(412);
+        expect((await request("PUT", url, keys.admin!, { ...caption, content: "WEBVTT\n" }, { "if-match": etag })).status).toBe(200);
+        expect((await request("GET", url, keys.reader!, undefined, { accept: "text/vtt" })).body).toBe("WEBVTT\n");
+        expect((await request("GET", url, keys.reader!)).body).toMatchObject({ kind: "caption", key: "es-auto", language: "es", origin: "generated" });
+        expect((await request("DELETE", url, keys.admin!, undefined, { "if-match": etag })).status).toBe(412);
+        expect((await request("DELETE", url, keys.admin!, undefined, { "if-match": (await request("GET", url, keys.reader!)).headers.etag as string })).status).toBe(204);
+        expect((await outboxEvents(app)).filter((event) => event.name.startsWith("attachment_")).map((event) => event.name)).toEqual(["attachment_stored", "attachment_stored", "attachment_removed"]);
+    });
+
+    it("stores a batch of attachments and reports the items whose condition fails", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+        const item = (key: string) => ({ kind: "caption", key, media_type: "text/vtt", content: "WEBVTT\n", if_none_match: "*" });
+
+        expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("es"), item("en")] })).status).toBe(200);
+        expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("fr"), item("es")] })).body).toEqual({ results: [expect.objectContaining({ key: "fr", status: "stored" }), { kind: "caption", key: "es", status: "precondition_failed" }] });
+        expect(((await request("GET", `/v1/files/${uuid}/attachments`, keys.reader!)).body as { items: unknown[] }).items).toHaveLength(3);
+    });
+
+    it("lists the attachments of one kind, all in one answer", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+        const items = [
+            { kind: "caption", key: "es", media_type: "text/vtt", content: "WEBVTT\n" },
+            { kind: "caption", key: "en", media_type: "text/vtt", content: "WEBVTT\n" },
+            { kind: "transcript", key: "es", media_type: "text/plain", content: "Hola" },
+        ];
+
+        await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items });
+
+        const captions = await request("GET", `/v1/files/${uuid}/attachments?kind=caption`, keys.reader!);
+
+        expect(captions.body).toEqual({ items: [expect.objectContaining({ kind: "caption", key: "en" }), expect.objectContaining({ kind: "caption", key: "es" })], next_cursor: null });
+        expect((await request("GET", `/v1/files/${uuid}/attachments?limit=10`, keys.reader!)).status).toBe(400);
+    });
+
+    it("lists files newest first, page by page, with filters", async () => {
+        await registerLibrary();
+
+        for (let index = 0; index < 5; index++) await uploadFile(Buffer.from(`file ${index}`), { name: `f${index}.mp4`, folder: index % 2 ? "odd" : "even" });
+
+        const first = await request("GET", "/v1/libraries/local:media/files?limit=2", keys.reader!);
+        const page = first.body as { items: { name: string }[]; next_cursor: string };
+        const second = await request("GET", `/v1/libraries/local:media/files?limit=2&cursor=${page.next_cursor}`, keys.reader!);
+        const odd = await request("GET", "/v1/libraries/local:media/files?folder=odd", keys.reader!);
+
+        expect(page.items.map((item) => item.name)).toEqual(["f4.mp4", "f3.mp4"]);
+        expect((second.body as { items: { name: string }[] }).items.map((item) => item.name)).toEqual(["f2.mp4", "f1.mp4"]);
+        expect((odd.body as { items: unknown[] }).items).toHaveLength(2);
+        expect((await request("GET", "/v1/libraries/local:media/files?cursor=garbage", keys.reader!)).status).toBe(400);
+    });
+
+    it("filters the file list by status, language and text of the name", async () => {
+        await registerLibrary();
+        await uploadFile(Buffer.from("1"), { name: "Lesson 01.mp4", languages: ["es", "en"] });
+        await uploadFile(Buffer.from("2"), { name: "Summary.pdf", media_type: "application/pdf", languages: ["en"] });
+        await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "lesson 02.mp4", media_type: "video/mp4", languages: ["es"] });
+
+        const names = async (query: string) => ((await request("GET", `/v1/libraries/local:media/files?${query}`, keys.reader!)).body as { items: { name: string }[] }).items.map((item) => item.name).sort();
+
+        expect(await names("status=pending")).toEqual(["lesson 02.mp4"]);
+        expect(await names("status=available")).toEqual(["Lesson 01.mp4", "Summary.pdf"]);
+        expect(await names("language=es")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
+        expect(await names("q=LESSON")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
+        expect(await names("q=lesson&status=available&language=en")).toEqual(["Lesson 01.mp4"]);
+        expect((await request("GET", "/v1/libraries/local:media/files?status=gone", keys.reader!)).status).toBe(400);
+        expect((await request("GET", "/v1/libraries/local:media/files?language=not%20a%20tag", keys.reader!)).status).toBe(400);
+    });
+
+    it("reads, changes and deletes files in batches", async () => {
+        await registerLibrary();
+
+        const one = await uploadFile(Buffer.from("1"), { name: "one.mp4" });
+        const two = await uploadFile(Buffer.from("2"), { name: "two.mp4" });
+        const missing = "00000000-0000-4000-8000-000000000000";
+        const read = await request("POST", "/v1/files/batch/get", keys.reader!, { uuids: [one.uuid, missing] });
+        const changed = await request("POST", "/v1/files/batch/update", keys.admin!, { items: [{ uuid: one.uuid, changes: { name: "uno.mp4" } }, { uuid: missing, changes: { name: "x" } }] });
+        const deleted = await request("POST", "/v1/files/batch/delete", keys.admin!, { uuids: [one.uuid, two.uuid] });
+
+        expect(read.body).toMatchObject({ items: [{ uuid: one.uuid }], not_found: [missing] });
+        expect(changed.body).toMatchObject({ results: [{ uuid: one.uuid, status: "updated" }, { uuid: missing, status: "not_found" }] });
+        expect(deleted.status).toBe(200);
+        expect((deleted.body as { results: { status: string }[] }).results.map((one) => one.status)).toEqual(["deleted", "deleted"]);
+        expect((await request("GET", `/v1/files/${one.uuid}`, keys.reader!)).status).toBe(404);
+    });
+
+    it("keeps folders and refuses to delete one that holds files", async () => {
+        await registerLibrary();
+        await uploadFile(Buffer.from("x"), { folder: "courses/2026" });
+
+        expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "empty" })).status).toBe(201);
+        expect((await request("GET", "/v1/libraries/local:media/folders", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }, { path: "empty", files: 0 }], next_cursor: null });
+        expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "courses/2026/term-1" })).status).toBe(201);
+        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }], next_cursor: null });
+        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses/2026", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026/term-1", files: 0 }], next_cursor: null });
+        expect((await request("GET", "/v1/libraries/local:media/folders?cursor=x", keys.reader!)).status).toBe(400);
+        expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses/2026/term-1", keys.admin!)).status).toBe(204);
+        expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses", keys.admin!)).status).toBe(409);
+        expect((await request("DELETE", "/v1/libraries/local:media/folders?path=empty", keys.admin!)).status).toBe(204);
+    });
+
+    it("refreshes a file and forgets it when the provider no longer has it", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+
+        expect((await request("POST", `/v1/files/${uuid}/refresh`, keys.admin!)).status).toBe(200);
+
+        const { rmSync } = await import("node:fs");
+        const pathModule = await import("node:path");
+
+        rmSync(pathModule.join(process.env.LOCAL_STORAGE_ROOT!, "media"), { recursive: true, force: true });
+
+        expect((await request("POST", `/v1/files/${uuid}/refresh`, keys.admin!)).status).toBe(404);
+        expect((await outboxEvents(app)).map((event) => event.name)).toContain("file_deleted");
+    });
+
+    it("answers health without credentials and the queue only with its scope", async () => {
+        expect((await request("GET", "/health/live", null)).body).toEqual({ status: "ok" });
+        expect((await request("GET", "/health/ready", null)).body).toMatchObject({ status: "ok" });
+        expect((await request("GET", "/v1/operations/queue", keys.reader!)).status).toBe(403);
+        expect((await request("GET", "/v1/operations/queue", keys.admin!)).status).toBe(200);
+        expect((await request("GET", "/v1/operations/metrics", keys.admin!, undefined, { accept: "text/plain" })).body).toEqual(expect.stringContaining("file_manager_queue_pending"));
+    });
+
+    it("writes every refusal to the audit log", async () => {
+        await request("GET", "/v1/libraries", null);
+
+        const { PrismaService } = await import("../../src/database/prisma.service");
+        const { AuditService } = await import("../../src/modules/audit/audit.service");
+
+        await app.get(AuditService).flush();
+
+        const lines = await app.get(PrismaService).auditLog.findMany();
+
+        expect(lines).toContainEqual(expect.objectContaining({ subject: "anonymous", action: "GET /v1/libraries", target: "api", result: "unauthorized" }));
+        expect(JSON.stringify(lines.map((line) => ({ ...line, id: String(line.id) })))).not.toContain("fmk_");
+    });
+});
+
+/**
+ * Reads a body as JSON when it is JSON.
+ *
+ * @param body - The body.
+ * @returns The value, or the text.
+ */
+function safeJson(body: string): unknown {
+    try {
+        return JSON.parse(body);
+    } catch {
+        return body;
+    }
+}

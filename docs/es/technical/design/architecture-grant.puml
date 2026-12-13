@@ -1,0 +1,17 @@
+@startuml architecture-grant
+participant "Otro sistema" as other
+participant "api" as api
+database "PostgreSQL" as db
+participant "Proveedor" as provider
+
+other -> api : GET /v1/content/{token}
+api -> db : UPDATE uses + 1 WHERE valid\n(una sola sentencia)
+alt el módulo puede firmar
+  api -> provider : firma para READ_URL_SECONDS
+  api --> other : 302 Location
+  other -> provider : contenido, con rangos
+else no puede
+  api -> provider : lectura
+  api --> other : 200, contenido transmitido
+end
+@enduml

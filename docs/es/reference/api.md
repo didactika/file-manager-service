@@ -1,0 +1,285 @@
+---
+title: API
+summary: Todos los endpoints de la API HTTP v1, con su método, su ruta, su ámbito, lo que hacen, sus parámetros y sus respuestas, agrupados por tema.
+order: 20
+---
+
+Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset:api/openapi.yaml) es el contrato, con todos los esquemas y un ejemplo de cada respuesta.
+
+## Convenciones
+
+| Tema | Regla |
+|---|---|
+| Dirección | Todas las rutas están bajo `PUBLIC_BASE_URL`, como `https://files.example.org` |
+| Credencial | `Authorization: Bearer <service key or JWT>` en todas las rutas salvo las cinco marcadas como «ninguno» |
+| Ámbito | Cada ruta necesita un ámbito; sin él, `403 insufficient_scope` |
+| Bibliotecas | Una biblioteca se escribe `<provider>:<external_id>` en las rutas, como `s3:media-example`. Una que la credencial no puede ver responde `404` |
+| Identificadores | Todo identificador que es un uuid se llama `uuid`; nunca se devuelve un identificador interno de la base de datos |
+| Cuerpos | JSON. Un campo que no figura en el contrato se rechaza con `400 invalid_request` |
+| Listas | `{ "items": [...], "next_cursor": … }`. Los archivos de una biblioteca se paginan: `limit` (de 1 a 200, 50 por defecto) y `cursor`, el `next_cursor` de la página anterior, que es `null` en la última. Las bibliotecas, las carpetas y los adjuntos llegan completos, con `next_cursor: null`. Un parámetro de consulta que una ruta no tiene responde `400 invalid_request` |
+| Fechas | ISO 8601 en UTC con milisegundos |
+| Errores | `application/problem+json` con un `code` estable; véase [Errores](page:reference/errors) |
+| Límites | `RATE_LIMIT_PER_MINUTE` peticiones por minuto por ruta e identidad; por encima, `429 rate_limited` con `Retry-After` |
+
+## Endpoints
+
+| Método y ruta | Ámbito | Qué hace |
+|---|---|---|
+| `GET /v1/providers` | `files:read` | Los módulos de proveedor del despliegue |
+| `GET /v1/libraries` | `files:read` | Las bibliotecas que ve la credencial |
+| `POST /v1/libraries` | `libraries:admin` | Registrar una biblioteca |
+| `GET /v1/libraries/{library}` | `files:read` | Leer una biblioteca |
+| `PATCH /v1/libraries/{library}` | `libraries:admin` | Cambiar su nombre o sus ajustes |
+| `DELETE /v1/libraries/{library}` | `libraries:admin` | Eliminarla del servicio |
+| `PUT /v1/libraries/{library}/credentials` | `libraries:admin` | Fijar o rotar sus credenciales |
+| `POST /v1/libraries/{library}/sync` | `libraries:admin` | Pedir una sincronización |
+| `POST /v1/libraries/{library}/files` | `files:write` | Crear un archivo y obtener su permiso de subida, o copiarlo desde una dirección |
+| `GET /v1/libraries/{library}/files` | `files:read` | Listar sus archivos |
+| `GET /v1/files/{uuid}` | `files:read` | Leer un archivo |
+| `PATCH /v1/files/{uuid}` | `files:write` | Cambiar un archivo |
+| `DELETE /v1/files/{uuid}` | `files:delete` | Borrar un archivo |
+| `POST /v1/files/{uuid}/refresh` | `files:write` | Volver a leer su estado en el proveedor |
+| `POST /v1/files/batch/get` | `files:read` | Leer varios archivos |
+| `POST /v1/files/batch/update` | `files:write` | Cambiar varios archivos |
+| `POST /v1/files/batch/delete` | `files:delete` | Borrar varios archivos |
+| `PUT /v1/uploads/{token}` | Ninguno: el token | Enviar el contenido de un archivo a través del servicio |
+| `GET /v1/libraries/{library}/folders` | `files:read` | Listar sus carpetas |
+| `POST /v1/libraries/{library}/folders` | `files:write` | Crear una carpeta |
+| `DELETE /v1/libraries/{library}/folders?path=…` | `files:delete` | Borrar una carpeta vacía |
+| `GET /v1/files/{uuid}/attachments` | `files:read` | Listar los adjuntos de un archivo |
+| `GET /v1/files/{uuid}/attachments/{kind}/{key}` | `files:read` | Leer un adjunto, su ficha o su contenido |
+| `PUT /v1/files/{uuid}/attachments/{kind}/{key}` | `attachments:write` | Guardar un adjunto, con una condición si se desea |
+| `DELETE /v1/files/{uuid}/attachments/{kind}/{key}` | `attachments:write` | Eliminar un adjunto |
+| `POST /v1/files/{uuid}/attachments/batch` | `attachments:write` | Guardar varios adjuntos de un archivo |
+| `POST /v1/files/{uuid}/grants` | `grants:create` | Crear un permiso de lectura |
+| `DELETE /v1/grants/{uuid}` | `grants:create` | Revocar un permiso de lectura |
+| `GET /v1/content/{token}` | Ninguno: el token | Leer el contenido al que da acceso un permiso |
+| `POST /v1/providers/{provider}/webhooks/{library}` | Ninguno: la firma | Recibir un aviso de un proveedor |
+| `GET /v1/tasks/{uuid}` | `files:read` | Leer una tarea larga |
+| `GET /v1/operations/queue` | `operations:read` | La cola de trabajos por tipo |
+| `GET /v1/operations/metrics` | `operations:read` | Las métricas de la última hora |
+| `GET /health/live` | Ninguno | El proceso está en marcha |
+| `GET /health/ready` | Ninguno | El proceso puede atender peticiones |
+
+## Proveedores
+
+### `GET /v1/providers`
+
+Los módulos activados en `PROVIDERS`, por orden de nombre: `provider`, `title`, `capabilities` y `credentials` (los nombres que pide una biblioteca, obligatorios y opcionales). Véase [Proveedores](page:reference/providers).
+
+## Bibliotecas
+
+### `GET /v1/libraries`
+
+Todas las bibliotecas que ve la credencial, ordenadas por proveedor y por identificador externo, en una sola respuesta (`next_cursor` siempre es `null`). No admite parámetros.
+
+### `POST /v1/libraries`
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `provider` | Sí | Un módulo activado, como máximo 40 caracteres |
+| `external_id` | Sí | El identificador en el proveedor, sin espacios ni barras, como máximo 255 caracteres |
+| `name` | Sí | Un nombre para las personas, como máximo 255 caracteres |
+| `settings` | No | Los ajustes del módulo; se comprueban con su esquema |
+
+`201` con la biblioteca. `409 library_exists` si ya está registrada; `422 provider_not_available` si el módulo está desactivado; `404` si la credencial no puede ver ese nombre. Una biblioteca local se comprueba en el acto. Publica `library_registered`.
+
+### La biblioteca
+
+| Campo | Significado |
+|---|---|
+| `provider`, `external_id`, `name` | Tal como se registraron |
+| `settings` | Los ajustes, completados con los valores predeterminados del módulo |
+| `capabilities` | Lo que puede hacer su módulo |
+| `credentials.fields` | Una entrada por cada credencial fijada: `name`, `source` (`value` o `reference`), `set_at`, y `last4` para un valor de al menos 12 caracteres |
+| `created_at`, `updated_at` | Cuándo se registró y cuándo cambió por última vez |
+
+### `GET /v1/libraries/{library}`
+
+`200` con la biblioteca, o `404`.
+
+### `PATCH /v1/libraries/{library}`
+
+`name`, `settings` o ambos; `settings` sustituye los ajustes enteros y se comprueba. `200` con la biblioteca. Un nombre nuevo publica `library_updated`.
+
+### `DELETE /v1/libraries/{library}`
+
+`204`. Elimina del servicio la biblioteca, sus credenciales y los registros de sus archivos, carpetas, adjuntos, subidas y permisos; el contenido en el proveedor se queda. Publica `library_removed`.
+
+### `PUT /v1/libraries/{library}/credentials`
+
+Cuerpo `{ "credentials": { "<name>": "<value or secret:<name>>" } }`. Los nombres deben ser los del módulo; los obligatorios que nunca se fijaron deben estar presentes. Antes de guardarlas, se abre con ellas la biblioteca en el proveedor. `200` con `{ "fields": [...] }` como en la biblioteca. Errores: `400` por nombres desconocidos o ausentes, `422 secret_store_not_configured`, `secret_not_found`, `library_not_found_at_provider`, `credentials_invalid`, `502 provider_error`.
+
+### `POST /v1/libraries/{library}/sync`
+
+`202` con una tarea de tipo `library_sync`, o con la sincronización que ya está en `queued` o `running`. `501` sin `listing`. Véase [Sincronizar una biblioteca](page:guides/synchronise-a-library).
+
+## Archivos
+
+### `POST /v1/libraries/{library}/files`
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `name` | Sí | De 1 a 1024 caracteres |
+| `media_type` | Sí | Un tipo de medio, como `video/mp4` |
+| `size_bytes` | No | Un número entero, al menos 0 |
+| `folder` | No | Una ruta de carpeta relativa, o `null` |
+| `languages` | No | Etiquetas BCP 47, como máximo 16, sin repeticiones; `[]` por defecto |
+| `metadata` | No | Como máximo 64 pares y 4 KiB; `{}` por defecto |
+| `source_url` | No | Una dirección desde la que el proveedor copia el contenido |
+
+`201` con `{ "file": …, "upload": … }`. `upload` es el permiso de subida (`protocol`, `url`, `headers`, `expires_at`), o `null` con `source_url`. Errores: `422 upload_too_large`, `422 source_url_*` y `source_host_not_allowed`, `501 not_supported` para `source_url` sin `copy_from_url`, `502 provider_error`. Publica `file_created`. Véase [Subir un archivo](page:guides/upload-a-file).
+
+### El archivo
+
+| Campo | Significado |
+|---|---|
+| `uuid`, `library` | El archivo y su biblioteca (`provider`, `external_id`) |
+| `folder`, `name`, `media_type` | Dónde está, su nombre, su tipo de medio |
+| `size_bytes`, `duration_seconds` | Cuando se conocen |
+| `languages`, `metadata` | Tal como se fijaron |
+| `status` | `pending` o `available` |
+| `sha256` | Cuando el proveedor lo da |
+| `provider` | Lo que muestra el módulo, como el estado y las resoluciones de Bunny |
+| `created_at`, `updated_at` | |
+| `renditions` | Solo con `include=renditions`: `key`, `kind` (`original`, `video`, `audio`), `media_type`, `has_audio`, `has_video`, `size_bytes` |
+| `attachments` | Solo con `include=attachments`: las fichas de sus adjuntos |
+
+### `GET /v1/libraries/{library}/files`
+
+| Parámetro | Significado |
+|---|---|
+| `folder` | Solo los archivos que están directamente en esta carpeta |
+| `status` | `pending` o `available` |
+| `media_type` | Un tipo de medio; `type/*` abarca todos los subtipos |
+| `language` | El archivo tiene esta etiqueta BCP 47 entre sus idiomas |
+| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas |
+| `updated_since` | Cambiado en esta hora ISO 8601 con zona horaria, o después |
+| `include` | `renditions`, `attachments`, separados por comas |
+| `limit`, `cursor` | Paginación |
+
+`200` con una página, primero los más recientes. Los filtros se combinan.
+
+### `GET /v1/files/{uuid}`
+
+Admite `include`. `200` con el archivo. Con `renditions`, se pregunta al proveedor en ese momento.
+
+### `PATCH /v1/files/{uuid}`
+
+Al menos uno de `name`, `folder` (o `null`), `languages`, `metadata` (se sustituye entero). `200` con el archivo. Publica `file_updated` solo con lo que cambió.
+
+### `DELETE /v1/files/{uuid}`
+
+`204`. Borra el contenido y los adjuntos en el proveedor, el registro, sus adjuntos, sus subidas y sus permisos; deja una marca de borrado. Publica `file_deleted`.
+
+### `POST /v1/files/{uuid}/refresh`
+
+Una llamada al proveedor. `200` con el archivo al día; `404` cuando un archivo disponible ha desaparecido del proveedor, lo que lo elimina. Publica `file_available`, `file_updated` o `file_deleted` solo si hay un cambio.
+
+### `POST /v1/files/batch/get`
+
+Cuerpo `{ "uuids": [...], "include": ["renditions", "attachments"] }`, de 1 a 500 uuids. `200` con `items` y `not_found`.
+
+### `POST /v1/files/batch/update`
+
+Cuerpo `{ "items": [{ "uuid": "…", "changes": { "name", "folder", "languages", "metadata" } }] }`, de 1 a 10,000 elementos. Hasta 100: `200` con `results`, un `{ "uuid", "status" }` por elemento (`updated`, `not_found`). Más: `202` con una tarea de tipo `batch_update`.
+
+### `POST /v1/files/batch/delete`
+
+Cuerpo `{ "uuids": [...] }`, de 1 a 10,000. Hasta 100: `200` con `results` (`deleted`, `not_found`, o `rejected` con un `code`). Más: `202` con una tarea de tipo `batch_delete`.
+
+### `PUT /v1/uploads/{token}`
+
+Sin credencial: el token del permiso de subida, que se usa una vez. El cuerpo es el contenido, en bruto, con su tipo de medio. `200` con `{ "uuid", "status": "available" }`. Errores: `404` (token desconocido, usado o caducado), `409 file_already_available`, `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `422 upload_body_not_raw` (enviado como JSON), `502 provider_error`.
+
+## Carpetas
+
+### `GET /v1/libraries/{library}/folders`
+
+Todas las carpetas de la biblioteca, ordenadas por ruta, con `files`, el número de archivos que están directamente en cada una, en una sola respuesta. `parent` deja solo las carpetas que están directamente dentro de esa ruta.
+
+### `POST /v1/libraries/{library}/folders`
+
+Cuerpo `{ "path": "courses/2027" }`. `201` con `{ "path", "files" }`. Una carpeta que ya existe no es un error.
+
+### `DELETE /v1/libraries/{library}/folders?path=…`
+
+`204`, con sus subcarpetas. `409 folder_not_empty` cuando hay un archivo en ella o por debajo; `404` cuando no existe esa carpeta.
+
+## Adjuntos
+
+### `GET /v1/files/{uuid}/attachments`
+
+Todos los adjuntos del archivo, ordenados por tipo y por clave, en una sola respuesta. `kind` deja solo los adjuntos de ese tipo.
+
+### El adjunto
+
+`kind`, `key`, `label`, `language`, `origin` (`manual`, `generated`), `sha256`, `media_type`, `size_bytes`, `updated_at`.
+
+### `GET /v1/files/{uuid}/attachments/{kind}/{key}`
+
+Sin `Accept`, o con uno que incluya `application/json`: `200` con la ficha. Con cualquier otro `Accept`: `200` con el contenido, en su tipo de medio, leído del proveedor. En ambos casos con `ETag`, el `sha256` entre comillas, cuando se conoce. `404` cuando no existe.
+
+### `PUT /v1/files/{uuid}/attachments/{kind}/{key}`
+
+Cabeceras `If-None-Match: *` o `If-Match: "<sha256>"`, opcionales. Cuerpo: `media_type` y `content` obligatorios; `label`, `language`, `origin` (`manual` por defecto), `encoding` (`utf-8` o `base64`). `201` cuando se crea, `200` cuando se sustituye, con la ficha y `ETag`. Errores: `412 precondition_failed`, `422 attachment_too_large` (más de 5 MiB decodificado), `422 attachment_kind_not_supported` (Bunny Stream, distinto de `caption`), `502 provider_error`. Publica `attachment_stored` cuando cambió el contenido, el origen o el idioma.
+
+### `DELETE /v1/files/{uuid}/attachments/{kind}/{key}`
+
+Cabecera `If-Match: "<sha256>"`, opcional. `204`; `412 precondition_failed` cuando la huella es distinta; `404` cuando no existe. Publica `attachment_removed`.
+
+### `POST /v1/files/{uuid}/attachments/batch`
+
+Cuerpo `{ "items": [...] }`, de 1 a 64 elementos, cada uno el cuerpo de un `PUT` más `kind`, `key` y, opcionalmente, `if_match` (la huella, entre comillas o no) e `if_none_match: "*"`. `200` con `results`: `{ "kind", "key", "status": "stored", "sha256" }` o `{ …, "status": "precondition_failed" }`. El mismo tipo y la misma clave dos veces responden `400`; un elemento demasiado grande o de un tipo que el proveedor no guarda hace fallar la llamada entera.
+
+## Permisos
+
+### `POST /v1/files/{uuid}/grants`
+
+| Campo | Valor predeterminado | Significado |
+|---|---|---|
+| `rendition` | `original` | Una variante que tenga el archivo |
+| `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | Al menos 60; se recorta a `READ_GRANT_MAX_SECONDS` |
+| `max_uses` | `null` | De 1 a 1,000,000, o `null` para no poner límite |
+
+`201` con `uuid`, `file_uuid`, `rendition`, `url` (que solo se muestra aquí), `expires_at`, `max_uses`, `uses`. Errores: `409 file_not_available`, `404` para una variante que el archivo no tiene. A través de la API, una variante se nombra por su clave, como `play_720p`; la palabra clave `audio` solo pertenece a la orden `issue_read_grant`.
+
+### `DELETE /v1/grants/{uuid}`
+
+`204`; la dirección deja de funcionar en el acto. `404` cuando el permiso no existe o su archivo no es visible.
+
+### `GET /v1/content/{token}`
+
+Sin credencial: el token. Cuenta un uso y después responde `302` con `Location`, una dirección del proveedor firmada para `READ_URL_SECONDS`, o `200` con el contenido transmitido cuando el módulo no puede firmar. Errores: `404` (token desconocido), `410 grant_expired`, `grant_revoked`, `grant_exhausted`, `422 library_setting_missing`, `502 provider_error`.
+
+## Avisos de los proveedores
+
+### `POST /v1/providers/{provider}/webhooks/{library}`
+
+Sin credencial: la firma. `{library}` es el identificador externo. El cuerpo es lo que envíe el proveedor, comprobado byte a byte. `202` con `{ "accepted": true }` y un trabajo en cola; `401 invalid_signature`; `404` para una biblioteca desconocida; `501` para un módulo sin `webhooks`. Véase [Recibir avisos de los proveedores](page:guides/receive-provider-notices).
+
+## Tareas
+
+### `GET /v1/tasks/{uuid}`
+
+`200` con `uuid`, `kind` (`library_sync`, `batch_update`, `batch_delete`), `status` (`queued`, `running`, `completed`, `failed`), `progress` (`total`, `done`, `failed`), `result`, `created_at`, `finished_at`. La ve la identidad que la inició o una que ve todas las bibliotecas; `404` en otro caso.
+
+## Operación
+
+### `GET /v1/operations/queue`
+
+`200` con `types`: para cada tipo de trabajo presente, `pending`, `processing`, `retrying`, `failed` y `oldest_pending_seconds`. Véase [Operación](page:guides/operations).
+
+### `GET /v1/operations/metrics`
+
+`200` con `messaging`, `queue`, `provider_calls` y `grants` de la última hora. Con `Accept: text/plain`, el formato de texto de Prometheus. Véase [Operación](page:guides/operations) para los nombres.
+
+## Estado de salud
+
+### `GET /health/live`
+
+`200 { "status": "ok" }`.
+
+### `GET /health/ready`
+
+`200 { "status": "ok", "checks": { "database": "ok" } }`, o `503 { "status": "unavailable", "checks": { "database": "unavailable" } }`.

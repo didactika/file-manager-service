@@ -1,0 +1,20 @@
+@startuml architecture-upload
+participant "Client" as client
+participant "api" as api
+database "PostgreSQL" as db
+participant "Provider" as provider
+participant "worker" as worker
+
+client -> api : POST /v1/libraries/{library}/files
+api -> provider : reserve
+api -> provider : sign an upload grant
+api -> db : file (pending), upload, first check,\nfile_created, in one transaction
+api --> client : file + upload grant
+client -> provider : content
+alt the provider sends notices
+  provider -> api : signed notice
+  api -> db : queue PROVIDER_NOTIFICATION
+end
+worker -> provider : state of the file
+worker -> db : file available, file_available,\nin one transaction
+@enduml

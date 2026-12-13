@@ -30,6 +30,7 @@ async function main(): Promise<void> {
         options: {
             id: { type: "string" },
             scopes: { type: "string" },
+            libraries: { type: "string", default: "*" },
             expires: { type: "string" },
             "event-keys": { type: "boolean" },
             namespace: { type: "string" },
@@ -73,6 +74,7 @@ async function main(): Promise<void> {
         id: values.id,
         hash: await hash(secret, { algorithm: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
         scopes,
+        libraries: values.libraries === "*" ? "*" : (values.libraries ?? "").split(",").map((one) => one.trim()).filter(Boolean),
         ...(values.expires ? { expires_at: new Date(values.expires).toISOString() } : {}),
     };
 

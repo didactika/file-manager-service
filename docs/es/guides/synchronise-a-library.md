@@ -57,7 +57,7 @@ El `worker` lee la biblioteca página a página, con la página más grande que 
 
 | Qué encuentra | Qué hace | Eventos |
 |---|---|---|
-| Un archivo que el servicio no conoce, y sin marca de borrado para él | Lo adopta: un registro nuevo con un `uuid` nuevo, `available` cuando el proveedor indica que está completo | `file_created`, y `file_available` cuando está disponible |
+| Un archivo que el servicio no conoce, y sin marca de borrado para él | Lo adopta: un registro nuevo con un `uuid` nuevo, `available` cuando el proveedor indica que está completo | `file_imported`, con el `status` del archivo |
 | Un archivo que el servicio conoce | Aplica el estado que da ahora el proveedor: tamaño, duración, disponibilidad | Solo si hay una diferencia real: `file_available` o `file_updated` |
 | Un archivo borrado a través del servicio, todavía marcado | Lo deja fuera: un archivo borrado nunca vuelve | Ninguno |
 | Al final, un archivo `available` creado antes de que empezara la sincronización que ninguna página ha listado | Lo elimina y deja una marca de borrado | `file_deleted` |

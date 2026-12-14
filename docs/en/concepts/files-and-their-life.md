@@ -99,7 +99,8 @@ A file also disappears without a call when its provider no longer has it: a refr
 
 | Event | Published when | It carries |
 |---|---|---|
-| `file_created` | A file is created through the API, or adopted by a synchronisation | The sheet of the file: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| `file_imported` | A synchronisation finds a file that was already at the provider | The sheet with its `status`, and the renditions and attachments when it is `available` |
+| `file_created` | A file is created through the API | The sheet of the file: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
 | `file_available` | The content is at the provider and can be read | The sheet, up to 16 renditions (`key`, `kind`, `has_audio`, `has_video`, `size_bytes`) and the attachments (`kind`, `key`, `language`, `origin`) |
 | `file_updated` | A change through the API, or a new size or duration from the provider for an available file | The `uuid` and `library` of the file and `changes`: only what changed, with its new value |
 | `file_deleted` | The file was deleted, through the API, a batch or because the provider no longer has it | The `uuid` and `library` of the file |

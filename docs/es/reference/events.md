@@ -28,7 +28,8 @@ Esta página enumera todos los mensajes del servicio en el bus. El [documento As
 | `file-manager.library_registered` | Evento | Se registra una biblioteca |
 | `file-manager.library_updated` | Evento | Se renombra una biblioteca |
 | `file-manager.library_removed` | Evento | Se elimina una biblioteca |
-| `file-manager.file_created` | Evento | Se crea o se adopta un archivo |
+| `file-manager.file_created` | Evento | Se crea un archivo |
+| `file-manager.file_imported` | Evento | Una sincronización encontró un archivo que ya estaba en el proveedor |
 | `file-manager.file_available` | Evento | Su contenido se puede leer |
 | `file-manager.file_updated` | Evento | Cambió su ficha |
 | `file-manager.file_deleted` | Evento | Se borró |
@@ -88,7 +89,7 @@ Se eliminó una biblioteca del servicio. No se publica ningún `file_deleted` po
 
 ### `file-manager.file_created`
 
-Un archivo existe y su contenido no ha llegado: se creó a través de la API, o lo adoptó una sincronización (y entonces le sigue `file_available` cuando el proveedor ya tiene el contenido). `file` es la ficha.
+Un archivo existe y su contenido no ha llegado: se creó a través de la API. `file` es la ficha. Un archivo encontrado por una sincronización publica `file_imported` en su lugar.
 
 ```json
 {
@@ -105,6 +106,37 @@ Un archivo existe y su contenido no ha llegado: se creó a través de la API, o 
     "languages": [],
     "metadata": { "unit": "01" }
   }
+}
+```
+
+### `file-manager.file_imported`
+
+Una sincronización encontró un archivo que ya estaba en el proveedor, y el servicio ahora lo conoce. Se publica en lugar de `file_created` y `file_available`, para que quien actúa sobre archivos nuevos no tome por nuevo un catálogo entero. Un archivo importado como `pending` publica `file_available` más adelante, cuando su contenido está listo.
+
+| Campo | Significado |
+|---|---|
+| `file` | La ficha, con `status`: `pending` o `available` |
+| `renditions` | Hasta 16, tal como las listó el proveedor; vacío mientras el archivo está `pending` |
+| `attachments` | Las referencias de los adjuntos del archivo |
+
+```json
+{
+  "uuid": "5e0c1d7a-9b42-4c3e-8f61-2a7d9c0b4e15",
+  "fired_at": "2026-12-11T09:00:00.000Z",
+  "file": {
+    "uuid": "7c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
+    "library": { "provider": "local", "external_id": "example-documents" },
+    "folder": "handbooks",
+    "name": "handbook.pdf",
+    "media_type": "application/pdf",
+    "size_bytes": 482113,
+    "duration_seconds": null,
+    "languages": [],
+    "metadata": {},
+    "status": "available"
+  },
+  "renditions": [{ "key": "original", "kind": "original", "has_audio": false, "has_video": false, "size_bytes": 482113 }],
+  "attachments": []
 }
 ```
 

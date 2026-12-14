@@ -79,6 +79,7 @@ export type FileManagerEvent =
     | { name: "library_updated"; body: { library: LibraryReferenceBody; changes: { name?: string; capabilities?: string[] } } }
     | { name: "library_removed"; body: { library: LibraryReferenceBody } }
     | { name: "file_created"; body: { file: FileSheetBody } }
+    | { name: "file_imported"; body: { file: FileSheetBody & { status: "pending" | "available" }; renditions: RenditionSummaryBody[]; attachments: AttachmentReferenceBody[] } }
     | { name: "file_available"; body: { file: FileSheetBody; renditions: RenditionSummaryBody[]; attachments: AttachmentReferenceBody[] } }
     | { name: "file_updated"; body: { file: FileReferenceBody; changes: Partial<Omit<FileSheetBody, "uuid" | "library">> } }
     | { name: "file_deleted"; body: { file: FileReferenceBody } }

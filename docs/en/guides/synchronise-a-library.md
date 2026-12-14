@@ -57,7 +57,7 @@ The worker reads the library page by page, with the largest page the provider li
 
 | What it finds | What it does | Events |
 |---|---|---|
-| A file the service does not know, and no deletion mark for it | Adopts it: a new record with a new `uuid`, `available` when the provider says it is complete | `file_created`, and `file_available` when available |
+| A file the service does not know, and no deletion mark for it | Adopts it: a new record with a new `uuid`, `available` when the provider says it is complete | `file_imported`, with the `status` of the file |
 | A file the service knows | Applies the state the provider gives now: size, duration, availability | Only for a real difference: `file_available` or `file_updated` |
 | A file deleted through the service, still marked | Leaves it out: a deleted file is never brought back | None |
 | At the end, an `available` file created before the synchronisation started that no page listed | Removes it and leaves a deletion mark | `file_deleted` |

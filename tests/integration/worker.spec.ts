@@ -179,7 +179,7 @@ describe("the background work", () => {
         const old = new Date(Date.now() - 400 * 86_400_000);
 
         await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.COMPLETED, details: {}, updatedAt: old } });
-        await prisma.webserviceLog.create({ data: { webserviceName: "local.put_object", status: "completed", createdAt: old } });
+        await prisma.providerCall.create({ data: { provider: "local", operation: "put_object", status: "completed", createdAt: old } });
         await prisma.auditLog.create({ data: { subject: "key:admin", action: "create_file", target: "local:media", result: "ok", createdAt: old } });
         await prisma.deletedRecord.create({ data: { modelName: "file", key: "1:x", deletedAt: old, expiresAt: old } });
 
@@ -190,7 +190,7 @@ describe("the background work", () => {
 
         await drainQueue(app, [ProcessType.RETENTION_CLEANUP]);
 
-        expect(await prisma.webserviceLog.count()).toBe(0);
+        expect(await prisma.providerCall.count()).toBe(0);
         expect(await prisma.auditLog.count({ where: { createdAt: old } })).toBe(0);
         expect(await prisma.deletedRecord.count()).toBe(0);
         expect(await prisma.processQueue.count({ where: { type: ProcessType.UPLOAD_VERIFICATION } })).toBe(0);

@@ -113,7 +113,7 @@ Las líneas se escriben en lotes, cada segundo o cada 100 líneas. Se conservan 
 
 ## Llamadas a los proveedores
 
-`operations.webservice_log` guarda una fila por cada intento de cada llamada a un proveedor: `webservice_name` (`<module>.<operation>`, como `s3.head_object`), `status` (`completed` o `failed`) y `details` con la biblioteca, aquello a lo que se refería, el intento, `durationMs` y, en caso de fallo, una descripción breve, si era pasajero y el estado que respondió el proveedor. Es donde mirar cuando la API responde `502 provider_error`. Las filas se conservan `RETENTION_PROVIDER_CALL_DAYS` (30 días).
+`operations.provider_call` guarda una fila por cada intento de cada llamada a un proveedor: `provider` y `operation` (como `s3` y `head_object`), `status` (`completed` o `failed`) y `details` con la biblioteca, aquello a lo que se refería, el intento, `durationMs` y, en caso de fallo, una descripción breve, si era pasajero y el estado que respondió el proveedor. Es donde mirar cuando la API responde `502 provider_error`. Las filas se conservan `RETENTION_PROVIDER_CALL_DAYS` (30 días).
 
 ## Qué se conserva y durante cuánto tiempo
 

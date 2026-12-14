@@ -16,7 +16,7 @@ const BASE_DELAY_MS = 250;
 /**
  * Every call to a provider goes through here: at most a number at once per
  * provider, tried again with growing waits when the failure is passing, and
- * written to `operations.webservice_log` with its result and duration. The rows
+ * written to `operations.provider_call` with its result and duration. The rows
  * are written in batches so that logging never slows the call down.
  */
 @Injectable()
@@ -25,7 +25,7 @@ export class ProviderCallsService implements OnApplicationShutdown {
 
     private readonly limits = new Map<string, Semaphore>();
 
-    private readonly pending: Prisma.WebserviceLogCreateManyInput[] = [];
+    private readonly pending: Prisma.ProviderCallCreateManyInput[] = [];
 
     private timer: NodeJS.Timeout | null = null;
 
@@ -114,7 +114,7 @@ export class ProviderCallsService implements OnApplicationShutdown {
 
         if (rows.length === 0) return;
 
-        await this.prisma.webserviceLog.createMany({ data: rows }).catch((error: unknown) => {
+        await this.prisma.providerCall.createMany({ data: rows }).catch((error: unknown) => {
             this.logger.warn(`Could not write ${rows.length} provider call rows: ${error instanceof Error ? error.message : String(error)}`);
         });
     }
@@ -152,7 +152,8 @@ export class ProviderCallsService implements OnApplicationShutdown {
      */
     private record(call: ProviderCall, status: "completed" | "failed", startedAt: number, attempt: number, failure?: ProviderError): void {
         this.pending.push({
-            webserviceName: `${call.provider}.${call.operation}`,
+            provider: call.provider,
+            operation: call.operation,
             status,
             details: {
                 library: call.library,

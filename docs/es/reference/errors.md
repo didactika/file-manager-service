@@ -86,7 +86,7 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 429 | `rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en la ruta | Sí | Espere y vuelva a intentarlo |
 | 500 | `internal_error` | Un error que el servicio no esperaba; se escribe en el registro de la API | Quizá | Consulte el registro; informe del error |
 | 501 | `not_supported` | Al módulo de la biblioteca le falta la capacidad que nombra `detail` | No | Use otra biblioteca, u otra forma |
-| 502 | `provider_error` | El proveedor falló o rechazó la llamada después de que el servicio lo intentara `PROVIDER_MAX_ATTEMPTS` veces; `detail` nombra la operación | Sí, cuando el proveedor se recupere | Consulte `operations.webservice_log`; compruebe las credenciales y la red |
+| 502 | `provider_error` | El proveedor falló o rechazó la llamada después de que el servicio lo intentara `PROVIDER_MAX_ATTEMPTS` veces; `detail` nombra la operación | Sí, cuando el proveedor se recupere | Consulte `operations.provider_call`; compruebe las credenciales y la red |
 
 En un lote, un archivo que el proveedor no consigue borrar se notifica con `status: rejected` y su `code`, normalmente `provider_error`, y la llamada responde `200`. Un adjunto de un lote cuya condición no se cumple se notifica con `status: precondition_failed`.
 

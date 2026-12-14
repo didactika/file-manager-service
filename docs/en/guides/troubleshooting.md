@@ -12,7 +12,7 @@ Three places answer most questions:
 |---|---|
 | The log of each process | Why a process did not start, why a job failed, why a message was refused |
 | `GET /v1/operations/queue` | Whether background work moves |
-| `operations.webservice_log` | What each provider answered |
+| `operations.provider_call` | What each provider answered |
 
 ## Start-up
 

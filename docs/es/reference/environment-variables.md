@@ -153,7 +153,7 @@ La `api`, el `worker` y el `subscriber` validan estas seis variables y cargan al
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Número entero, al menos 1000 | Cada cuánto pone en cola el `worker` el borrado de los registros antiguos |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Días, al menos 1 | Trabajos completados, cancelados u omitidos, desde su último cambio |
 | `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Días, al menos 1 | Trabajos fallidos, desde su último cambio |
-| `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Días, al menos 1 | Filas de `operations.webservice_log` |
+| `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Días, al menos 1 | Filas de `operations.provider_call` |
 | `RETENTION_AUDIT_DAYS` | `365` | `worker` | Días, al menos 1 | Líneas de `operations.audit_log` |
 | `RETENTION_MESSAGE_DAYS` | `7` | `worker` | Días, al menos 1 | Eventos ya publicados, desde que se escribieron, y órdenes de la bandeja de entrada ya tratadas, desde que se recibieron |
 | `RETENTION_METRIC_DAYS` | `30` | `worker` | Días, al menos 1 | Métricas de la biblioteca de mensajería |

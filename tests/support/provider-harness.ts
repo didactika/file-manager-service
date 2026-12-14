@@ -32,7 +32,7 @@ export function testConfig(values: Record<string, unknown> = {}): ConfigService 
  */
 export function testCalls(): { calls: ProviderCallsService; rows: unknown[] } {
     const rows: unknown[] = [];
-    const prisma = { webserviceLog: { createMany: async ({ data }: { data: unknown[] }) => rows.push(...data) } } as unknown as PrismaService;
+    const prisma = { providerCall: { createMany: async ({ data }: { data: unknown[] }) => rows.push(...data) } } as unknown as PrismaService;
 
     return { calls: new ProviderCallsService(testConfig(), prisma), rows };
 }

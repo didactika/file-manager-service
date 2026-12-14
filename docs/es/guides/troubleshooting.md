@@ -12,7 +12,7 @@ Tres lugares responden a la mayoría de las preguntas:
 |---|---|
 | El registro de cada proceso | Por qué un proceso no arrancó, por qué falló un trabajo, por qué se rechazó un mensaje |
 | `GET /v1/operations/queue` | Si el trabajo en segundo plano avanza |
-| `operations.webservice_log` | Qué respondió cada proveedor |
+| `operations.provider_call` | Qué respondió cada proveedor |
 
 ## Arranque
 

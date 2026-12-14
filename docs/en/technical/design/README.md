@@ -45,7 +45,7 @@ Three choices shape the design. First, **every change writes its event in its ow
 | `files/<uuid>/attachments/<kind>/<key>` | Its attachments |
 | `.file-manager/attachments/<fingerprint>/<kind>/<key>` | The attachments of a file adopted from the store |
 
-`ProviderCallsService` wraps every call to a provider: at most `PROVIDER_MAX_CONCURRENCY` at once per module and process, retries of passing failures with growing waits up to `PROVIDER_MAX_ATTEMPTS`, a time limit on HTTP calls, and one row per attempt in `operations.webservice_log`.
+`ProviderCallsService` wraps every call to a provider: at most `PROVIDER_MAX_CONCURRENCY` at once per module and process, retries of passing failures with growing waits up to `PROVIDER_MAX_ATTEMPTS`, a time limit on HTTP calls, and one row per attempt in `operations.provider_call`.
 
 ## Components
 
@@ -97,7 +97,7 @@ Removing a library removes its credentials, files and folders, and, through its 
 | Table | Keeps | Kept |
 | --- | --- | --- |
 | `process_queue` | The jobs: type, status, details, priority, attempts, a unique `dedupe_key`, when it is due, the lease and the last error | `RETENTION_FINISHED_JOB_DAYS` when completed, canceled or skipped; `RETENTION_FAILED_JOB_DAYS` when failed |
-| `webservice_log` | One row per attempt of every call to a provider, with the library, the subject, the attempt, the duration and the failure | `RETENTION_PROVIDER_CALL_DAYS` |
+| `provider_call` | One row per attempt of every call to a provider, with the library, the subject, the attempt, the duration and the failure | `RETENTION_PROVIDER_CALL_DAYS` |
 | `audit_log` | Who did what and every refusal: subject, action, target, the `uuid` of the target and the result | `RETENTION_AUDIT_DAYS` |
 | `deleted_record` | The marks of deleted files: the library and the provider reference | `RETENTION_DELETED_RECORD_DAYS` |
 

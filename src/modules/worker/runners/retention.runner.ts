@@ -58,7 +58,7 @@ export class RetentionRunner implements ProcessRunner {
             case "failed_job":
                 return Prisma.sql`DELETE FROM "operations"."process_queue" WHERE "id" IN (SELECT "id" FROM "operations"."process_queue" WHERE "status" IN ('FAILED', 'MISSING_INFORMATION') AND "updated_at" < ${days("RETENTION_FAILED_JOB_DAYS")} LIMIT ${BATCH})`;
             case "provider_call":
-                return Prisma.sql`DELETE FROM "operations"."webservice_log" WHERE "id" IN (SELECT "id" FROM "operations"."webservice_log" WHERE "created_at" < ${days("RETENTION_PROVIDER_CALL_DAYS")} LIMIT ${BATCH})`;
+                return Prisma.sql`DELETE FROM "operations"."provider_call" WHERE "id" IN (SELECT "id" FROM "operations"."provider_call" WHERE "created_at" < ${days("RETENTION_PROVIDER_CALL_DAYS")} LIMIT ${BATCH})`;
             case "audit_entry":
                 return Prisma.sql`DELETE FROM "operations"."audit_log" WHERE "id" IN (SELECT "id" FROM "operations"."audit_log" WHERE "created_at" < ${days("RETENTION_AUDIT_DAYS")} LIMIT ${BATCH})`;
             case "message":

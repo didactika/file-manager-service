@@ -153,7 +153,7 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Whole number, at least 1000 | How often the worker queues the deletion of old records |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Days, at least 1 | Jobs completed, canceled or skipped, from their last change |
 | `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Days, at least 1 | Jobs failed, from their last change |
-| `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Days, at least 1 | Rows of `operations.webservice_log` |
+| `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Days, at least 1 | Rows of `operations.provider_call` |
 | `RETENTION_AUDIT_DAYS` | `365` | `worker` | Days, at least 1 | Lines of `operations.audit_log` |
 | `RETENTION_MESSAGE_DAYS` | `7` | `worker` | Days, at least 1 | Events already published, from when they were written, and orders of the inbox already handled, from when they were received |
 | `RETENTION_METRIC_DAYS` | `30` | `worker` | Days, at least 1 | Metrics of the messaging library |

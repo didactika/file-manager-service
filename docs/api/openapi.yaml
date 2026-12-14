@@ -2224,7 +2224,7 @@ components:
           properties: { pending: {type: integer}, processing: {type: integer}, failed: {type: integer} }
         provider_calls:
           type: array
-          description: 'Calls to each provider in the period, from `operations.webservice_log`.'
+          description: 'Calls to each provider in the period, from `operations.provider_call`.'
           items:
             type: object
             required: [provider, total, failed, average_ms]

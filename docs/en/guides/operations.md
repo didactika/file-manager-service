@@ -113,7 +113,7 @@ Lines are written in batches, every second or every 100 lines. They are kept `RE
 
 ## Calls to providers
 
-`operations.webservice_log` holds one row per attempt of every call to a provider: `webservice_name` (`<module>.<operation>`, such as `s3.head_object`), `status` (`completed` or `failed`) and `details` with the library, what it was about, the attempt, `durationMs` and, for a failure, a short description, whether it was passing and the status the provider answered. It is where to look when the API answers `502 provider_error`. Rows are kept `RETENTION_PROVIDER_CALL_DAYS` (30 days).
+`operations.provider_call` holds one row per attempt of every call to a provider: `provider` and `operation` (such as `s3` and `head_object`), `status` (`completed` or `failed`) and `details` with the library, what it was about, the attempt, `durationMs` and, for a failure, a short description, whether it was passing and the status the provider answered. It is where to look when the API answers `502 provider_error`. Rows are kept `RETENTION_PROVIDER_CALL_DAYS` (30 days).
 
 ## What is kept and for how long
 

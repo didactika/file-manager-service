@@ -76,7 +76,7 @@ Each module also declares:
    }
    ```
 
-2. Make every call to the provider through `ProviderCallsService`: `calls.fetch(...)` for HTTP, or `calls.run(...)` around a client library. That is what limits calls to `PROVIDER_MAX_CONCURRENCY`, retries passing failures up to `PROVIDER_MAX_ATTEMPTS`, applies `PROVIDER_TIMEOUT_MS` to HTTP calls and writes each call to `operations.webservice_log`. Pass `retry: false` for writes of content, whose stream cannot be sent twice, and `timeoutMs: null` for transfers of content. Turn off the retries of a client library, as the S3, Google Cloud Storage and Azure modules do, so calls are not retried twice.
+2. Make every call to the provider through `ProviderCallsService`: `calls.fetch(...)` for HTTP, or `calls.run(...)` around a client library. That is what limits calls to `PROVIDER_MAX_CONCURRENCY`, retries passing failures up to `PROVIDER_MAX_ATTEMPTS`, applies `PROVIDER_TIMEOUT_MS` to HTTP calls and writes each call to `operations.provider_call`. Pass `retry: false` for writes of content, whose stream cannot be sent twice, and `timeoutMs: null` for transfers of content. Turn off the retries of a client library, as the S3, Google Cloud Storage and Azure modules do, so calls are not retried twice.
 3. Never put a credential, an address of the provider or its message in an error that reaches the API: a failed call becomes `502 provider_error` with a neutral `detail`, and the cause goes to the log only.
 4. List the class in `MODULES` of `src/modules/providers/providers.module.ts`.
 5. Add its name to `PROVIDER_NAMES` in `src/config/schemas/providers.schema.ts`. `PROVIDERS` accepts only the names of that list, and the default turns on every name in it.

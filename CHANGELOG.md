@@ -12,6 +12,13 @@ Every change that matters to whoever deploys or calls the service. The format fo
   subscriber; unset, they stay `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead`. The dead-letter
   queue can be one queue shared with other services.
 
+### Changed
+
+- The log of the calls to the storage providers is the table `operations.provider_call` (it
+  was `operations.webservice_log`), with the columns `provider` and `operation` (they were
+  one column, `webservice_name`, `<provider>.<operation>`) and the status type
+  `ProviderCallStatus`. A migration renames them and keeps every row.
+
 ## [1.0.0] - 2026-12-12
 
 First version.

@@ -20,17 +20,16 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "library": { "key": "example-library", "provider": "bunny-stream" },
   "folder": "courses/2026",
   "name": "Lesson 01",
   "media_type": "video/mp4",
   "size_bytes": 734003200,
-  "duration_seconds": 3605.2,
-  "languages": ["es", "en"],
   "status": "available",
   "metadata": { "unit": "01" },
   "sha256": null,
-  "provider": { "status": 4, "available_resolutions": ["240p", "720p"], "mp4_fallback": true },
+  "media": { "duration_seconds": 3605.2 },
+  "bunny_stream": { "video_id": "6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e", "status": 4, "available_resolutions": ["240p", "720p"], "mp4_fallback": true },
   "created_at": "2026-12-11T08:58:00.000Z",
   "updated_at": "2026-12-11T09:00:00.000Z",
   "renditions": [
@@ -122,7 +121,7 @@ Un servicio que trabaja a través del bus puede pedir un permiso con la orden `i
 | `410` | `grant_expired` | Ha pasado `expires_at` | Pida un permiso nuevo |
 | `410` | `grant_revoked` | Se revocó | Pida un permiso nuevo, si todavía se debe leer |
 | `410` | `grant_exhausted` | Se leyó `max_uses` veces | Pida un permiso nuevo con más usos, o sin límite |
-| `422` | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` | Fije `cdn_hostname` en sus ajustes |
+| `422` | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` | Fije `cdn_hostname` en su bloque `bunny_stream`, con `PATCH /v1/libraries/{library}` |
 | `502` | `provider_error` | El proveedor no respondió mientras se firmaba o se transmitía | Vuelva a intentarlo |
 | `429` | `rate_limited` | Demasiadas peticiones desde esta dirección | Espere y vuelva a intentarlo |
 

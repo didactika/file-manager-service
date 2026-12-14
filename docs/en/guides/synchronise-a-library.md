@@ -14,7 +14,7 @@ export AUTH="authorization: Bearer fmk_admin.…"
 ## 1. Ask for it
 
 ```bash
-curl -H "$AUTH" -X POST $FM/v1/libraries/s3:media-example/sync
+curl -H "$AUTH" -X POST $FM/v1/libraries/course-videos/sync
 ```
 
 ```json
@@ -87,7 +87,7 @@ A study synchronised a library of 2000 files created outside the service, on the
 | What you see | Cause | What to do |
 |---|---|---|
 | `501 not_supported` | The module has no `listing` | Not the case for any module of this version |
-| `404 not_found` | The library is not registered, or the credential may not see it | Check the name |
+| `404 not_found` | The library is not registered, or the credential may not see it | Check the `key` |
 | The task ends `failed` with `reason: retries_exhausted` | A page failed every attempt, usually because the provider did not answer | Look at the log of provider calls; ask again |
 | The task ends `failed` with `reason: the library was removed` | The library was removed while it ran | Nothing to do |
 | The task stays `queued` | No worker runs, or the worker is busy with other synchronisations: one start runs at a time | Check the worker and the queue |

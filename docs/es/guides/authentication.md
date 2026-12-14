@@ -13,7 +13,7 @@ Cada llamada a la API lleva una credencial en la cabecera `Authorization: Bearer
    ```bash
    docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
      --id ingest --scopes files:read,files:write,grants:create \
-     --libraries s3:media-example,bunny-stream:100001 --expires 2027-12-31T00:00:00Z
+     --libraries course-videos,example-library --expires 2027-12-31T00:00:00Z
    ```
 
    Fuera de Compose, `docker run --rm ghcr.io/didactika/file-manager-service:1.0.0 node dist/main.keys.js` con las mismas opciones, o `node dist/main.keys.js` desde una copia compilada.
@@ -22,7 +22,7 @@ Cada llamada a la API lleva una credencial en la cabecera `Authorization: Bearer
    |---|---|
    | `--id` | Obligatoria. El nombre de la clave: una letra o un dígito y después letras, dígitos, `_` y `-`, hasta 64 caracteres. Forma parte de la clave e identifica a quien llama en el registro de auditoría como `key:<id>` |
    | `--scopes` | Obligatoria. Los ámbitos, separados por comas. Un ámbito desconocido se rechaza |
-   | `--libraries` | Opcional. Las bibliotecas que puede ver la clave, como `<provider>:<external_id>` separadas por comas; por defecto, `*`, todas las bibliotecas |
+   | `--libraries` | Opcional. Las bibliotecas que puede ver la clave: sus `key`, separadas por comas; por defecto, `*`, todas las bibliotecas |
    | `--expires` | Opcional. Una fecha ISO 8601 a partir de la cual la clave deja de funcionar |
 
    El comando no escribe nada en ningún sitio; solo imprime:
@@ -36,7 +36,7 @@ Cada llamada a la API lleva una credencial en la cabecera `Authorization: Bearer
      "id": "ingest",
      "hash": "$argon2id$v=19$m=19456,t=2,p=1$…",
      "scopes": ["files:read", "files:write", "grants:create"],
-     "libraries": ["s3:media-example", "bunny-stream:100001"],
+     "libraries": ["course-videos", "example-library"],
      "expires_at": "2027-12-31T00:00:00.000Z"
    }
    ```
@@ -52,7 +52,7 @@ Cada llamada a la API lleva una credencial en la cabecera `Authorization: Bearer
          "id": "ingest",
          "hash": "$argon2id$v=19$m=19456,t=2,p=1$…",
          "scopes": ["files:read", "files:write", "grants:create"],
-         "libraries": ["s3:media-example", "bunny-stream:100001"],
+         "libraries": ["course-videos", "example-library"],
          "expires_at": "2027-12-31T00:00:00.000Z"
        }
      ]
@@ -70,7 +70,7 @@ Si el archivo no es válido, por ejemplo por una entrada sin `libraries`, se rec
 | `id` | Sí | El nombre de la clave, tal como se dio a `--id`. Único en el archivo |
 | `hash` | Sí | La huella Argon2id que imprime el comando; empieza por `$argon2id$` |
 | `scopes` | Sí | Al menos un ámbito |
-| `libraries` | Sí | `"*"`, o una lista de `<provider>:<external_id>` |
+| `libraries` | Sí | `"*"`, o una lista con las `key` de las bibliotecas |
 | `expires_at` | No | Una fecha ISO 8601 con zona horaria, o `null` |
 | `disabled` | No | `true` desactiva la clave sin eliminarla |
 
@@ -88,7 +88,7 @@ Dé a cada llamante solo lo que necesita:
 | Un operador que registra bibliotecas y fija credenciales | `libraries:admin`, `files:read` | `"*"`, o las bibliotecas que gestiona |
 | Monitorización | `operations:read` | Cualquiera; la cola y las métricas no son por biblioteca |
 
-Para registrar una biblioteca, la clave debe verla: su nombre en `libraries`, o `"*"`.
+Para registrar una biblioteca, la clave debe verla: la `key` de la biblioteca en `libraries`, o `"*"`.
 
 ## Rotar una clave
 
@@ -127,7 +127,7 @@ El emisor debe poner en cada token `sub`, `exp`, los ámbitos y las bibliotecas:
   "sub": "course-catalogue",
   "exp": 1797073200,
   "scope": "files:read grants:create",
-  "libraries": ["s3:media-example"]
+  "libraries": ["course-videos"]
 }
 ```
 

@@ -6,13 +6,13 @@ order: 10
 
 The file manager service is one HTTP API to create, organise, read, share and delete files at a storage provider. An application talks to the service; the service talks to the provider. The application never handles the credentials of the provider, never uses the provider's own software library, and in most cases never sends the content through its own servers.
 
-The service keeps a record of every file: its `uuid`, name, folder, languages, metadata and state. That record is what makes listing, filtering and access rules the same for every provider. The content itself always stays at the provider.
+The service keeps a record of every file: its `uuid`, name, folder, metadata and state. That record is what makes listing, filtering and access rules the same for every provider. The content itself always stays at the provider.
 
 ## What it takes in and what it gives back
 
 | You give | You get |
 |---|---|
-| A *library*: a container of files at a provider, such as a bucket or a video library, and its credentials | A library named `<provider>:<external_id>`, such as `s3:media-example`, usable by every route. The credentials are kept encrypted and never returned |
+| A *library*: a container of files at a provider, such as a bucket or a video library, and its credentials | A library known by its own `key`, such as `media` or `course-videos`, usable by every route whatever its provider. The credentials are kept encrypted and never returned |
 | The name and media type of a new file | The record of the file, in the state `pending`, and an *upload grant*: where and how to send the content, valid for `UPLOAD_GRANT_SECONDS` |
 | The content, sent as the upload grant says | The file becomes `available`, and the event `file_available` is published |
 | Or an HTTPS address to copy the content from | The provider copies the content itself, for the providers that can |
@@ -74,8 +74,8 @@ The service is written in TypeScript with NestJS. It is one container image that
 | Provider | A storage service that keeps the content: a disk, an object store, a WebDAV server, a video service |
 | Provider module | The part of the service that speaks to one provider. Each module declares its *capabilities* |
 | Capability | Something a provider module can do, such as `direct_upload` or `signed_urls`. An operation the module of a library cannot do answers `501` |
-| Library | A container of files at a provider, registered in the service and named `<provider>:<external_id>` |
-| External id | The identifier the provider gives the library: a bucket name, a container, a video library number, a directory |
+| Library | A container of files at a provider, registered in the service and known by its `key`, a short name chosen when it is registered and never changed |
+| Block of the provider | What is the provider's own in a library and in a file, under the name of the provider and in its words: `s3` with `bucket` and `key`, `bunny_stream` with `library_id` and `video_id`. It says where the library or the file is at the provider, and the settings of the module |
 | Credential | A secret a provider asks for, such as an access key. Written through the API, never returned |
 | Master key | 32 random bytes, kept in a file outside the database, that encrypt the credentials |
 | Secret reference | A credential written as `secret:<name>`: the name of a file in `SECRETS_DIR`, read when it is used |

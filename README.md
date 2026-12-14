@@ -44,8 +44,7 @@ client ══(3) content ══════════════════�
 other system ──(6) GET /v1/content/{token} ──► file manager ──302──► provider
 ```
 
-The service keeps a record of each file (its `uuid`, name, folder, languages, metadata
-and state) so that listing, filtering and access rules are the same for every provider.
+The service keeps a record of each file (its `uuid`, name, folder, metadata and state) so that listing, filtering and access rules are the same for every provider.
 Files created outside the service are adopted by a synchronisation, asked for when
 needed and never run on its own. A synchronisation removes only files whose content had
 arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
@@ -87,7 +86,7 @@ Then, with the key printed above:
 
 ```bash
 curl -H "authorization: Bearer fmk_admin.…" -H "content-type: application/json" \
-  -d '{"provider":"local","external_id":"media","name":"Media"}' http://localhost:3000/v1/libraries
+  -d '{"key":"media","provider":"local","name":"Media","local":{"directory":"media"}}' http://localhost:3000/v1/libraries
 ```
 
 To publish facts and take orders, start RabbitMQ, the publisher and the subscriber with
@@ -143,7 +142,7 @@ with their defaults.
 | `READ_URL_SECONDS` | `300` | Life of the provider address a read grant redirects to |
 | `PROXY_UPLOAD_MAX_BYTES` | 5 GiB | Largest content streamed through the service |
 | `SOURCE_URL_ALLOWED_HOSTS` | any public host | Hosts a provider may copy content from |
-| `BUNNY_ACCOUNT_KEY` | | Key of a Bunny account, for the routes under `/v1/bunny` only |
+| `BUNNY_ACCOUNT_KEY` | | Key of a Bunny account, only for the Bunny routes under `/v1/providers` |
 | `BUNNY_ACCOUNT_API_URL` | `https://api.bunny.net` | Account API of Bunny |
 | `EVENTS_ENABLED` | `true` | Write facts to the outbox |
 | `EVENT_NAMESPACE` | `file-manager` | Prefix of the routing keys |
@@ -168,12 +167,12 @@ read grants (`GET /v1/content/{token}`), the uploads through the service
 (`PUT /v1/uploads/{token}`) and the signed notices of providers.
 
 A **service key** is created with `node dist/main.keys.js --id <id> --scopes <scopes>
-[--libraries <provider:external_id,…>] [--expires <date>]`. It prints the key once and
+[--libraries <key,…>] [--expires <date>]`. It prints the key once and
 the entry for `AUTH_KEYS_FILE`, which holds only its Argon2id fingerprint. Editing the
 file adds, rotates or revokes keys without a restart.
 
 A **token** is a JWT of the issuer you configure, with the scopes in `scope` (a string
-separated by spaces, or a list) and the libraries in `libraries` (a list, or `"*"`).
+separated by spaces, or a list) and the keys of the libraries in `libraries` (a list, or `"*"`).
 
 | Scope | Allows |
 |---|---|
@@ -189,27 +188,43 @@ A library an identity may not see answers `404`, as if it did not exist.
 
 ## Providers
 
-A library is named `<provider>:<external_id>`.
+A library is known by its `key`: a short name of lower-case letters, digits and hyphens,
+chosen when it is registered and never changed. Routes, events and the library lists of keys
+and tokens use it. What every provider shares has one name for all of them; what is the
+provider's own travels in a block named after the provider, in the provider's words:
 
-| Provider | `external_id` | Credentials | Settings |
-|---|---|---|---|
-| `local` | Directory under `LOCAL_STORAGE_ROOT` | none | `prefix` |
-| `s3` | Bucket | `access_key_id`, `secret_access_key`, `session_token`? | `region`, `endpoint`, `force_path_style`, `prefix` |
-| `gcs` | Bucket | `service_account_json` | `project_id`, `api_endpoint`, `prefix` |
-| `azure-blob` | Container | `account_name`, `account_key` | `endpoint`, `prefix` |
-| `webdav` | Folder under `base_url` | `username`, `password` | `base_url`, `prefix` |
-| `bunny-storage` | Storage zone | `password`, `token_key`? | `storage_endpoint`, `pull_zone_url`, `prefix` |
-| `bunny-stream` | Video library | `api_key`, `token_key`?, `webhook_secret`? | `cdn_hostname`, `collection_id`, `webhook_signature_header` |
+```json
+{ "key": "course-videos", "name": "Course videos", "provider": "bunny-stream",
+  "bunny_stream": { "library_id": "100001", "cdn_hostname": "vz-example.b-cdn.example.org" } }
+```
 
-With `BUNNY_ACCOUNT_KEY` set, the routes under `/v1/bunny` create video libraries and
-storage zones in that Bunny account, or find the video libraries it already has, and register
-them with their own keys.
+| Provider | Block | Where the library is | Credentials | Other settings of the block |
+|---|---|---|---|---|
+| `local` | `local` | `directory`, under `LOCAL_STORAGE_ROOT` | none | `prefix` |
+| `s3` | `s3` | `bucket` | `access_key_id`, `secret_access_key`, `session_token`? | `region`, `endpoint`, `force_path_style`, `prefix` |
+| `gcs` | `gcs` | `bucket` | `service_account_json` | `project_id`, `api_endpoint`, `prefix` |
+| `azure-blob` | `azure_blob` | `container` | `account_name`, `account_key` | `endpoint`, `prefix` |
+| `webdav` | `webdav` | `base_path`, a folder under `base_url` | `username`, `password` | `base_url`, `prefix` |
+| `bunny-storage` | `bunny_storage` | `storage_zone` | `password`, `token_key`? | `storage_endpoint`, `pull_zone_url`, `prefix` |
+| `bunny-stream` | `bunny_stream` | `library_id` | `api_key`, `token_key`?, `webhook_secret`? | `cdn_hostname`, `collection_id`, `webhook_signature_header` |
 
-`GET /v1/providers` lists the modules of a deployment and what each one can do. An
-operation a provider cannot do answers `501`. Adding a provider is adding a class that
-extends `ObjectStoreProvider` (a store of objects under keys) or `StorageProvider`,
-listing it in `src/modules/providers/providers.module.ts`, and running it through the
-common suite in `tests/support/provider-harness.ts`.
+A file carries the same block with where it is at the provider: `bunny_stream.video_id`,
+`s3.key`, `gcs.object`, `azure_blob.blob`, `path` for the others.
+
+What only makes sense for one provider hangs from `/v1/providers/{provider}/…`. With
+`BUNNY_ACCOUNT_KEY` set, `/v1/providers/bunny-stream/video-libraries` and
+`/v1/providers/bunny-storage/storage-zones` create video libraries and storage zones in
+that Bunny account, or find the video libraries it already has, and register them with their
+own credentials.
+
+`GET /v1/providers` lists the modules of a deployment, and `GET /v1/providers/{provider}`
+describes one: what it can do, the name of its block, its credentials and the JSON Schema of
+what a library of it is registered with. An operation a provider cannot do answers `501`.
+Adding a provider is adding a class that extends `ObjectStoreProvider` (a store of objects
+under keys) or `StorageProvider` and declares its own words (`terms`: the name of its block
+and what it calls a library and a file), listing it in
+`src/modules/providers/providers.module.ts`, and running it through the common suite in
+`tests/support/provider-harness.ts`.
 
 ## Events
 
@@ -223,7 +238,7 @@ objects of the fact. No event carries content, credentials or a provider address
 | `library_registered`, `library_updated`, `library_removed` | A library changes |
 | `file_created` | A file exists; its content has not arrived |
 | `file_available` | Its content is at the provider and can be read |
-| `file_updated` | Its name, folder, languages or metadata changed (only what changed) |
+| `file_updated` | Its name, folder or metadata changed (only what changed) |
 | `file_deleted` | It was deleted |
 | `attachment_stored`, `attachment_removed` | An attachment changed |
 | `library_synchronised` | A synchronisation finished |

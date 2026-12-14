@@ -19,13 +19,13 @@ Diseño: [README](../../../design/use-cases/manageFiles/README.md)
 
 | Elemento | Tipo | Ubicación | Verificado |
 | --- | --- | --- | --- |
-| `FilesController` | controlador | `src/modules/files/files.controller.ts:12` | sí |
-| `FilesService.list` | servicio | `src/modules/files/files.service.ts:134` | sí |
-| `FilesService.update` | servicio | `src/modules/files/files.service.ts:188` | sí |
-| `FilesService.delete` | servicio | `src/modules/files/files.service.ts:203` | sí |
-| `FilesService.refresh` | servicio | `src/modules/files/files.service.ts:220` | sí |
+| `FilesController` | controlador | `src/modules/files/files.controller.ts:15` | sí |
+| `FilesService.list` | servicio | `src/modules/files/files.service.ts:175` | sí |
+| `FilesService.update` | servicio | `src/modules/files/files.service.ts:239` | sí |
+| `FilesService.delete` | servicio | `src/modules/files/files.service.ts:254` | sí |
+| `FilesService.refresh` | servicio | `src/modules/files/files.service.ts:271` | sí |
 | `FilesService.batchUpdate`, `batchDelete` | servicio | `src/modules/files/files.service.ts:261`, `src/modules/files/files.service.ts:285` | sí |
-| `FilesService.applyChanges` | servicio | `src/modules/files/files.service.ts:388` | sí |
+| `FilesService.applyChanges` | servicio | `src/modules/files/files.service.ts:439` | sí |
 | `FoldersService` | servicio | `src/modules/folders/folders.service.ts:13` | sí |
 | `TasksService` | servicio | `src/modules/tasks/tasks.service.ts:16` | sí |
 | `BatchRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/batch.runner.ts:29` | sí |
@@ -35,11 +35,11 @@ Diseño: [README](../../../design/use-cases/manageFiles/README.md)
 
 | Prueba | Cubre | Ubicación |
 | --- | --- | --- |
-| "lists files newest first, page by page, with filters" | paso 1 | `tests/integration/api-flow.spec.ts:219` |
-| "filters the file list by status, language and text of the name" | paso 1 | `tests/integration/api-flow.spec.ts:235` |
-| "publishes file_updated with only what changed, and nothing when nothing did" | paso 3, A3, RN-006 | `tests/integration/api-flow.spec.ts:111` |
-| "reads, changes and deletes files in batches" | paso 2, A1 | `tests/integration/api-flow.spec.ts:252` |
-| "keeps folders and refuses to delete one that holds files" | paso 5, A5 | `tests/integration/api-flow.spec.ts:269` |
-| "refreshes a file and forgets it when the provider no longer has it" | A4 | `tests/integration/api-flow.spec.ts:284` |
-| "runs a large batch as a task and moves its counters" | A2, RN-007 | `tests/integration/worker.spec.ts:161` |
+| "lists files newest first, page by page, with filters" | paso 1 | `tests/integration/api-flow.spec.ts:369` |
+| "filters the file list by status, media type and text of the name" | paso 1 | `tests/integration/api-flow.spec.ts:392` |
+| "publishes file_updated with only what changed, and nothing when nothing did" | paso 3, A3, RN-006 | `tests/integration/api-flow.spec.ts:186` |
+| "reads, changes and deletes files in batches" | paso 2, A1 | `tests/integration/api-flow.spec.ts:409` |
+| "keeps folders and refuses to delete one that holds files" | paso 5, A5 | `tests/integration/api-flow.spec.ts:426` |
+| "refreshes a file and forgets it when the provider no longer has it" | A4 | `tests/integration/api-flow.spec.ts:442` |
+| "runs a large batch as a task and moves its counters" | A2, RN-007 | `tests/integration/worker.spec.ts:171` |
 | "writes and reads cursors and refuses foreign ones" | paso 1 | `tests/unit/shared.spec.ts:155` |

@@ -29,7 +29,7 @@ Design: [README](../../../design/use-cases/shareFile/README.md)
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "gives a read grant that works for its uses and then answers 410" | main flow, RN-008 | `tests/integration/api-flow.spec.ts:136` |
-| "stops a revoked grant at once" | step 6 | `tests/integration/api-flow.spec.ts:159` |
+| "gives a read grant that works for its uses and then answers 410" | main flow, RN-008 | `tests/integration/api-flow.spec.ts:286` |
+| "stops a revoked grant at once" | step 6 | `tests/integration/api-flow.spec.ts:309` |
 | "encodes, describes, offers renditions and signs reading addresses" | step 2 | `tests/providers/bunny.spec.ts:64` |
-| "answers every operation as the contract describes" | contracts | `tests/contract/openapi.spec.ts:55` |
+| "answers every operation as the contract describes" | contracts | `tests/contract/openapi.spec.ts:56` |

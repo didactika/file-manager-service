@@ -34,11 +34,12 @@ Cada módulo declara además:
 
 | Miembro | Significado |
 |---|---|
-| `name` | El nombre que se usa en las bibliotecas, `<name>:<external_id>`, y en `PROVIDERS` |
+| `name` | El nombre del módulo, en el `provider` de una biblioteca, en las rutas bajo `/v1/providers` y en `PROVIDERS` |
 | `title` | Un nombre para las personas, que muestra `GET /v1/providers` |
+| `terms` | Las palabras del proveedor: `block`, el nombre del bloque que lleva lo que es suyo en una biblioteca y en un archivo (`example_store`); `library`, cómo llama a lo que identifica una biblioteca en él (`bucket`, `container`, `library_id`); `file`, cómo llama a lo que identifica un archivo (`key`, `blob`, `video_id`). El núcleo escribe y lee el bloque con ellas y nunca usa nombres genéricos |
 | `capabilities` | El conjunto de capacidades que ofrece; la API las comprueba antes de llamar |
 | `credentialNames`, `optionalCredentialNames` | Las credenciales que pide una biblioteca; `PUT …/credentials` rechaza cualquier otro nombre |
-| `settingsSchema` | Un esquema Zod estricto de los ajustes de una biblioteca, con sus valores predeterminados |
+| `settingsSchema` | Un esquema Zod estricto de los ajustes de una biblioteca, con sus valores predeterminados. Viajan en el bloque, junto al identificador de la biblioteca, y `GET /v1/providers/{provider}` los publica como el JSON Schema del bloque |
 | `maxPageSize` | La página más grande que lista en una llamada; 1000 por defecto |
 
 ## Pasos
@@ -51,6 +52,8 @@ Cada módulo declara además:
        public readonly name = "example-store";
 
        public readonly title = "Example store";
+
+       public readonly terms: ProviderTerms = { block: "example_store", library: "bucket", file: "key" };
 
        public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["attachments", "listing"]);
 
@@ -81,7 +84,7 @@ Cada módulo declara además:
 4. Incluya la clase en `MODULES` de `src/modules/providers/providers.module.ts`.
 5. Añada su nombre a `PROVIDER_NAMES` en `src/config/schemas/providers.schema.ts`. `PROVIDERS` solo acepta los nombres de esa lista, y el valor predeterminado activa todos los que contiene.
 6. Pruébelo con la batería común. `tests/support/provider-harness.ts` exporta `objectStoreContract`, la batería que supera todo almacén de objetos: abre la biblioteca, escribe, lee, describe y borra un archivo con sus adjuntos, responde `404` ante un archivo que no existe, firma direcciones que sirven el contenido cuando puede y acepta una subida directa con el permiso cuando puede. Añada un `describe` a `tests/providers/object-stores.spec.ts` que construya su módulo con `testConfig()` y `testCalls()` y una biblioteca en un servidor real o en un simulador, como hacen los demás módulos.
-7. Documente sus ajustes, credenciales y límites en el README y en `docs/api/openapi.yaml` si sus capacidades cambian lo que responde la API, y ejecute las comprobaciones de `CONTRIBUTING.md`: `npm run lint`, `npm run typecheck`, `node tools/validate-contracts.mjs` y `npx vitest run`.
+7. Documente su bloque, ajustes, credenciales y límites en el README, añada los esquemas de su bloque a `docs/api/openapi.yaml`, y ejecute las comprobaciones de `CONTRIBUTING.md`: `npm run lint`, `npm run typecheck`, `node tools/validate-contracts.mjs` y `npx vitest run`.
 
 Un módulo que se distribuye pero no figura en `PROVIDERS` no se carga: no se puede registrar ninguna biblioteca suya, y las que ya existen responden `422 provider_not_available`.
 

@@ -79,7 +79,7 @@ docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
 | `--entrypoint node api dist/main.keys.js` | Runs the `keys` command of the image instead of the API |
 | `--id admin` | The name of the key: letters, digits, `_` and `-`, up to 64. It becomes part of the key and names who made each request in the audit log |
 | `--scopes …` | What the key may do. These seven scopes allow every call of the guides |
-| `--libraries <list>` | Optional: the libraries the key may see, such as `local:media,s3:media-example`; `*`, every library, by default |
+| `--libraries <list>` | Optional: the keys of the libraries the service key may see, such as `media,course-videos`; `*`, every library, by default |
 | `--expires <date>` | Optional: an ISO 8601 date after which the key stops working |
 
 The command prints two things:

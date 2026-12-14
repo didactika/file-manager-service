@@ -16,8 +16,8 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 `POST /v1/libraries/{library}/files/upload` crea el archivo y recibe su contenido en la misma petición `multipart/form-data`, con cualquier módulo: el contenido pasa por el servicio, que lo reenvía según llega y nunca lo guarda. Es la forma más sencilla cuando el cliente es un formulario, Postman o un script que no habla TUS.
 
 ```bash
-curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream:100001/files/upload \
-  -F name="Lesson 01" -F languages=es,en -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
+curl -H "$AUTH" -X POST $FM/v1/libraries/example-library/files/upload \
+  -F name="Lesson 01" -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
   -F file=@lesson-01.mp4
 ```
 
@@ -27,7 +27,6 @@ curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream:100001/files/upload \
 | `name` | No | El nombre del archivo; si falta, el nombre del archivo enviado |
 | `media_type` | No | Su tipo de medio; si falta, el que el cliente declaró para `file` |
 | `folder` | No | Una ruta de carpeta como `courses/2026` |
-| `languages` | No | Etiquetas BCP 47, la principal primero, separadas por comas o enviadas como varios campos |
 | `metadata` | No | Un objeto JSON de hasta 64 pares de texto, 4 KiB en total |
 
 La respuesta es `201` con `{ "file": … }` cuando el contenido ya está en el proveedor: `available`, o `pending` mientras el proveedor aún lo procesa, como hace Bunny Stream mientras codifica (véase el paso 3). No hay que calcular nada antes, ni siquiera el tamaño.
@@ -44,9 +43,9 @@ Las demás formas, más abajo, envían el contenido directamente al proveedor y 
 ## 1. Pedir el archivo
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3:media-example/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/course-videos/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
-  "folder": "courses/2026", "languages": ["es"], "metadata": { "unit": "01" }
+  "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
 ```
 
@@ -56,7 +55,6 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3:
 | `media_type` | Sí | Su tipo de medio, como `video/mp4` o `application/pdf`. Las subidas firmadas exigen el mismo `content-type` |
 | `size_bytes` | No | Su tamaño, cuando se conoce. Permite al servicio rechazar en el acto lo que es demasiado grande |
 | `folder` | No | Una ruta de carpeta como `courses/2026`; se crea si es nueva |
-| `languages` | No | Etiquetas BCP 47, la principal primero |
 | `metadata` | No | Hasta 64 pares de texto, 4 KiB en total |
 | `source_url` | No | Copiar el contenido desde esta dirección en lugar de subirlo (la cuarta forma, más abajo) |
 
@@ -157,7 +155,7 @@ Si la subida se corta antes de terminar, el archivo se queda en `pending` y la m
 Cuando el contenido ya está en la web, indique `source_url` en lugar de subirlo:
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/bunny-stream:100001/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/example-library/files -d '{
   "name": "Lesson 02", "media_type": "video/mp4", "folder": "courses/2026",
   "source_url": "https://archive.example.org/media/lesson-02.mp4"
 }'
@@ -188,8 +186,8 @@ La comprobación del servicio se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 
 
 | Respuesta | Causa | Qué hacer |
 |---|---|---|
-| `400 invalid_request` | Un campo no sigue el contrato: un tipo de medio, una carpeta con `..`, un idioma repetido, demasiados metadatos | `detail` nombra el campo |
-| `404 not_found` | La biblioteca no está registrada, o la credencial no puede verla | Compruebe el nombre y las bibliotecas de la credencial |
+| `400 invalid_request` | Un campo no sigue el contrato: un tipo de medio, una carpeta con `..`, demasiados metadatos, o un campo que el cuerpo no tiene, como `languages` | `detail` nombra el campo |
+| `404 not_found` | La biblioteca no está registrada, o la credencial no puede verla | Compruebe la `key` y las bibliotecas de la credencial |
 | `422 upload_too_large` | `size_bytes` supera el límite del proveedor o de `PROXY_UPLOAD_MAX_BYTES` | Divida el contenido, o suba el límite de las subidas a través del servicio |
 | `422 provider_not_available` | El módulo de la biblioteca no está activado | Actívelo en `PROVIDERS` |
 | `501 not_supported` | `source_url` con un módulo que no puede copiar | Suba el contenido en su lugar |

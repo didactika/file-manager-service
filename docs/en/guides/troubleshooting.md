@@ -49,7 +49,7 @@ Three places answer most questions:
 | Symptom | Cause | What to do |
 |---|---|---|
 | `422 provider_not_available` | The module is not in `PROVIDERS` | Turn it on, restart the API and the worker |
-| `400 … settings.<name>` | A setting is unknown or of the wrong type | See [Providers](page:reference/providers) |
+| `400 … <block>.<name>`, such as `s3.region` | A setting of the block of the provider is unknown or of the wrong type | See [Providers](page:reference/providers) |
 | `502 provider_error` when setting credentials | The provider refused them or did not answer | Check the values, the region or endpoint, and the network from the service to the provider |
 | `422 secret_not_found` or `secret_store_not_configured` | A reference to a secret that is not mounted | Mount the file in `SECRETS_DIR` of the API and the worker |
 | Every call to one library answers `500` after the master key changed | Credentials written with the old key can no longer be decrypted | Put the old key back, or set the credentials of each library again |
@@ -107,7 +107,7 @@ Three places answer most questions:
 | Symptom | Cause | What to do |
 |---|---|---|
 | Notices answer `401 invalid_signature` | No `webhook_secret`, a different one at Bunny, another header, or a body changed by a proxy | See [Receive provider notices](page:guides/receive-provider-notices) |
-| Notices answer `404` | The external id in the address is not the library's | Use `/v1/providers/bunny-stream/webhooks/<external_id>` |
+| Notices answer `404` | The address does not end in the `key` of a Bunny Stream library | Use `/v1/providers/bunny-stream/webhooks/<key>` |
 | Notices arrive but nothing changes | The video is not a file the service knows, or the file was deleted | A synchronisation adopts unknown videos |
 
 ## Messages

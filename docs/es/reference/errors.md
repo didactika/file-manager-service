@@ -52,14 +52,15 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 
 | Estado | `code` | Significado | Reintentar | Qué hacer |
 |---|---|---|---|---|
-| 400 | `invalid_request` | Un cuerpo, una ruta o una consulta no se ajustan al contrato, contienen un campo que no figura en él, un `uuid` no es un uuid, un cursor no lo escribió el servicio, una biblioteca no está escrita como `<provider>:<external_id>`, el nombre de un ajuste o de una credencial es desconocido, falta una credencial obligatoria, o una clave saldría de una biblioteca local. `detail` nombra el primer problema | No | Corrija la llamada |
+| 400 | `invalid_request` | Un cuerpo, una ruta o una consulta no se ajustan al contrato, contienen un campo que no figura en él, un `uuid` no es un uuid, un cursor no lo escribió el servicio, la `key` de una biblioteca nueva no sigue su formato, el bloque de un proveedor falta, es de otro proveedor o contiene un ajuste desconocido, el nombre de una credencial es desconocido, falta una credencial obligatoria, o una clave saldría de una biblioteca local. `detail` nombra el primer problema | No | Corrija la llamada |
 | 401 | `unauthorized` | No hay credencial, o la que hay es desconocida, incorrecta, ha caducado o está desactivada | No | Compruebe la clave o el token, y el archivo de claves |
 | 401 | `invalid_signature` | Un aviso de un proveedor cuya firma no corresponde a su cuerpo | No | Compruebe el `webhook_secret` de la biblioteca y la cabecera |
 | 403 | `insufficient_scope` | A la credencial le falta el ámbito de la ruta, que nombra `detail` | No | Use una credencial con ese ámbito |
 | 403 | `forbidden` | Rechazada por el framework antes de llegar al servicio | No | Compruebe la llamada |
 | 404 | `not_found` | La biblioteca, el archivo, la carpeta, el adjunto, la variante, el permiso, la tarea, la subida o el contenido no existen, o la credencial no puede verlos; también una ruta desconocida | No | Compruebe el identificador y las bibliotecas de la credencial |
 | 405 | `method_not_allowed` | La ruta no admite ese método | No | Use el método del contrato |
-| 409 | `library_exists` | La biblioteca ya está registrada | No | Cámbiela con `PATCH` |
+| 409 | `library_exists` | Ese bucket, contenedor, zona, carpeta o biblioteca de vídeo del proveedor ya está registrado | No | Cámbiela con `PATCH` |
+| 409 | `library_key_taken` | Otra biblioteca tiene la `key` indicada, o todas las que da el nombre están ocupadas | No | Elija otra `key` |
 | 409 | `file_not_available` | Un permiso de lectura para un archivo cuyo contenido no ha llegado | Sí, más tarde | Espere a `file_available` |
 | 409 | `file_already_available` | Una subida a través del servicio para un archivo cuyo contenido ya había llegado | No | Cree un archivo nuevo para un contenido nuevo |
 | 409 | `folder_not_empty` | Una carpeta que todavía contiene archivos, directamente o por debajo | No | Mueva o borre antes sus archivos |
@@ -80,9 +81,10 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 422 | `secret_not_found` | No hay ningún archivo con ese nombre en `SECRETS_DIR` | No | Créelo |
 | 422 | `library_not_found_at_provider` | Google Cloud Storage o Azure: el bucket o el contenedor no existe, o las credenciales no pueden verlo | No | Compruebe el nombre y los permisos |
 | 422 | `credentials_invalid` | Google Cloud Storage: `service_account_json` no es una clave JSON de una cuenta de servicio | No | Entregue la clave entera |
-| 422 | `bunny_account_not_configured` | Una ruta bajo `/v1/bunny` sin `BUNNY_ACCOUNT_KEY` | No | Ponga `BUNNY_ACCOUNT_KEY` |
+| 422 | `bunny_account_not_configured` | Una ruta de Bunny bajo `/v1/providers` sin `BUNNY_ACCOUNT_KEY` | No | Ponga `BUNNY_ACCOUNT_KEY` |
 | 422 | `bunny_name_rejected` | Bunny rechazó el nombre de una biblioteca de vídeo o zona de almacenamiento nueva | No | Elija otro nombre |
-| 422 | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` a la que se pide leer | No | Fije `cdn_hostname` |
+| 422 | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` a la que se pide leer | No | Fije `cdn_hostname` en su bloque `bunny_stream` |
+| 422 | `library_place_fixed` | Un cambio de una biblioteca cuyo bloque nombra otro bucket, contenedor, zona, carpeta o biblioteca de vídeo | No | Registre otra biblioteca |
 | 422 | `attachment_too_large` | Un adjunto de más de 5 MiB una vez decodificado | No | Redúzcalo |
 | 422 | `attachment_kind_not_supported` | Bunny Stream y un adjunto de un tipo distinto de `caption` | No | Use `caption`, u otra biblioteca |
 | 429 | `rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en la ruta | Sí | Espere y vuelva a intentarlo |

@@ -25,29 +25,54 @@ curl -H "$AUTH" $FM/v1/providers
 
 ```json
 {
-  "items": [
-    { "provider": "azure-blob", "title": "Azure Blob Storage", "capabilities": ["direct_upload", "signed_urls", "attachments", "batch_delete", "listing"], "credentials": ["account_name", "account_key"] },
-    { "provider": "local", "title": "Local disk", "capabilities": ["attachments", "batch_delete", "listing"], "credentials": [] }
-  ]
+  "data": [
+    {
+      "provider": "local",
+      "title": "Local disk",
+      "block": "local",
+      "capabilities": ["attachments", "batch_delete", "listing"],
+      "library": {
+        "identifier": "directory",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "directory": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^\\s/\\\\]+$" },
+            "prefix": { "type": "string", "maxLength": 255 }
+          },
+          "required": ["directory"],
+          "additionalProperties": false
+        }
+      },
+      "file": { "identifier": "path" },
+      "credentials": []
+    }
+  ],
+  "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
+  "_links": {
+    "self": { "href": "http://localhost:3000/v1/providers?page=1&limit=50" },
+    "first": { "href": "http://localhost:3000/v1/providers?page=1&limit=50" },
+    "last": { "href": "http://localhost:3000/v1/providers?page=1&limit=50" }
+  }
 }
 ```
 
-The answer lists every module turned on in `PROVIDERS`, in name order; the list above is shortened. The local module has no credentials and no `direct_upload`: its content goes through the service.
+The answer is a page of every module turned on in `PROVIDERS`, in name order; the one above is shortened to the local module. Each module says the name of its block, the field that says where a library is at the provider (`directory` here) and the JSON Schema of that block: what a library of it is registered with in the next step. The local module has no credentials and no `direct_upload`: its content goes through the service.
 
 ## 2. Register a library
 
 ```bash
 curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d '{
-  "provider": "local", "external_id": "media", "name": "Media"
+  "key": "media", "provider": "local", "name": "Media",
+  "local": { "directory": "media" }
 }'
 ```
 
 ```json
 {
-  "provider": "local",
-  "external_id": "media",
+  "key": "media",
   "name": "Media",
-  "settings": {},
+  "provider": "local",
+  "local": { "directory": "media" },
   "capabilities": ["attachments", "batch_delete", "listing"],
   "credentials": { "fields": [] },
   "created_at": "2026-12-11T08:00:00.000Z",
@@ -55,14 +80,14 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d 
 }
 ```
 
-The answer is `201 Created`. The library is now `local:media` in every route: a directory `media` under `LOCAL_STORAGE_ROOT`, created at once. With events on, `file-manager.library_registered` is published.
+The answer is `201 Created`. `key` is the name of the library in every route from now on, and never changes; without one, the library gets the key its name gives. `local` is the block of the provider: `directory` is a directory `media` under `LOCAL_STORAGE_ROOT`, created at once. With events on, `file-manager.library_registered` is published.
 
 ## 3. Create a file
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/local:media/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/media/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
-  "folder": "courses/2026", "languages": ["es"], "metadata": { "unit": "01" }
+  "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
 ```
 
@@ -70,17 +95,15 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/loc
 {
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "local", "external_id": "media" },
+    "library": { "key": "media", "provider": "local" },
     "folder": "courses/2026",
     "name": "lesson-01.mp4",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "duration_seconds": null,
-    "languages": ["es"],
     "status": "pending",
     "metadata": { "unit": "01" },
     "sha256": null,
-    "provider": {},
+    "local": { "path": "files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content" },
     "created_at": "2026-12-11T08:58:00.000Z",
     "updated_at": "2026-12-11T08:58:00.000Z"
   },
@@ -123,17 +146,15 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "provider": "local", "external_id": "media" },
+  "library": { "key": "media", "provider": "local" },
   "folder": "courses/2026",
   "name": "lesson-01.mp4",
   "media_type": "video/mp4",
   "size_bytes": 734003200,
-  "duration_seconds": null,
-  "languages": ["es"],
   "status": "available",
   "metadata": { "unit": "01" },
   "sha256": null,
-  "provider": {},
+  "local": { "path": "files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content" },
   "created_at": "2026-12-11T08:58:00.000Z",
   "updated_at": "2026-12-11T08:58:04.000Z",
   "renditions": [
@@ -177,7 +198,7 @@ The local module cannot sign an address, so the service streams the content itse
 |---|---|---|
 | `401 unauthorized` | The key is wrong, or the keys file was refused | Check the key, and that every entry of the keys file has `libraries` |
 | `403 insufficient_scope` | The key lacks the scope of the route; `detail` names it | Use a key with that scope |
-| `404 not_found` on the library | The library is not registered, or the key may not see it | Check the name `<provider>:<external_id>` and the `libraries` of the key |
+| `404 not_found` on the library | The library is not registered, or the key may not see it | Check the `key` of the library with `GET /v1/libraries`, and the `libraries` of the service key |
 | `409 library_exists` | The library was already registered | Use it as it is |
 | `422 provider_not_available` | The module is not in `PROVIDERS` | Turn it on and restart the API and the worker |
 | `404 not_found` on the upload | The token was used already, or the upload grant expired | Create the file again |

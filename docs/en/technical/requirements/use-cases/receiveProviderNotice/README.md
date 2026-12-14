@@ -47,7 +47,7 @@ Some providers, such as a video library that encodes what it receives, send a no
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Posts a notice to `POST /v1/providers/{provider}/webhooks/{library}`, with no key of the service. | Opens the library named by the provider and the external id, and requires the capability `webhooks`. |
+| 1 | Posts a notice to `POST /v1/providers/{provider}/webhooks/{library}`, with no key of the service. | Opens the library by the `key` in the address, checks that it is a library of the provider named there, and requires the capability `webhooks`. |
 | 2 |  | Has the module check the signature of the raw body with the secret of the library and read which file the notice names. |
 | 3 |  | Queues one `PROVIDER_NOTIFICATION` job for that library and file, and answers `202`. |
 | 4 |  | The worker finds the file by its place at the provider, reads its state there and applies it: `file_available` when the content became ready, `file_updated` when its size or duration changed, `file_deleted` when an available file is gone. |

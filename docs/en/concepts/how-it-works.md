@@ -20,7 +20,7 @@ other system ──(7) GET /v1/content/{token} ──► api ──302──► 
 
 ### 1. Creation
 
-A client with `files:write` sends `POST /v1/libraries/{library}/files` with the name and media type of the file, and optionally its size, folder, languages and metadata. The `api`:
+A client with `files:write` sends `POST /v1/libraries/{library}/files` with the name and media type of the file, and optionally its size, folder and metadata. The `api`:
 
 1. opens the library: reads its row, picks its provider module and decrypts its credentials, for this call only;
 2. asks the provider to *reserve* the file: an object store computes the key `files/<uuid>/content` under the prefix of the library; Bunny Stream creates an empty video;
@@ -55,7 +55,7 @@ A client with `grants:create` asks for a read grant of the file, or a service se
 
 ### 5. Changes
 
-`PATCH /v1/files/{uuid}` changes the name, folder, languages or metadata, and publishes `file_updated` with only the fields that changed; nothing is published when nothing changed. Attachments are written and removed with their own routes and publish `attachment_stored` and `attachment_removed`.
+`PATCH /v1/files/{uuid}` changes the name, folder or metadata, and publishes `file_updated` with only the fields that changed; nothing is published when nothing changed. Attachments are written and removed with their own routes and publish `attachment_stored` and `attachment_removed`.
 
 ### 6. Deletion
 
@@ -101,7 +101,7 @@ The same job, such as the check of one file or the notice of one video, is never
 | `library_registered`, `library_updated`, `library_removed` | A library is registered, renamed or removed |
 | `file_created` | A file exists; its content has not arrived |
 | `file_available` | Its content is at the provider and can be read |
-| `file_updated` | Its name, folder, languages, metadata, size or duration changed; only what changed |
+| `file_updated` | Its name, folder, metadata, size or duration changed; only what changed |
 | `file_deleted` | It was deleted, through the API or because the provider no longer has it |
 | `attachment_stored`, `attachment_removed` | An attachment was stored or replaced, or removed |
 | `library_synchronised` | A synchronisation finished |

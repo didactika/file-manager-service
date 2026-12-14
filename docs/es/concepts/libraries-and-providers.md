@@ -10,14 +10,28 @@ El servicio guarda los archivos en *proveedores*, los servicios de almacenamient
 
 Una *biblioteca* es un contenedor de archivos en un proveedor: un bucket de S3 o de Google Cloud Storage, un contenedor de Azure, una zona de almacenamiento de Bunny Storage, una biblioteca de vídeos de Bunny Stream, una carpeta de un servidor WebDAV o un directorio del disco local. Primero existe en el proveedor; después el servicio la *registra*.
 
-Una biblioteca se nombra en todas partes como `<provider>:<external_id>`:
+Una biblioteca se conoce en todas partes por su `key`: un nombre corto de 2 a 63 letras minúsculas, cifras y guiones, con una letra o una cifra en los dos extremos. Se elige cuando se registra la biblioteca y no cambia nunca; una biblioteca registrada sin ella recibe la que da su nombre, de modo que «Course videos» pasa a ser `course-videos`. Las rutas, los eventos y las listas de bibliotecas de las claves y los tokens nombran una biblioteca por su `key`, sea cual sea su proveedor.
 
-| Parte | Significado | Ejemplo |
+Una biblioteca tiene dos clases de campos:
+
+| Campos | Significado | Ejemplo |
 |---|---|---|
-| `provider` | El nombre del módulo | `s3` |
-| `external_id` | El identificador que el proveedor da a la biblioteca: sin espacios ni barras, como máximo 255 caracteres | `media-example` |
+| `key`, `name`, `provider` | Lo que comparten todos los proveedores: la `key`, un nombre para las personas y el nombre del módulo | `media`, `Media`, `s3` |
+| El bloque del proveedor | Lo que es propio del proveedor, bajo el nombre del proveedor y con sus palabras: dónde está la biblioteca allí y los *ajustes* de su módulo | `"s3": { "bucket": "media-example", "region": "eu-west-1" }` |
 
-Así, `s3:media-example` es el bucket `media-example` al que se llega a través del módulo de S3, y `bunny-stream:100001` la biblioteca de vídeos `100001` de Bunny Stream. Cada biblioteca tiene además un nombre para las personas y unos *ajustes*: las opciones de su módulo, como la región de un bucket o un prefijo bajo el que se escribe cada clave. Los ajustes se comprueban contra el módulo cuando se escriben; un ajuste desconocido se rechaza.
+Así, la biblioteca `media` puede ser el bucket `media-example` al que se llega a través del módulo de S3, y `course-videos` la biblioteca de vídeos `100001` de Bunny Stream, que lo dice en `"bunny_stream": { "library_id": "100001" }`. Cada módulo tiene su bloque y su palabra para el lugar donde está una biblioteca:
+
+| Módulo | Bloque | Dónde está la biblioteca |
+|---|---|---|
+| `local` | `local` | `directory` |
+| `s3` | `s3` | `bucket` |
+| `gcs` | `gcs` | `bucket` |
+| `azure-blob` | `azure_blob` | `container` |
+| `webdav` | `webdav` | `base_path` |
+| `bunny-storage` | `bunny_storage` | `storage_zone` |
+| `bunny-stream` | `bunny_stream` | `library_id` |
+
+El resto del bloque son los ajustes del módulo, como la región de un bucket o un prefijo bajo el que se escribe cada clave. Se comprueban contra el módulo cuando se escriben; un ajuste desconocido se rechaza. El lugar donde está una biblioteca en su proveedor no cambia nunca: otro lugar es otra biblioteca. Un cliente que solo gestiona archivos puede ignorar el bloque; pasar a otro proveedor es registrar otra biblioteca, y las rutas siguen siendo las mismas.
 
 Eliminar una biblioteca (`DELETE /v1/libraries/{library}`) elimina del servicio la biblioteca, sus credenciales y los registros de sus archivos, adjuntos y permisos. El contenido del proveedor no se toca.
 
@@ -37,7 +51,7 @@ Un *módulo de proveedor* es la parte del servicio que habla con un proveedor. T
 | `copy_from_url` | El propio proveedor descarga el contenido desde una dirección |
 | `listing` | La biblioteca se puede listar, lo que necesita una sincronización |
 
-Una operación que el módulo de una biblioteca no puede hacer responde `501 not_supported`, y `detail` nombra la capacidad. `GET /v1/providers` enumera los módulos de un despliegue con sus capacidades y las credenciales que piden.
+Una operación que el módulo de una biblioteca no puede hacer responde `501 not_supported`, y `detail` nombra la capacidad. `GET /v1/providers` enumera los módulos de un despliegue, y `GET /v1/providers/{provider}` describe uno: sus capacidades, el nombre de su bloque, el campo que dice dónde están una biblioteca y un archivo en el proveedor, el JSON Schema del bloque con el que se registra una biblioteca y las credenciales que admite. Un cliente puede construir un registro a partir de esa respuesta sin conocer el proveedor de antemano.
 
 | Módulo | `direct_upload` | `resumable_upload` | `signed_urls` | `renditions` | `attachments` | `webhooks` | `batch_delete` | `copy_from_url` | `listing` |
 |---|---|---|---|---|---|---|---|---|---|
@@ -55,7 +69,7 @@ Un despliegue activa los módulos con `PROVIDERS`; por defecto, los siete. Un m�
 
 ### Qué hace cada módulo
 
-**`local`**, *Disco local*. Un directorio por biblioteca bajo `LOCAL_STORAGE_ROOT`; el id externo debe ser un nombre de directorio sin más. No necesita credenciales, y el directorio se crea cuando se registra la biblioteca. Un disco no puede firmar una dirección, así que el contenido pasa por el servicio en ambos sentidos. Las escrituras van primero a un archivo temporal y se renombran cuando están completas, de modo que una subida cortada no deja nada a medio escribir. Sirve para pruebas y para instalaciones en una sola máquina; todos los procesos que leen o escriben la biblioteca (la API y el `worker`) deben ver el mismo directorio.
+**`local`**, *Disco local*. Un directorio por biblioteca bajo `LOCAL_STORAGE_ROOT`; `local.directory` debe ser un nombre de directorio sin más. No necesita credenciales, y el directorio se crea cuando se registra la biblioteca. Un disco no puede firmar una dirección, así que el contenido pasa por el servicio en ambos sentidos. Las escrituras van primero a un archivo temporal y se renombran cuando están completas, de modo que una subida cortada no deja nada a medio escribir. Sirve para pruebas y para instalaciones en una sola máquina; todos los procesos que leen o escriben la biblioteca (la API y el `worker`) deben ver el mismo directorio.
 
 **`s3`**, *S3 y almacenes de objetos compatibles*: Amazon S3 y cualquier almacén que hable su API, como MinIO, Cloudflare R2, Wasabi o SeaweedFS. La biblioteca es un bucket; `endpoint` indica el almacén cuando no es Amazon, y `force_path_style` escribe el bucket en la ruta en lugar de en el nombre del host, algo que necesitan muchos almacenes compatibles. Las subidas son direcciones `PUT` firmadas y las lecturas direcciones `GET` firmadas, así que ningún byte pasa por el servicio. Una subida firmada lleva como máximo 5 GiB. Los borrados envían 1000 claves por llamada.
 
@@ -67,7 +81,7 @@ Un despliegue activa los módulos con `PROVIDERS`; por defecto, los siete. Un m�
 
 **`bunny-storage`**, *Bunny Storage*. La biblioteca es una zona de almacenamiento y la credencial es su contraseña; `storage_endpoint` es la dirección de la región de la zona. El almacén no puede firmar una subida, así que las subidas pasan por el servicio. Las lecturas redirigen a una dirección firmada de la pull zone de la zona cuando están fijados tanto el ajuste `pull_zone_url` como la credencial `token_key` (la clave de autenticación por token de la pull zone); si no, las lecturas también pasan por el servicio. El almacén da una suma de comprobación de cada objeto, que pasa a ser el `sha256` del archivo.
 
-**`bunny-stream`**, *Bunny Stream*, un proveedor de vídeos. La biblioteca es una biblioteca de vídeos y la credencial es su clave de API. Crear un archivo crea un vídeo; el cliente lo sube con TUS directamente a Bunny, con una firma que caduca; Bunny también puede descargar un vídeo desde una dirección. Bunny codifica cada vídeo: un archivo pasa a `available` cuando termina la codificación, y el estado propio de Bunny, las resoluciones y si existen copias MP4 se muestran en el bloque `provider` del archivo. Cuando la biblioteca guarda copias MP4, estas son variantes llamadas `play_<resolution>`, como `play_720p`. Las lecturas van a la red de distribución que indica `cdn_hostname`, firmadas con `token_key` cuando está fijada. Su único tipo de adjunto es `caption`: un subtítulo se sube a Bunny con la clave como código de idioma. Los avisos de Bunny se comprueban con un HMAC del cuerpo, usando la credencial `webhook_secret`. En Bunny no existen las carpetas: la carpeta de un archivo solo vive en el servicio, y los archivos adoptados por una sincronización no tienen ninguna.
+**`bunny-stream`**, *Bunny Stream*, un proveedor de vídeos. La biblioteca es una biblioteca de vídeos y la credencial es su clave de API. Crear un archivo crea un vídeo; el cliente lo sube con TUS directamente a Bunny, con una firma que caduca; Bunny también puede descargar un vídeo desde una dirección. Bunny codifica cada vídeo: un archivo pasa a `available` cuando termina la codificación, y el estado propio de Bunny, las resoluciones y si existen copias MP4 se muestran en el bloque `bunny_stream` del archivo, con el `video_id` que Bunny da al vídeo. Cuando la biblioteca guarda copias MP4, estas son variantes llamadas `play_<resolution>`, como `play_720p`. Las lecturas van a la red de distribución que indica `cdn_hostname`, firmadas con `token_key` cuando está fijada. Su único tipo de adjunto es `caption`: un subtítulo se sube a Bunny con la clave como código de idioma. Los avisos de Bunny se comprueban con un HMAC del cuerpo, usando la credencial `webhook_secret`. En Bunny no existen las carpetas: la carpeta de un archivo solo vive en el servicio, y los archivos adoptados por una sincronización no tienen ninguna.
 
 [Proveedores](page:reference/providers) enumera los ajustes, las credenciales y los límites de cada módulo.
 

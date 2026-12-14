@@ -11,22 +11,23 @@ A *file* is the record the service keeps of one piece of content at a provider: 
 | Field | Meaning |
 |---|---|
 | `uuid` | The identifier of the file, given by the service |
-| `library` | The library, as `provider` and `external_id` |
+| `library` | The library, as its `key` and its `provider` |
 | `folder` | Its folder inside the library, such as `courses/2026`, or `null` |
 | `name` | Its name for people, at most 1024 characters |
 | `media_type` | The media type of the content, such as `video/mp4` |
 | `size_bytes` | The size, as given when it was created and then as the provider tells it; `null` while unknown |
-| `duration_seconds` | The duration, when the provider tells it (Bunny Stream); `null` otherwise |
-| `languages` | The languages of the content, BCP 47 tags, the main one first, at most 16 and without repeats; empty when unknown |
 | `status` | `pending` or `available` |
 | `metadata` | Up to 64 pairs of a key and a text value, 4 KiB in total. Keys use letters, digits, `_`, `.`, `:` and `-`, up to 128 characters; values up to 1024 |
 | `sha256` | The fingerprint of the content, when the provider gives one (Bunny Storage); `null` otherwise |
-| `provider` | Whatever the module wants to show, such as Bunny's status and resolutions. A client may ignore it |
+| `media` | Only for audio and video, once the provider has told something of it: `duration_seconds` (Bunny Stream). Absent otherwise |
+| The block of the provider | What is the provider's own, under the name of the provider: where the file is there (`bunny_stream.video_id`, `s3.key`, `gcs.object`, `azure_blob.blob`, `path` for the others) and whatever else the module shows, such as Bunny's status and resolutions. A client may ignore it |
 | `created_at`, `updated_at` | When it was created and last changed |
 | `renditions` | Only with `include=renditions`: the versions the provider offers, read from the provider at that moment |
 | `attachments` | Only with `include=attachments`: the sheets of its attachments |
 
 No internal database identifier is ever returned; every identifier that is a uuid is called `uuid`.
+
+A file has no language of its own: what a video or a document is in is the business of whoever uses it, and goes in `metadata` if it must be kept. `languages` is refused in a new file and in a change. An attachment does have a `language`, which is how a provider tells one caption track from another.
 
 ## Three ways for the content to arrive
 
@@ -79,7 +80,7 @@ A `pending` file is never taken for deleted because the provider does not have i
 
 ## Changing a file
 
-`PATCH /v1/files/{uuid}` changes `name`, `folder`, `languages` and `metadata`. `metadata` is replaced whole, not merged. Moving a file to another folder is changing its `folder`; `null` moves it to the root of the library. The folder is created in the service when it is new; at the provider nothing moves, because the folder of a file lives only in the service. `file_updated` is published with only the fields that really changed, each with its whole new value.
+`PATCH /v1/files/{uuid}` changes `name`, `folder` and `metadata`. `metadata` is replaced whole, not merged. Moving a file to another folder is changing its `folder`; `null` moves it to the root of the library. The folder is created in the service when it is new; at the provider nothing moves, because the folder of a file lives only in the service. `file_updated` is published with only the fields that really changed, each with its whole new value.
 
 Batches change or delete up to 10,000 files in one call; up to 100 are done inside the call and more become a task. [Organise files](page:guides/organise-files) shows them.
 
@@ -100,7 +101,7 @@ A file also disappears without a call when its provider no longer has it: a refr
 | Event | Published when | It carries |
 |---|---|---|
 | `file_imported` | A synchronisation finds a file that was already at the provider | The sheet with its `status`, and the renditions and attachments when it is `available` |
-| `file_created` | A file is created through the API | The sheet of the file: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| `file_created` | A file is created through the API | The sheet of the file: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `metadata`, and `media` once the provider has told it |
 | `file_available` | The content is at the provider and can be read | The sheet, up to 16 renditions (`key`, `kind`, `has_audio`, `has_video`, `size_bytes`) and the attachments (`kind`, `key`, `language`, `origin`) |
 | `file_updated` | A change through the API, or a new size or duration from the provider for an available file | The `uuid` and `library` of the file and `changes`: only what changed, with its new value |
 | `file_deleted` | The file was deleted, through the API, a batch or because the provider no longer has it | The `uuid` and `library` of the file |

@@ -47,7 +47,7 @@ Algunos proveedores, como una biblioteca de vídeos que codifica lo que recibe, 
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Envía un aviso a `POST /v1/providers/{provider}/webhooks/{library}`, sin ninguna clave del servicio. | Abre la biblioteca nombrada por el proveedor y el identificador externo, y exige la capacidad `webhooks`. |
+| 1 | Envía un aviso a `POST /v1/providers/{provider}/webhooks/{library}`, sin ninguna clave del servicio. | Abre la biblioteca por la `key` de la dirección, comprueba que es una biblioteca del proveedor nombrado ahí, y exige la capacidad `webhooks`. |
 | 2 |  | Pide al módulo que compruebe la firma del cuerpo en bruto con el secreto de la biblioteca y que lea qué archivo nombra el aviso. |
 | 3 |  | Encola un trabajo `PROVIDER_NOTIFICATION` para esa biblioteca y ese archivo, y responde `202`. |
 | 4 |  | El trabajador busca el archivo por su lugar en el proveedor, lee allí su estado y lo aplica: `file_available` cuando el contenido quedó listo, `file_updated` cuando cambió su tamaño o su duración, `file_deleted` cuando un archivo disponible ya no está. |

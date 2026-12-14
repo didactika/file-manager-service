@@ -1,12 +1,12 @@
 ---
 title: Providers
-summary: One entry per provider module, with its capabilities, the external id of a library, its settings with defaults, its credentials, how uploads and reads travel, its limits and the variables that affect it.
+summary: One entry per provider module, with its capabilities, its block and what identifies a library and a file in it, its settings with defaults, its credentials, how uploads and reads travel, its limits and the variables that affect it.
 order: 50
 ---
 
 Each provider module of the service is listed here with everything a library of it needs. [Libraries and providers](page:concepts/libraries-and-providers) explains the model; [Register a library](page:guides/register-a-library) the calls. A module is available only when its name is in `PROVIDERS`.
 
-Every module is subject to `PROVIDER_MAX_CONCURRENCY`, `PROVIDER_MAX_ATTEMPTS` and, for HTTP calls of the WebDAV and Bunny modules, `PROVIDER_TIMEOUT_MS`. Settings are checked strictly: an unknown setting is refused. In the object stores, every key is written under `prefix`, when set, with the layout `files/<uuid>/content` and `files/<uuid>/attachments/<kind>/<key>`.
+Every module is subject to `PROVIDER_MAX_CONCURRENCY`, `PROVIDER_MAX_ATTEMPTS` and, for HTTP calls of the WebDAV and Bunny modules, `PROVIDER_TIMEOUT_MS`. What is of a provider travels in a block named after it and written in its words, in a library and in a file: where the library is, its settings, and where the file is. Settings are checked strictly: an unknown setting is refused. `GET /v1/providers/{provider}` gives the same as JSON, with the JSON Schema of the block. In the object stores, every key is written under `prefix`, when set, with the layout `files/<uuid>/content` and `files/<uuid>/attachments/<kind>/<key>`.
 
 ## Summary
 
@@ -27,7 +27,9 @@ The disk of the service, one directory per library under `LOCAL_STORAGE_ROOT`.
 | Item | Detail |
 |---|---|
 | Capabilities | `attachments`, `batch_delete`, `listing` |
-| `external_id` | A plain directory name: a letter or digit, then letters, digits, `.`, `_` and `-`, without `..` |
+| Block | `local`, in a library and in a file |
+| `directory` | Where the library is: a plain directory name, a letter or digit, then letters, digits, `.`, `_` and `-`, without `..` |
+| File | `path`: the path of the content inside the directory |
 | Settings | `prefix` (text, at most 255 characters, optional) |
 | Credentials | None |
 | Check | The directory is created when the library is registered |
@@ -45,7 +47,9 @@ Amazon S3 and any store that speaks its API, such as MinIO, Cloudflare R2, Wasab
 | Item | Detail |
 |---|---|
 | Capabilities | `direct_upload`, `signed_urls`, `attachments`, `batch_delete`, `listing` |
-| `external_id` | The bucket |
+| Block | `s3`, in a library and in a file |
+| `bucket` | Where the library is: the bucket |
+| File | `key`: the key of the object |
 | Settings | `region` (text, at most 64; `us-east-1`), `endpoint` (an `http` or `https` address of a store other than Amazon; optional), `force_path_style` (`true` writes the bucket in the path, as many compatible stores need; `false`), `prefix` (optional) |
 | Credentials | `access_key_id`, `secret_access_key`; optional `session_token` |
 | Check | A `HEAD` of the bucket |
@@ -61,7 +65,9 @@ Google Cloud Storage, with its own API.
 | Item | Detail |
 |---|---|
 | Capabilities | `direct_upload`, `signed_urls`, `attachments`, `batch_delete`, `listing` |
-| `external_id` | The bucket |
+| Block | `gcs`, in a library and in a file |
+| `bucket` | Where the library is: the bucket |
+| File | `object`: the name of the object |
 | Settings | `project_id` (text, at most 128; optional, the project of the key by default), `api_endpoint` (an address of another endpoint; optional), `emulator` (`true` only for a local emulator: no access token is asked of Google; `false`), `prefix` (optional) |
 | Credentials | `service_account_json`: the whole JSON key of a service account, with `client_email` and `private_key` |
 | Check | The bucket exists and the account can see it; otherwise `422 library_not_found_at_provider` |
@@ -78,7 +84,9 @@ Azure Blob Storage.
 | Item | Detail |
 |---|---|
 | Capabilities | `direct_upload`, `signed_urls`, `attachments`, `batch_delete`, `listing` |
-| `external_id` | The container |
+| Block | `azure_blob`, in a library and in a file |
+| `container` | Where the library is: the container |
+| File | `blob`: the name of the blob |
 | Settings | `endpoint` (the address of the account, for an emulator or another cloud; by default the public address of the account in Azure), `prefix` (optional) |
 | Credentials | `account_name`, `account_key` |
 | Check | The container exists and the credentials can see it; otherwise `422 library_not_found_at_provider` |
@@ -95,7 +103,9 @@ Any WebDAV server, such as Nextcloud, ownCloud, Apache, nginx or rclone.
 | Item | Detail |
 |---|---|
 | Capabilities | `attachments`, `listing` |
-| `external_id` | A folder under `base_url` |
+| Block | `webdav`, in a library and in a file |
+| `base_path` | Where the library is: a folder under `base_url` |
+| File | `path`: the path of the content inside the folder |
 | Settings | `base_url` (an `http` or `https` address; required), `prefix` (optional) |
 | Credentials | `username`, `password` (or an application password) |
 | Check | The folder is created if missing and read with `PROPFIND` |
@@ -111,7 +121,9 @@ Bunny Storage, a store of files.
 | Item | Detail |
 |---|---|
 | Capabilities | `signed_urls`, `attachments`, `listing` |
-| `external_id` | The storage zone |
+| Block | `bunny_storage`, in a library and in a file |
+| `storage_zone` | Where the library is: the storage zone |
+| File | `path`: the path of the content inside the zone |
 | Settings | `storage_endpoint` (the address of the storage API of the region of the zone; Bunny's main storage address by default), `pull_zone_url` (the address of the pull zone that serves the zone; optional), `prefix` (optional) |
 | Credentials | `password` (the password of the zone); optional `token_key` (the token authentication key of the pull zone) |
 | Check | A listing of the zone |
@@ -127,11 +139,13 @@ Bunny Stream, a provider of videos.
 | Item | Detail |
 |---|---|
 | Capabilities | `direct_upload`, `resumable_upload`, `signed_urls`, `renditions`, `attachments`, `webhooks`, `copy_from_url`, `listing` |
-| `external_id` | The video library number, such as `100001` |
+| Block | `bunny_stream`, in a library and in a file |
+| `library_id` | Where the library is: the video library number, such as `100001` |
+| File | `video_id`: the id Bunny gives the video |
 | Settings | `api_url` (the address of the API; Bunny's by default), `tus_url` (the address of TUS uploads; Bunny's by default), `cdn_hostname` (the host of the delivery network of the library, such as `vz-example-100.b-cdn.example.org`; required to read), `cdn_scheme` (`https` or `http`; `https`), `collection_id` (a collection new videos are put in, at most 64; optional), `webhook_signature_header` (the header of the signature of notices; `x-bunnystream-signature`) |
 | Credentials | `api_key` (the API key of the library); optional `token_key` (to sign addresses of the delivery network) and `webhook_secret` (to check notices) |
 | Check | A listing of one video |
-| Create | A video is created with the name of the file as its title, in `collection_id` when set. The file's `provider` block shows Bunny's `status`, `available_resolutions` and `mp4_fallback` |
+| Create | A video is created with the name of the file as its title, in `collection_id` when set. The `bunny_stream` block of the file shows its `video_id` and Bunny's `status`, `available_resolutions` and `mp4_fallback` |
 | Uploads | TUS to `tus_url` with the headers `AuthorizationSignature` (SHA-256 of the library, the API key, the expiry and the video), `AuthorizationExpire`, `VideoId` and `LibraryId` |
 | Copy | `source_url` asks Bunny to fetch the video |
 | Available | When Bunny finishes encoding (status 4). Statuses 5 and 6, failed, make the check retry and end in `notification_generated` |

@@ -20,7 +20,7 @@ other system ──(7) GET /v1/content/{token} ──► api ──302──► 
 
 ### 1. Creación
 
-Un cliente con `files:write` envía `POST /v1/libraries/{library}/files` con el nombre y el tipo de medio del archivo y, opcionalmente, su tamaño, carpeta, idiomas y metadatos. La `api`:
+Un cliente con `files:write` envía `POST /v1/libraries/{library}/files` con el nombre y el tipo de medio del archivo y, opcionalmente, su tamaño, carpeta y metadatos. La `api`:
 
 1. abre la biblioteca: lee su fila, elige su módulo de proveedor y descifra sus credenciales, solo para esta llamada;
 2. pide al proveedor que *reserve* el archivo: un almacén de objetos calcula la clave `files/<uuid>/content` bajo el prefijo de la biblioteca; Bunny Stream crea un vídeo vacío;
@@ -55,7 +55,7 @@ Un cliente con `grants:create` pide un permiso de lectura del archivo, o un serv
 
 ### 5. Cambios
 
-`PATCH /v1/files/{uuid}` cambia el nombre, la carpeta, los idiomas o los metadatos, y publica `file_updated` solo con los campos que han cambiado; no se publica nada cuando nada ha cambiado. Los adjuntos se escriben y se eliminan con sus propias rutas y publican `attachment_stored` y `attachment_removed`.
+`PATCH /v1/files/{uuid}` cambia el nombre, la carpeta o los metadatos, y publica `file_updated` solo con los campos que han cambiado; no se publica nada cuando nada ha cambiado. Los adjuntos se escriben y se eliminan con sus propias rutas y publican `attachment_stored` y `attachment_removed`.
 
 ### 6. Borrado
 
@@ -101,7 +101,7 @@ El mismo trabajo, como la comprobación de un archivo o el aviso de un vídeo, n
 | `library_registered`, `library_updated`, `library_removed` | Una biblioteca se registra, se renombra o se elimina |
 | `file_created` | Un archivo existe; su contenido no ha llegado |
 | `file_available` | Su contenido está en el proveedor y se puede leer |
-| `file_updated` | Cambió su nombre, carpeta, idiomas, metadatos, tamaño o duración; solo lo que cambió |
+| `file_updated` | Cambió su nombre, carpeta, metadatos, tamaño o duración; solo lo que cambió |
 | `file_deleted` | Se borró, a través de la API o porque el proveedor ya no lo tiene |
 | `attachment_stored`, `attachment_removed` | Un adjunto se guardó o se sustituyó, o se eliminó |
 | `library_synchronised` | Terminó una sincronización |

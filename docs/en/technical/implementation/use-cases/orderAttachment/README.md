@@ -19,8 +19,8 @@ Design: [README](../../../design/use-cases/orderAttachment/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| `OrderSubscriberService.takeAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts:150` | yes |
-| `OrderSubscriberService.queueAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts:183` | yes |
+| `OrderSubscriberService.takeAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts:151` | yes |
+| `OrderSubscriberService.queueAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts:184` | yes |
 | `StoreAttachmentRunner.run` | job runner | `src/modules/attachments/store-attachment.runner.ts:42` | yes |
 | `AttachmentReplacePolicy.decide` | rule | `src/modules/attachments/attachment-replace-policy.ts:24` | yes |
 | `AttachmentsService.storeForOrder` | service | `src/modules/attachments/attachments.service.ts:143` | yes |
@@ -30,9 +30,9 @@ Design: [README](../../../design/use-cases/orderAttachment/README.md)
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "keeps a caption a person wrote and replaces a generated one, as generated_only says" | step 3, A3, RN-017 | `tests/integration/orders.spec.ts:212` |
-| "stores when nothing is there, refuses an existing one with never and answers an invalid attachment at once" | main flow, A1, A3 | `tests/integration/orders.spec.ts:242` |
-| "acts as the key that signed the order and writes it in the audit log" | step 3 | `tests/integration/orders.spec.ts:261` |
-| "answers an order whose job ran out of attempts, once" | A6, RN-018 | `tests/integration/worker.spec.ts:223` |
+| "keeps a caption a person wrote and replaces a generated one, as generated_only says" | step 3, A3, RN-017 | `tests/integration/orders.spec.ts:214` |
+| "stores when nothing is there, refuses an existing one with never and answers an invalid attachment at once" | main flow, A1, A3 | `tests/integration/orders.spec.ts:244` |
+| "acts as the key that signed the order and writes it in the audit log" | step 3 | `tests/integration/orders.spec.ts:263` |
+| "answers an order whose job ran out of attempts, once" | A6, RN-018 | `tests/integration/worker.spec.ts:233` |
 | "turns replace into write conditions or a refusal" | step 3, RN-017 | `tests/unit/orders.spec.ts:22` |
 | "validates the orders and tells an invalid attachment from an order that cannot be answered" | A1, A2 | `tests/unit/orders.spec.ts:50` |

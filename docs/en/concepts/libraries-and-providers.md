@@ -10,14 +10,28 @@ The service keeps files at *providers*, the storage services that hold the conte
 
 A *library* is a container of files at a provider: a bucket of S3 or Google Cloud Storage, a container of Azure, a storage zone of Bunny Storage, a video library of Bunny Stream, a folder of a WebDAV server or a directory of the local disk. It exists at the provider first; the service *registers* it.
 
-A library is named everywhere as `<provider>:<external_id>`:
+A library is known everywhere by its `key`: a short name of 2 to 63 lower-case letters, digits and hyphens, with a letter or a digit at both ends. It is chosen when the library is registered and never changes; a library registered without one gets the key its name gives, so "Course videos" becomes `course-videos`. Routes, events and the library lists of keys and tokens name a library by its key, whatever its provider.
 
-| Part | Meaning | Example |
+A library has two kinds of fields:
+
+| Fields | Meaning | Example |
 |---|---|---|
-| `provider` | The name of the module | `s3` |
-| `external_id` | The identifier the provider gives the library: no spaces or slashes, at most 255 characters | `media-example` |
+| `key`, `name`, `provider` | What every provider shares: the key, a name for people and the name of the module | `media`, `Media`, `s3` |
+| The block of the provider | What is the provider's own, under the name of the provider and in its words: where the library is there, and the *settings* of its module | `"s3": { "bucket": "media-example", "region": "eu-west-1" }` |
 
-So `s3:media-example` is the bucket `media-example` reached through the S3 module, and `bunny-stream:100001` the video library `100001` of Bunny Stream. Each library also has a name for people and *settings*: the options of its module, such as the region of a bucket or a prefix under which every key is written. Settings are checked against the module when they are written; an unknown setting is refused.
+So the library `media` can be the bucket `media-example` reached through the S3 module, and `course-videos` the video library `100001` of Bunny Stream, which says so in `"bunny_stream": { "library_id": "100001" }`. Each module has its own block and its own word for where a library is:
+
+| Module | Block | Where the library is |
+|---|---|---|
+| `local` | `local` | `directory` |
+| `s3` | `s3` | `bucket` |
+| `gcs` | `gcs` | `bucket` |
+| `azure-blob` | `azure_blob` | `container` |
+| `webdav` | `webdav` | `base_path` |
+| `bunny-storage` | `bunny_storage` | `storage_zone` |
+| `bunny-stream` | `bunny_stream` | `library_id` |
+
+The rest of the block are the settings of the module, such as the region of a bucket or a prefix under which every key is written. They are checked against the module when they are written; an unknown setting is refused. Where a library is at its provider never changes: another place is another library. A client that only manages files can ignore the block; moving to another provider is registering another library, and the routes stay the same.
 
 Removing a library (`DELETE /v1/libraries/{library}`) removes from the service the library, its credentials and the records of its files, attachments and grants. The content at the provider is not touched.
 
@@ -37,7 +51,7 @@ A *provider module* is the part of the service that speaks to one provider. Ever
 | `copy_from_url` | The provider fetches the content from an address itself |
 | `listing` | The library can be listed, which a synchronisation needs |
 
-An operation the module of a library cannot do answers `501 not_supported`, and `detail` names the capability. `GET /v1/providers` lists the modules of a deployment with their capabilities and the credentials they ask for.
+An operation the module of a library cannot do answers `501 not_supported`, and `detail` names the capability. `GET /v1/providers` lists the modules of a deployment, and `GET /v1/providers/{provider}` describes one: its capabilities, the name of its block, the field that says where a library and a file are at the provider, the JSON Schema of the block a library is registered with, and the credentials it takes. A client can build a registration from that answer without knowing the provider beforehand.
 
 | Module | `direct_upload` | `resumable_upload` | `signed_urls` | `renditions` | `attachments` | `webhooks` | `batch_delete` | `copy_from_url` | `listing` |
 |---|---|---|---|---|---|---|---|---|---|
@@ -55,7 +69,7 @@ A deployment turns modules on with `PROVIDERS`; all seven by default. A module t
 
 ### What each module does
 
-**`local`**, *Local disk*. One directory per library under `LOCAL_STORAGE_ROOT`; the external id must be a plain directory name. It needs no credential, and the directory is created when the library is registered. A disk cannot sign an address, so the content goes through the service both ways. Writes go to a temporary file first and are renamed when complete, so a cut upload leaves nothing half written. It serves tests and installations on one machine; every process that reads or writes the library (the API and the worker) must see the same directory.
+**`local`**, *Local disk*. One directory per library under `LOCAL_STORAGE_ROOT`; `local.directory` must be a plain directory name. It needs no credential, and the directory is created when the library is registered. A disk cannot sign an address, so the content goes through the service both ways. Writes go to a temporary file first and are renamed when complete, so a cut upload leaves nothing half written. It serves tests and installations on one machine; every process that reads or writes the library (the API and the worker) must see the same directory.
 
 **`s3`**, *S3 and compatible object stores*: Amazon S3 and any store that speaks its API, such as MinIO, Cloudflare R2, Wasabi or SeaweedFS. The library is a bucket; `endpoint` names the store when it is not Amazon, and `force_path_style` writes the bucket in the path instead of the host name, which many compatible stores need. Uploads are signed `PUT` addresses and reads signed `GET` addresses, so no byte goes through the service. One signed upload carries at most 5 GiB. Deletions go 1000 keys per call.
 
@@ -67,7 +81,7 @@ A deployment turns modules on with `PROVIDERS`; all seven by default. A module t
 
 **`bunny-storage`**, *Bunny Storage*. The library is a storage zone and the credential is its password; `storage_endpoint` is the address of the region of the zone. The store cannot sign an upload, so uploads go through the service. Reads redirect to a signed address of the pull zone of the zone when the setting `pull_zone_url` and the credential `token_key` (the token authentication key of the pull zone) are both set; otherwise reads go through the service too. The store gives a checksum of each object, which becomes the `sha256` of the file.
 
-**`bunny-stream`**, *Bunny Stream*, a provider of videos. The library is a video library and the credential is its API key. Creating a file creates a video; the client uploads it with TUS straight to Bunny, with a signature that expires; Bunny can also fetch a video from an address. Bunny encodes every video: a file becomes `available` when the encoding finishes, and Bunny's own status, the resolutions and whether MP4 copies exist are shown in the `provider` block of the file. When the library keeps MP4 copies, they are renditions named `play_<resolution>`, such as `play_720p`. Reads go to the delivery network named by `cdn_hostname`, signed with `token_key` when it is set. Its only kind of attachment is `caption`: a caption is uploaded to Bunny with the key as its language code. Bunny's notices are checked with an HMAC of the body, using the credential `webhook_secret`. Folders do not exist at Bunny: the folder of a file lives only in the service, and files adopted by a synchronisation have none.
+**`bunny-stream`**, *Bunny Stream*, a provider of videos. The library is a video library and the credential is its API key. Creating a file creates a video; the client uploads it with TUS straight to Bunny, with a signature that expires; Bunny can also fetch a video from an address. Bunny encodes every video: a file becomes `available` when the encoding finishes, and Bunny's own status, the resolutions and whether MP4 copies exist are shown in the `bunny_stream` block of the file, with the `video_id` Bunny gives the video. When the library keeps MP4 copies, they are renditions named `play_<resolution>`, such as `play_720p`. Reads go to the delivery network named by `cdn_hostname`, signed with `token_key` when it is set. Its only kind of attachment is `caption`: a caption is uploaded to Bunny with the key as its language code. Bunny's notices are checked with an HMAC of the body, using the credential `webhook_secret`. Folders do not exist at Bunny: the folder of a file lives only in the service, and files adopted by a synchronisation have none.
 
 [Providers](page:reference/providers) lists the settings, credentials and limits of each module.
 

@@ -88,7 +88,7 @@ Las cifras respaldan los valores predeterminados. La memoria del proceso de la A
 
 ## Cómo repetirla
 
-`tools/bench.mjs` mide un servicio en marcha. Registra su propia biblioteca en el módulo de disco local, `local:bench-<time>`, y la deja ahí, así que ejecútelo contra un despliegue de pruebas, nunca contra producción.
+`tools/bench.mjs` mide un servicio en marcha. Registra su propia biblioteca en el módulo de disco local, con la `key` `bench-<time>`, y la deja ahí, así que ejecútelo contra un despliegue de pruebas, nunca contra producción.
 
 1. Ejecute una API y un `worker` de la versión que quiera medir, con PostgreSQL, el módulo de disco local activado y `SERVICE_LOG_LEVEL=WARN`.
 2. Cree una clave de servicio con todos los ámbitos y `"libraries": "*"`; véase [Autenticación](page:guides/authentication).

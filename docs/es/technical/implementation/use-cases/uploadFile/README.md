@@ -19,12 +19,12 @@ Diseño: [README](../../../design/use-cases/uploadFile/README.md)
 
 | Elemento | Tipo | Ubicación | Verificado |
 | --- | --- | --- | --- |
-| `FilesController.create` | controlador | `src/modules/files/files.controller.ts:26` | sí |
-| `FilesService.create` | servicio | `src/modules/files/files.service.ts:60` | sí |
+| `FilesController.create` | controlador | `src/modules/files/files.controller.ts:32` | sí |
+| `FilesService.create` | servicio | `src/modules/files/files.service.ts:64` | sí |
 | `AddressGuard.check` | validación | `src/shared/utils/address-guard.ts:30` | sí |
 | `UploadsController.receive` | controlador | `src/modules/uploads/uploads.controller.ts:28` | sí |
-| `UploadsService.receive` | servicio | `src/modules/uploads/uploads.service.ts:34` | sí |
-| `UploadVerificationRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/upload-verification.runner.ts:30` | sí |
+| `UploadsService.receive` | servicio | `src/modules/uploads/uploads.service.ts:36` | sí |
+| `UploadVerificationRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/upload-verification.runner.ts:33` | sí |
 | `FileStateService.apply` | servicio | `src/modules/files/file-state.service.ts:33` | sí |
 | `FileStateService.availableEvent` | servicio | `src/modules/files/file-state.service.ts:92` | sí |
 
@@ -32,10 +32,10 @@ Diseño: [README](../../../design/use-cases/uploadFile/README.md)
 
 | Prueba | Cubre | Ubicación |
 | --- | --- | --- |
-| "creates a file, receives its content through the service and makes it available" | flujo principal, A3 | `tests/integration/api-flow.spec.ts:85` |
-| "does not accept the content of a file twice" | A4 | `tests/integration/api-flow.spec.ts:101` |
-| "validates languages and metadata" | paso 1 | `tests/integration/api-flow.spec.ts:126` |
-| "checks an upload the provider did not announce" | paso 6, A5 | `tests/integration/worker.spec.ts:109` |
+| "creates a file, receives its content through the service and makes it available" | flujo principal, A3 | `tests/integration/api-flow.spec.ts:156` |
+| "does not accept the content of a file twice" | A4 | `tests/integration/api-flow.spec.ts:176` |
+| "validates metadata and folders, and takes no languages: they are not the business of a file manager" | paso 1 | `tests/integration/api-flow.spec.ts:276` |
+| "checks an upload the provider did not announce, again within seconds while it is new" | paso 6, A5 | `tests/integration/worker.spec.ts:114` |
 | "lets a client upload straight to it with the grant, when it can" | paso 2, paso 5 | `tests/support/provider-harness.ts:121` |
 | "reserves a video and gives a TUS grant the provider accepts" | paso 2 | `tests/providers/bunny.spec.ts:54` |
 | "asks the provider to copy a video from an address" | A1 | `tests/providers/bunny.spec.ts:115` |

@@ -63,13 +63,11 @@ A file uploaded and later moved publishes, in order of time, `file_created`, `fi
   "fired_at": "2026-12-11T08:58:00.000Z",
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "library": { "key": "example-library", "provider": "bunny-stream" },
     "folder": "courses/2026",
     "name": "Lesson 01",
     "media_type": "video/mp4",
     "size_bytes": null,
-    "duration_seconds": null,
-    "languages": [],
     "metadata": { "unit": "01" }
   }
 }
@@ -81,14 +79,13 @@ A file uploaded and later moved publishes, in order of time, `file_created`, `fi
   "fired_at": "2026-12-11T09:00:00.000Z",
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "library": { "key": "example-library", "provider": "bunny-stream" },
     "folder": "courses/2026",
     "name": "Lesson 01",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "duration_seconds": 3605.2,
-    "languages": [],
-    "metadata": { "unit": "01" }
+    "metadata": { "unit": "01" },
+    "media": { "duration_seconds": 3605.2 }
   },
   "renditions": [
     { "key": "original", "kind": "original", "has_audio": true, "has_video": true, "size_bytes": 734003200 },
@@ -98,13 +95,13 @@ A file uploaded and later moved publishes, in order of time, `file_created`, `fi
 }
 ```
 
-`file_available` carries what a consumer needs to act without asking again: the sheet of the file, up to 16 renditions read from the provider when it was published, and the sheets of its attachments. To read the content, ask for a read grant, through the API or with `issue_read_grant`.
+`file_available` carries what a consumer needs to act without asking again: the sheet of the file, with `media` once the provider has told the duration, up to 16 renditions read from the provider when it was published, and the sheets of its attachments. To read the content, ask for a read grant, through the API or with `issue_read_grant`.
 
 ```json
 {
   "uuid": "d7a0da7f-499a-49b4-8809-f43ed865cccd",
   "fired_at": "2026-12-11T12:10:00.000Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
   "changes": { "folder": "courses/2027", "metadata": { "unit": "01", "year": "2027" } }
 }
 ```
@@ -219,7 +216,7 @@ The content holds at most 5 MiB once decoded, and the whole order at most the `E
 {
   "uuid": "7c2e4a6b-8d0f-4b2c-9e4a-6c8e0a2c4e6a",
   "fired_at": "2026-12-11T09:40:01.400Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
   "attachment": { "kind": "caption", "key": "es-auto", "language": "es", "origin": "generated", "sha256": "9b1c3e5a7d9f1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3a5c7e9b1d" },
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
   "requester": "captioning"

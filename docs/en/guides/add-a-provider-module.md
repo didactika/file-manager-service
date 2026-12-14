@@ -34,11 +34,12 @@ Each module also declares:
 
 | Member | Meaning |
 |---|---|
-| `name` | The name used in libraries, `<name>:<external_id>`, and in `PROVIDERS` |
+| `name` | The name of the module, in the `provider` of a library, in the routes under `/v1/providers` and in `PROVIDERS` |
 | `title` | A name for people, shown by `GET /v1/providers` |
+| `terms` | The words of the provider: `block`, the name of the block that holds what is its own in a library and in a file (`example_store`); `library`, what it calls what identifies a library in it (`bucket`, `container`, `library_id`); `file`, what it calls what identifies a file (`key`, `blob`, `video_id`). The core writes and reads the block with them and never uses generic names |
 | `capabilities` | The set of capabilities it offers; the API checks them before calling |
 | `credentialNames`, `optionalCredentialNames` | The credentials a library asks for; `PUT …/credentials` refuses any other name |
-| `settingsSchema` | A strict Zod schema of the settings of a library, with defaults |
+| `settingsSchema` | A strict Zod schema of the settings of a library, with defaults. They travel in the block, next to the identifier of the library, and `GET /v1/providers/{provider}` publishes them as the JSON Schema of the block |
 | `maxPageSize` | The largest page it lists in one call; 1000 by default |
 
 ## Steps
@@ -51,6 +52,8 @@ Each module also declares:
        public readonly name = "example-store";
 
        public readonly title = "Example store";
+
+       public readonly terms: ProviderTerms = { block: "example_store", library: "bucket", file: "key" };
 
        public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["attachments", "listing"]);
 
@@ -81,7 +84,7 @@ Each module also declares:
 4. List the class in `MODULES` of `src/modules/providers/providers.module.ts`.
 5. Add its name to `PROVIDER_NAMES` in `src/config/schemas/providers.schema.ts`. `PROVIDERS` accepts only the names of that list, and the default turns on every name in it.
 6. Test it with the common suite. `tests/support/provider-harness.ts` exports `objectStoreContract`, the suite every object store passes: it opens the library, writes, reads, describes and deletes a file with its attachments, answers `404` for a missing file, signs addresses that serve the content when it can, and accepts a direct upload with the grant when it can. Add a `describe` to `tests/providers/object-stores.spec.ts` that builds your module with `testConfig()` and `testCalls()` and a library on a real server or a simulator, as the other modules do.
-7. Document its settings, credentials and limits in the README and in `docs/api/openapi.yaml` if its capabilities change what the API answers, and run the checks of `CONTRIBUTING.md`: `npm run lint`, `npm run typecheck`, `node tools/validate-contracts.mjs` and `npx vitest run`.
+7. Document its block, settings, credentials and limits in the README, add the schemas of its block to `docs/api/openapi.yaml`, and run the checks of `CONTRIBUTING.md`: `npm run lint`, `npm run typecheck`, `node tools/validate-contracts.mjs` and `npx vitest run`.
 
 A module that is shipped but not in `PROVIDERS` is not loaded: a library of it cannot be registered, and the existing ones answer `422 provider_not_available`.
 

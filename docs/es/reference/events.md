@@ -13,9 +13,9 @@ Esta página enumera todos los mensajes del servicio en el bus. El [documento As
 | Clave de enrutamiento | `<EVENT_NAMESPACE>.<name>`, `file-manager.<name>` por defecto, en el exchange de tipo topic `EVENT_EXCHANGE` (`events`). La propiedad AMQP `type` contiene el mismo valor |
 | Propiedades | `message_id` es el `uuid` del mensaje; tipo de contenido `application/json`; persistente; cabeceras `type` y, cuando va firmado, `x-signature-key` y `x-signature` |
 | Sobre | `uuid`, el identificador del mensaje, y `fired_at`, cuándo ocurrió, en ISO 8601 UTC con milisegundos, según el reloj del proceso que lo escribió. Después vienen los objetos del dominio, en snake_case |
-| Biblioteca | `{ "provider", "external_id" }` |
+| Biblioteca | `{ "key", "provider" }`: la `key` que la biblioteca tiene en el servicio y el módulo de su proveedor |
 | Referencia de archivo | `{ "uuid", "library" }` |
-| Ficha de archivo | `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| Ficha de archivo | `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `metadata` y, solo cuando el proveedor ya lo ha dicho de un audio o un vídeo, `media` con `duration_seconds` |
 | Referencia de adjunto | `kind`, `key`, `language`, `origin` |
 | Tamaño | Como máximo `EVENT_MAX_BYTES` (1 MiB) |
 | Orden de llegada | No hay un orden pactado entre mensajes; compare `fired_at` |
@@ -47,15 +47,15 @@ Esta página enumera todos los mensajes del servicio en el bus. El [documento As
 
 ### `file-manager.library_registered`
 
-Se registró una biblioteca. `library` lleva `provider`, `external_id`, `name` y `capabilities`; nunca credenciales.
+Se registró una biblioteca. `library` lleva `key`, `provider`, `name` y `capabilities`; nunca credenciales, ni el bloque del proveedor.
 
 ```json
 {
   "uuid": "c6c5b378-fac2-4d82-b22b-c4fbf1069668",
   "fired_at": "2026-12-11T08:00:00.000Z",
   "library": {
+    "key": "example-library",
     "provider": "bunny-stream",
-    "external_id": "100001",
     "name": "Example library",
     "capabilities": ["direct_upload", "resumable_upload", "signed_urls", "renditions", "attachments", "webhooks", "copy_from_url", "listing"]
   }
@@ -70,7 +70,7 @@ Se renombró una biblioteca. `changes` contiene solo lo que cambió; en esta ver
 {
   "uuid": "0723d178-1304-4a76-a9cf-140038e15d7a",
   "fired_at": "2026-12-11T08:05:00.000Z",
-  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "library": { "key": "example-library", "provider": "bunny-stream" },
   "changes": { "name": "Example library 2026" }
 }
 ```
@@ -83,7 +83,7 @@ Se eliminó una biblioteca del servicio. No se publica ningún `file_deleted` po
 {
   "uuid": "20f361d6-d3f9-4fdf-a5dd-ea094708f9ca",
   "fired_at": "2026-12-11T18:00:00.000Z",
-  "library": { "provider": "bunny-stream", "external_id": "100001" }
+  "library": { "key": "example-library", "provider": "bunny-stream" }
 }
 ```
 
@@ -97,13 +97,11 @@ Un archivo existe y su contenido no ha llegado: se creó a través de la API. `f
   "fired_at": "2026-12-11T08:58:00.000Z",
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "library": { "key": "example-library", "provider": "bunny-stream" },
     "folder": "courses/2026",
     "name": "Lesson 01",
     "media_type": "video/mp4",
     "size_bytes": null,
-    "duration_seconds": null,
-    "languages": [],
     "metadata": { "unit": "01" }
   }
 }
@@ -125,13 +123,11 @@ Una sincronización encontró un archivo que ya estaba en el proveedor, y el ser
   "fired_at": "2026-12-11T09:00:00.000Z",
   "file": {
     "uuid": "7c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
-    "library": { "provider": "local", "external_id": "example-documents" },
+    "library": { "key": "example-documents", "provider": "local" },
     "folder": "handbooks",
     "name": "handbook.pdf",
     "media_type": "application/pdf",
     "size_bytes": 482113,
-    "duration_seconds": null,
-    "languages": [],
     "metadata": {},
     "status": "available"
   },
@@ -156,14 +152,13 @@ El contenido está en el proveedor y se puede leer. Llega después de la subida 
   "fired_at": "2026-12-11T09:00:00.000Z",
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "library": { "key": "example-library", "provider": "bunny-stream" },
     "folder": "courses/2026",
     "name": "Lesson 01",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "duration_seconds": 3605.2,
-    "languages": [],
-    "metadata": { "unit": "01" }
+    "metadata": { "unit": "01" },
+    "media": { "duration_seconds": 3605.2 }
   },
   "renditions": [
     { "key": "original", "kind": "original", "has_audio": true, "has_video": true, "size_bytes": 734003200 },
@@ -175,14 +170,14 @@ El contenido está en el proveedor y se puede leer. Llega después de la subida 
 
 ### `file-manager.file_updated`
 
-Cambió algo de la ficha: `name`, `folder`, `languages` o `metadata` a través de la API, o `size_bytes` o `duration_seconds` desde el proveedor para un archivo disponible. `changes` contiene solo esos campos, cada uno con su nuevo valor completo.
+Cambió algo de la ficha: `name`, `folder` o `metadata` a través de la API, o `size_bytes` o `media` desde el proveedor para un archivo disponible. `changes` contiene solo esos campos, cada uno con su nuevo valor completo.
 
 ```json
 {
   "uuid": "39ce9dbf-6d13-474d-b733-92aaec49cf44",
   "fired_at": "2026-12-11T09:00:40.200Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
-  "changes": { "languages": ["es"] }
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
+  "changes": { "size_bytes": 734003200, "media": { "duration_seconds": 3605.2 } }
 }
 ```
 
@@ -194,7 +189,7 @@ Se borró el archivo, también en el proveedor: a través de la API, en un lote 
 {
   "uuid": "c9c0ccbc-efa4-4964-8a38-2834ab2f90b8",
   "fired_at": "2026-12-11T09:03:09.000Z",
-  "file": { "uuid": "287c8838-4a49-47bc-9ac3-f7ef3efdd169", "library": { "provider": "bunny-stream", "external_id": "100001" } }
+  "file": { "uuid": "287c8838-4a49-47bc-9ac3-f7ef3efdd169", "library": { "key": "example-library", "provider": "bunny-stream" } }
 }
 ```
 
@@ -212,7 +207,7 @@ Se guardó o se sustituyó un adjunto. A través de la API, solo se publica cuan
 {
   "uuid": "56c5b9a4-8c35-43b5-8a1d-a3a8a3a0135a",
   "fired_at": "2026-12-11T09:02:18.300Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
   "attachment": { "kind": "caption", "key": "es-auto", "language": "es", "origin": "generated", "sha256": "3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776" }
 }
 ```
@@ -225,7 +220,7 @@ Se eliminó un adjunto. `attachment` es la referencia.
 {
   "uuid": "53334719-ab8b-4344-a3b6-2f7027cd6632",
   "fired_at": "2026-12-11T10:15:00.000Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
   "attachment": { "kind": "caption", "key": "en-auto", "language": "en", "origin": "generated" }
 }
 ```
@@ -238,7 +233,7 @@ Terminó una sincronización pedida a través de la API. Los eventos de cada arc
 {
   "uuid": "75eabd12-3279-43ee-86c8-91d2220be298",
   "fired_at": "2026-12-11T08:30:12.000Z",
-  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "library": { "key": "example-library", "provider": "bunny-stream" },
   "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce" },
   "counts": { "created": 12, "updated": 3, "deleted": 1 }
 }

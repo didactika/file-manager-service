@@ -13,9 +13,9 @@ This page lists every message of the service on the bus. The [AsyncAPI document]
 | Routing key | `<EVENT_NAMESPACE>.<name>`, `file-manager.<name>` by default, on the topic exchange `EVENT_EXCHANGE` (`events`). The AMQP property `type` holds the same value |
 | Properties | `message_id` is the `uuid` of the message; content type `application/json`; persistent; headers `type` and, when signed, `x-signature-key` and `x-signature` |
 | Envelope | `uuid`, the identifier of the message, and `fired_at`, when it happened in ISO 8601 UTC with milliseconds, by the clock of the process that wrote it. Domain objects follow, in snake_case |
-| Library | `{ "provider", "external_id" }` |
+| Library | `{ "key", "provider" }`: the `key` the library has in the service and the module of its provider |
 | File reference | `{ "uuid", "library" }` |
-| File sheet | `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| File sheet | `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `metadata` and, only once the provider has told it of an audio or a video, `media` with `duration_seconds` |
 | Attachment reference | `kind`, `key`, `language`, `origin` |
 | Size | At most `EVENT_MAX_BYTES` (1 MiB) |
 | Order | None between messages is agreed; compare `fired_at` |
@@ -47,15 +47,15 @@ This page lists every message of the service on the bus. The [AsyncAPI document]
 
 ### `file-manager.library_registered`
 
-A library was registered. `library` carries `provider`, `external_id`, `name` and `capabilities`; never credentials.
+A library was registered. `library` carries `key`, `provider`, `name` and `capabilities`; never credentials, nor the block of the provider.
 
 ```json
 {
   "uuid": "c6c5b378-fac2-4d82-b22b-c4fbf1069668",
   "fired_at": "2026-12-11T08:00:00.000Z",
   "library": {
+    "key": "example-library",
     "provider": "bunny-stream",
-    "external_id": "100001",
     "name": "Example library",
     "capabilities": ["direct_upload", "resumable_upload", "signed_urls", "renditions", "attachments", "webhooks", "copy_from_url", "listing"]
   }
@@ -70,7 +70,7 @@ A library was renamed. `changes` holds only what changed; in this version, `name
 {
   "uuid": "0723d178-1304-4a76-a9cf-140038e15d7a",
   "fired_at": "2026-12-11T08:05:00.000Z",
-  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "library": { "key": "example-library", "provider": "bunny-stream" },
   "changes": { "name": "Example library 2026" }
 }
 ```
@@ -83,7 +83,7 @@ A library was removed from the service. No `file_deleted` is published for its f
 {
   "uuid": "20f361d6-d3f9-4fdf-a5dd-ea094708f9ca",
   "fired_at": "2026-12-11T18:00:00.000Z",
-  "library": { "provider": "bunny-stream", "external_id": "100001" }
+  "library": { "key": "example-library", "provider": "bunny-stream" }
 }
 ```
 
@@ -97,13 +97,11 @@ A file exists and its content has not arrived: it was created through the API. `
   "fired_at": "2026-12-11T08:58:00.000Z",
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "library": { "key": "example-library", "provider": "bunny-stream" },
     "folder": "courses/2026",
     "name": "Lesson 01",
     "media_type": "video/mp4",
     "size_bytes": null,
-    "duration_seconds": null,
-    "languages": [],
     "metadata": { "unit": "01" }
   }
 }
@@ -125,13 +123,11 @@ A synchronisation found a file that was already at the provider, and the service
   "fired_at": "2026-12-11T09:00:00.000Z",
   "file": {
     "uuid": "7c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
-    "library": { "provider": "local", "external_id": "example-documents" },
+    "library": { "key": "example-documents", "provider": "local" },
     "folder": "handbooks",
     "name": "handbook.pdf",
     "media_type": "application/pdf",
     "size_bytes": 482113,
-    "duration_seconds": null,
-    "languages": [],
     "metadata": {},
     "status": "available"
   },
@@ -156,14 +152,13 @@ The content is at the provider and can be read. It follows the upload through th
   "fired_at": "2026-12-11T09:00:00.000Z",
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "bunny-stream", "external_id": "100001" },
+    "library": { "key": "example-library", "provider": "bunny-stream" },
     "folder": "courses/2026",
     "name": "Lesson 01",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "duration_seconds": 3605.2,
-    "languages": [],
-    "metadata": { "unit": "01" }
+    "metadata": { "unit": "01" },
+    "media": { "duration_seconds": 3605.2 }
   },
   "renditions": [
     { "key": "original", "kind": "original", "has_audio": true, "has_video": true, "size_bytes": 734003200 },
@@ -175,14 +170,14 @@ The content is at the provider and can be read. It follows the upload through th
 
 ### `file-manager.file_updated`
 
-Something of the sheet changed: `name`, `folder`, `languages` or `metadata` through the API, or `size_bytes` or `duration_seconds` from the provider for an available file. `changes` holds only those fields, each with its whole new value.
+Something of the sheet changed: `name`, `folder` or `metadata` through the API, or `size_bytes` or `media` from the provider for an available file. `changes` holds only those fields, each with its whole new value.
 
 ```json
 {
   "uuid": "39ce9dbf-6d13-474d-b733-92aaec49cf44",
   "fired_at": "2026-12-11T09:00:40.200Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
-  "changes": { "languages": ["es"] }
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
+  "changes": { "size_bytes": 734003200, "media": { "duration_seconds": 3605.2 } }
 }
 ```
 
@@ -194,7 +189,7 @@ The file was deleted, at the provider too: through the API, a batch, or because 
 {
   "uuid": "c9c0ccbc-efa4-4964-8a38-2834ab2f90b8",
   "fired_at": "2026-12-11T09:03:09.000Z",
-  "file": { "uuid": "287c8838-4a49-47bc-9ac3-f7ef3efdd169", "library": { "provider": "bunny-stream", "external_id": "100001" } }
+  "file": { "uuid": "287c8838-4a49-47bc-9ac3-f7ef3efdd169", "library": { "key": "example-library", "provider": "bunny-stream" } }
 }
 ```
 
@@ -212,7 +207,7 @@ An attachment was stored or replaced. Through the API it is published only when 
 {
   "uuid": "56c5b9a4-8c35-43b5-8a1d-a3a8a3a0135a",
   "fired_at": "2026-12-11T09:02:18.300Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
   "attachment": { "kind": "caption", "key": "es-auto", "language": "es", "origin": "generated", "sha256": "3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776" }
 }
 ```
@@ -225,7 +220,7 @@ An attachment was removed. `attachment` is the reference.
 {
   "uuid": "53334719-ab8b-4344-a3b6-2f7027cd6632",
   "fired_at": "2026-12-11T10:15:00.000Z",
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "key": "example-library", "provider": "bunny-stream" } },
   "attachment": { "kind": "caption", "key": "en-auto", "language": "en", "origin": "generated" }
 }
 ```
@@ -238,7 +233,7 @@ A synchronisation asked for through the API finished. The events of each file th
 {
   "uuid": "75eabd12-3279-43ee-86c8-91d2220be298",
   "fired_at": "2026-12-11T08:30:12.000Z",
-  "library": { "provider": "bunny-stream", "external_id": "100001" },
+  "library": { "key": "example-library", "provider": "bunny-stream" },
   "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce" },
   "counts": { "created": 12, "updated": 3, "deleted": 1 }
 }

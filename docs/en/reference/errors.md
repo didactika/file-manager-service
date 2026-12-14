@@ -52,14 +52,15 @@ A problem never carries a stack trace, internal data or the message of a provide
 
 | Status | `code` | Meaning | Try again? | What to do |
 |---|---|---|---|---|
-| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, a library is not written `<provider>:<external_id>`, a setting or credential name is unknown, a required credential is missing, or a key would leave a local library. `detail` names the first problem | No | Correct the call |
+| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, the `key` of a new library does not follow its format, the block of a provider is missing, is another provider's or holds an unknown setting, a credential name is unknown, a required credential is missing, or a key would leave a local library. `detail` names the first problem | No | Correct the call |
 | 401 | `unauthorized` | No credential, or one that is unknown, wrong, expired or disabled | No | Check the key or token, and the keys file |
 | 401 | `invalid_signature` | A provider notice whose signature does not match its body | No | Check the `webhook_secret` of the library and the header |
 | 403 | `insufficient_scope` | The credential lacks the scope of the route, named in `detail` | No | Use a credential with that scope |
 | 403 | `forbidden` | Refused by the framework before the service | No | Check the call |
 | 404 | `not_found` | The library, file, folder, attachment, rendition, grant, task, upload or content does not exist, or the credential may not see it; also an unknown route | No | Check the identifier and the libraries of the credential |
 | 405 | `method_not_allowed` | The route does not take that method | No | Use the method of the contract |
-| 409 | `library_exists` | The library is already registered | No | Change it with `PATCH` |
+| 409 | `library_exists` | That bucket, container, zone, folder or video library of the provider is already registered | No | Change it with `PATCH` |
+| 409 | `library_key_taken` | Another library has the `key` given, or every key the name gives is taken | No | Choose another `key` |
 | 409 | `file_not_available` | A read grant for a file whose content has not arrived | Yes, later | Wait for `file_available` |
 | 409 | `file_already_available` | An upload through the service for a file whose content already arrived | No | Create a new file for new content |
 | 409 | `folder_not_empty` | A folder that still holds files, directly or below | No | Move or delete its files first |
@@ -80,9 +81,10 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 422 | `secret_not_found` | No file with that name in `SECRETS_DIR` | No | Create it |
 | 422 | `library_not_found_at_provider` | Google Cloud Storage or Azure: the bucket or container does not exist, or the credentials cannot see it | No | Check the name and the rights |
 | 422 | `credentials_invalid` | Google Cloud Storage: `service_account_json` is not a JSON key of a service account | No | Give the whole key |
-| 422 | `bunny_account_not_configured` | A route under `/v1/bunny` and no `BUNNY_ACCOUNT_KEY` | No | Set `BUNNY_ACCOUNT_KEY` |
+| 422 | `bunny_account_not_configured` | A Bunny route under `/v1/providers` and no `BUNNY_ACCOUNT_KEY` | No | Set `BUNNY_ACCOUNT_KEY` |
 | 422 | `bunny_name_rejected` | Bunny refused the name of a new video library or storage zone | No | Choose another name |
-| 422 | `library_setting_missing` | A Bunny Stream library without `cdn_hostname`, asked to read | No | Set `cdn_hostname` |
+| 422 | `library_setting_missing` | A Bunny Stream library without `cdn_hostname`, asked to read | No | Set `cdn_hostname` in its `bunny_stream` block |
+| 422 | `library_place_fixed` | A change of a library whose block names another bucket, container, zone, folder or video library | No | Register another library |
 | 422 | `attachment_too_large` | An attachment over 5 MiB once decoded | No | Make it smaller |
 | 422 | `attachment_kind_not_supported` | Bunny Stream and an attachment of a kind other than `caption` | No | Use `caption`, or another library |
 | 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on the route | Yes | Wait and try again |

@@ -13,7 +13,8 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | Address | Every route is under `PUBLIC_BASE_URL`, such as `https://files.example.org` |
 | Credential | `Authorization: Bearer <service key or JWT>` on every route except the five marked "none" |
 | Scope | Each route needs one scope; without it, `403 insufficient_scope` |
-| Libraries | A library is written `<provider>:<external_id>` in paths, such as `s3:media-example`. One the credential may not see answers `404` |
+| Libraries | A library is written with its `key` in paths, such as `course-videos`, whatever its provider. One the credential may not see answers `404` |
+| Provider blocks | What is of a provider goes in a block named after it and in its words (`s3`, `gcs`, `azure_blob`, `webdav`, `local`, `bunny_storage`, `bunny_stream`), in a library and in a file |
 | Identifiers | Every identifier that is a uuid is called `uuid`; no internal database identifier is ever returned |
 | Bodies | JSON. A field not in the contract is refused with `400 invalid_request` |
 | Lists | HAL, as @didactika/prisma-autoread writes it: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` has `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` and, by cursor, `nextCursor`; `_links` has `self`, `first`, `last`, `prev` and `next` by page, or `self` and `next` by cursor, absolute and with the filters. Every list takes `page` (from 1) and `limit` (1 to 200, 50 by default); the files of a library also take `cursor`, the `pagination.nextCursor` of the previous page, but not with `page`. A query parameter a route does not have answers `400 invalid_request` |
@@ -26,18 +27,19 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | Method and path | Scope | What it does |
 |---|---|---|
 | `GET /v1/providers` | `files:read` | The provider modules of the deployment |
+| `GET /v1/providers/{provider}` | `files:read` | One module, with the schema of its block |
 | `GET /v1/libraries` | `files:read` | The libraries the credential sees |
 | `POST /v1/libraries` | `libraries:admin` | Register a library |
 | `GET /v1/libraries/{library}` | `files:read` | Read a library |
-| `PATCH /v1/libraries/{library}` | `libraries:admin` | Change its name or settings |
+| `PATCH /v1/libraries/{library}` | `libraries:admin` | Change its name or the settings in its block |
 | `DELETE /v1/libraries/{library}` | `libraries:admin` | Remove it from the service |
 | `PUT /v1/libraries/{library}/credentials` | `libraries:admin` | Set or rotate its credentials |
 | `POST /v1/libraries/{library}/sync` | `libraries:admin` | Ask for a synchronisation |
-| `GET /v1/bunny/video-libraries` | `libraries:admin` | The video libraries of the Bunny account |
-| `POST /v1/bunny/video-libraries` | `libraries:admin` | Create a video library at Bunny and register it |
-| `POST /v1/bunny/video-libraries/{id}/registration` | `libraries:admin` | Register a video library of the Bunny account |
-| `PUT /v1/bunny/video-libraries/{id}/webhook` | `libraries:admin` | Have Bunny notify the service about a registered video library |
-| `POST /v1/bunny/storage-zones` | `libraries:admin` | Create a storage zone at Bunny and register it |
+| `GET /v1/providers/bunny-stream/video-libraries` | `libraries:admin` | The video libraries of the Bunny account |
+| `POST /v1/providers/bunny-stream/video-libraries` | `libraries:admin` | Create a video library at Bunny and register it |
+| `POST /v1/providers/bunny-stream/video-libraries/{id}/registration` | `libraries:admin` | Register a video library of the Bunny account |
+| `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook` | `libraries:admin` | Have Bunny notify the service about a registered video library |
+| `POST /v1/providers/bunny-storage/storage-zones` | `libraries:admin` | Create a storage zone at Bunny and register it |
 | `POST /v1/libraries/{library}/files` | `files:write` | Create a file and get its upload grant, or copy it from an address |
 | `POST /v1/libraries/{library}/files/upload` | `files:write` | Create a file and send its content in one form |
 | `GET /v1/libraries/{library}/files` | `files:read` | List its files |
@@ -71,31 +73,47 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 
 ### `GET /v1/providers`
 
-The modules turned on in `PROVIDERS`, in name order: `provider`, `title`, `capabilities` and `credentials` (the names a library asks for, required and optional). See [Providers](page:reference/providers).
+A HAL page of the modules turned on in `PROVIDERS`, in name order. It takes `page` and `limit`.
+
+| Field | Meaning |
+|---|---|
+| `provider`, `title` | The name of the module and a name for people |
+| `block` | The name of its block in a library and in a file, such as `bunny_stream` |
+| `capabilities` | What it can do |
+| `library.identifier` | The field of the block that says where a library is at the provider, such as `bucket` or `library_id` |
+| `library.schema` | The JSON Schema of the block of a library: the identifier and the settings, with their defaults |
+| `file.identifier` | The field of the block of a file that says where it is, such as `key` or `video_id` |
+| `credentials` | `[{ "name", "required" }]`: the credentials a library asks for |
+
+See [Providers](page:reference/providers).
+
+### `GET /v1/providers/{provider}`
+
+`200` with one module, as in the list. `404` when it is unknown or not turned on.
 
 ## Libraries
 
 ### `GET /v1/libraries`
 
-One page of the libraries the credential sees, sorted by provider and external id. It takes `page` and `limit`.
+One page of the libraries the credential sees, sorted by `key`. It takes `page` and `limit`.
 
 ### `POST /v1/libraries`
 
 | Field | Required | Meaning |
 |---|---|---|
+| `key` | No | The name of the library in the service: 2 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or a digit. Never changed. By default, made from `name`, with a number added when taken |
 | `provider` | Yes | A module turned on, at most 40 characters |
-| `external_id` | Yes | The identifier at the provider, without spaces or slashes, at most 255 characters |
 | `name` | Yes | A name for people, at most 255 characters |
-| `settings` | No | The settings of the module; checked against its schema |
+| The block of the provider, such as `s3` | Yes | Where the library is at the provider, under the name the module gives it (`bucket`, `container`, `library_id`…; without spaces or slashes, at most 255 characters), and the settings of the module, checked against its schema |
 
-`201` with the library. `409 library_exists` if it is registered; `422 provider_not_available` if the module is off; `404` if the credential may not see that name. A local library is checked at once. Publishes `library_registered`.
+`201` with the library. `400 invalid_request` for any other field, the block of another provider among them; `409 library_exists` if that place of the provider is registered; `409 library_key_taken` if another library has the `key`; `422 provider_not_available` if the module is off; `404` if the credential may not see that `key`. A local library is checked at once. Publishes `library_registered`.
 
 ### The library
 
 | Field | Meaning |
 |---|---|
-| `provider`, `external_id`, `name` | As registered |
-| `settings` | The settings, with the defaults of the module filled in |
+| `key`, `name`, `provider` | As registered |
+| The block of the provider | Where the library is at the provider and its settings, with the defaults of the module filled in |
 | `capabilities` | What its module can do |
 | `credentials.fields` | One entry per credential set: `name`, `source` (`value` or `reference`), `set_at`, and `last4` for a value of at least 12 characters |
 | `created_at`, `updated_at` | When it was registered and last changed |
@@ -106,7 +124,7 @@ One page of the libraries the credential sees, sorted by provider and external i
 
 ### `PATCH /v1/libraries/{library}`
 
-`name`, `settings` or both; `settings` replaces the settings whole and is checked. `200` with the library. A new name publishes `library_updated`.
+`name`, the block of the provider or both; the block replaces the settings whole and is checked. `200` with the library. `400` for an empty body or any other field, `key` among them; `422 library_place_fixed` when the block names another place at the provider. A new name publishes `library_updated`.
 
 ### `DELETE /v1/libraries/{library}`
 
@@ -124,25 +142,25 @@ Body `{ "credentials": { "<name>": "<value or secret:<name>>" } }`. Names must b
 
 These routes need `BUNNY_ACCOUNT_KEY`; without it they answer `422 bunny_account_not_configured`. The account key only creates and finds; every library registered here works with its own key, as one registered with `POST /v1/libraries`.
 
-### `GET /v1/bunny/video-libraries`
+### `GET /v1/providers/bunny-stream/video-libraries`
 
-`200` with a HAL page (`page`, `limit`) whose `data` is `[{ "id", "name", "library" }]`: the video libraries of the account, and in `library` the library of this service that holds it (`bunny-stream:<id>`), or `null`.
+`200` with a HAL page (`page`, `limit`) whose `data` is `[{ "id", "name", "library" }]`: the video libraries of the account, and in `library` the `key` of the library of this service that holds it, or `null`.
 
-### `POST /v1/bunny/video-libraries`
+### `POST /v1/providers/bunny-stream/video-libraries`
 
-Body `{ "name", "settings"? }`. Creates the video library at Bunny and registers it as `bunny-stream:<id>` with its key; `cdn_hostname` comes from its pull zone unless `settings` gives one. `201` with the library. Publishes `library_registered`. Errors: `422 bunny_name_rejected` when Bunny refuses the name.
+Body `{ "name", "key"?, "bunny_stream"?, "webhook"? }`. Creates the video library at Bunny and registers it with its API key, under `key` or the one its name gives; `cdn_hostname` comes from its pull zone unless `bunny_stream` gives one. `201` with the library. Publishes `library_registered`. Errors: `422 bunny_name_rejected` when Bunny refuses the name.
 
-### `POST /v1/bunny/video-libraries/{id}/registration`
+### `POST /v1/providers/bunny-stream/video-libraries/{id}/registration`
 
-Body `{ "settings"?, "webhook"? }`, or none. Registers a video library that already exists in the account, with its name and its key, and, unless `webhook` is `false`, sets its webhook at Bunny to the address of this service. `201` with the library. Errors: `404` when the account has no such library, `409 library_exists` when it is already registered.
+Body `{ "key"?, "bunny_stream"?, "webhook"? }`, or none. Registers a video library that already exists in the account, with its name and its API key, and, unless `webhook` is `false`, sets its webhook at Bunny to the address of this service. `201` with the library. Errors: `404` when the account has no such library, `409 library_exists` when it is already registered, `409 library_key_taken` when another library has the `key`.
 
-### `PUT /v1/bunny/video-libraries/{id}/webhook`
+### `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook`
 
-No body. For a video library registered without its webhook: keeps the read-only key of the library, which Bunny signs its notices with, and sets its webhook at Bunny to `/v1/providers/bunny-stream/webhooks/{id}` of this service. `200` with `{ "webhook_url", "library" }`. Errors: `404` when the library is not registered or the account does not have it, `422 bunny_webhook_unavailable` when Bunny gives no key to check the notices with.
+No body. For a video library registered without its webhook: keeps the read-only key of the library, which Bunny signs its notices with, and sets its webhook at Bunny to `/v1/providers/bunny-stream/webhooks/<key>` of this service. `200` with `{ "webhook_url", "library" }`. Errors: `404` when the library is not registered or the account does not have it, `422 bunny_webhook_unavailable` when Bunny gives no key to check the notices with.
 
-### `POST /v1/bunny/storage-zones`
+### `POST /v1/providers/bunny-storage/storage-zones`
 
-Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the storage zone at Bunny and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `201` with the library. Errors: `422 bunny_name_rejected` when the name is taken.
+Body `{ "name", "key"?, "region"?, "bunny_storage"? }`, `region` `DE` by default. Creates the storage zone at Bunny and registers it with its password and its storage endpoint, under `key` or the one its name gives. `201` with the library. Errors: `422 bunny_name_rejected` when the name is taken.
 
 ## Files
 
@@ -154,27 +172,27 @@ Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the
 | `media_type` | Yes | A media type, such as `video/mp4` |
 | `size_bytes` | No | A whole number, at least 0 |
 | `folder` | No | A relative folder path, or `null` |
-| `languages` | No | BCP 47 tags, at most 16, without repeats; `[]` by default |
 | `metadata` | No | At most 64 pairs and 4 KiB; `{}` by default |
 | `source_url` | No | An address the provider copies the content from |
 
-`201` with `{ "file": …, "upload": … }`. `upload` is the upload grant (`protocol`, `url`, `headers`, `expires_at`), or `null` with `source_url`. Errors: `422 upload_too_large`, `422 source_url_*` and `source_host_not_allowed`, `501 not_supported` for `source_url` without `copy_from_url`, `502 provider_error`. Publishes `file_created`. See [Upload a file](page:guides/upload-a-file).
+Any other field, `languages` among them, answers `400 invalid_request`. `201` with `{ "file": …, "upload": … }`. `upload` is the upload grant (`protocol`, `url`, `headers`, `expires_at`), or `null` with `source_url`. Errors: `422 upload_too_large`, `422 source_url_*` and `source_host_not_allowed`, `501 not_supported` for `source_url` without `copy_from_url`, `502 provider_error`. Publishes `file_created`. See [Upload a file](page:guides/upload-a-file).
 
 ### `POST /v1/libraries/{library}/files/upload`
 
-`multipart/form-data` with `name`, `media_type`, `folder`, `languages` (comma separated or repeated) and `metadata` (a JSON object), all optional and in any order around `file`, the content; only `media_type` has to come before it. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `pending` while the provider processes it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
+`multipart/form-data` with `name`, `media_type`, `folder` and `metadata` (a JSON object), all optional and in any order around `file`, the content; only `media_type` has to come before it. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `pending` while the provider processes it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
 
 ### The file
 
 | Field | Meaning |
 |---|---|
-| `uuid`, `library` | The file and its library (`provider`, `external_id`) |
+| `uuid`, `library` | The file and its library (`key`, `provider`) |
 | `folder`, `name`, `media_type` | Where it is, its name, its media type |
-| `size_bytes`, `duration_seconds` | When known |
-| `languages`, `metadata` | As set |
+| `size_bytes` | When known |
+| `metadata` | As set |
 | `status` | `pending` or `available` |
 | `sha256` | When the provider gives it |
-| `provider` | What the module shows, such as Bunny's status and resolutions |
+| `media` | Only for audio or video, once the provider has told it: `duration_seconds` |
+| The block of the provider, such as `bunny_stream` | Where the file is at the provider, under the name the module gives it (`key`, `object`, `blob`, `path`, `video_id`), and what the module shows, such as Bunny's `status`, `available_resolutions` and `mp4_fallback` |
 | `created_at`, `updated_at` | |
 | `renditions` | Only with `include=renditions`: `key`, `kind` (`original`, `video`, `audio`), `media_type`, `has_audio`, `has_video`, `size_bytes` |
 | `attachments` | Only with `include=attachments`: the sheets of its attachments |
@@ -186,7 +204,6 @@ Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the
 | `folder` | Only the files directly in this folder |
 | `status` | `pending` or `available` |
 | `media_type` | A media type; `type/*` takes every subtype |
-| `language` | The file has this BCP 47 tag among its languages |
 | `q` | The name contains this text, whatever the case |
 | `updated_since` | Changed at or after this ISO 8601 time with a time zone |
 | `include` | `renditions`, `attachments`, separated by commas |
@@ -200,7 +217,7 @@ Takes `include`. `200` with the file. With `renditions`, the provider is asked a
 
 ### `PATCH /v1/files/{uuid}`
 
-At least one of `name`, `folder` (or `null`), `languages`, `metadata` (replaced whole). `200` with the file. Publishes `file_updated` with only what changed.
+At least one of `name`, `folder` (or `null`), `metadata` (replaced whole); any other field answers `400`. `200` with the file. Publishes `file_updated` with only what changed.
 
 ### `DELETE /v1/files/{uuid}`
 
@@ -216,7 +233,7 @@ Body `{ "uuids": [...], "include": ["renditions", "attachments"] }`, 1 to 500 uu
 
 ### `POST /v1/files/batch/update`
 
-Body `{ "items": [{ "uuid": "…", "changes": { "name", "folder", "languages", "metadata" } }] }`, 1 to 10,000 items. Up to 100: `200` with `results`, one `{ "uuid", "status" }` per item (`updated`, `not_found`). More: `202` with a task of kind `batch_update`.
+Body `{ "items": [{ "uuid": "…", "changes": { "name", "folder", "metadata" } }] }`, 1 to 10,000 items. Up to 100: `200` with `results`, one `{ "uuid", "status" }` per item (`updated`, `not_found`). More: `202` with a task of kind `batch_update`.
 
 ### `POST /v1/files/batch/delete`
 
@@ -290,7 +307,7 @@ No credential: the token. Counts one use, then `302` with `Location`, an address
 
 ### `POST /v1/providers/{provider}/webhooks/{library}`
 
-No credential: the signature. `{library}` is the external id. The body is whatever the provider sends, checked byte for byte. `202` with `{ "accepted": true }` and a job queued; `401 invalid_signature`; `404` for an unknown library; `501` for a module without `webhooks`. See [Receive provider notices](page:guides/receive-provider-notices).
+No credential: the signature. `{library}` is the `key` of the library. The body is whatever the provider sends, checked byte for byte. `202` with `{ "accepted": true }` and a job queued; `401 invalid_signature`; `404` for an unknown library or one of another module; `501` for a module without `webhooks`. See [Receive provider notices](page:guides/receive-provider-notices).
 
 ## Tasks
 

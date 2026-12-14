@@ -1,6 +1,6 @@
 ---
 title: Organizar archivos
-summary: Cómo listar y filtrar los archivos de una biblioteca, recorrerlos por páginas, trabajar con carpetas, renombrar y mover archivos, fijar idiomas y metadatos, cambiar, leer y borrar muchos archivos a la vez, seguir un lote como tarea, actualizar un archivo y borrarlo.
+summary: Cómo listar y filtrar los archivos de una biblioteca, recorrerlos por páginas, trabajar con carpetas, renombrar y mover archivos, fijar sus metadatos, cambiar, leer y borrar muchos archivos a la vez, seguir un lote como tarea, actualizar un archivo y borrarlo.
 order: 50
 ---
 
@@ -14,7 +14,7 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 ## Listar los archivos de una biblioteca
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&media_type=video/*&limit=50"
+curl -H "$AUTH" "$FM/v1/libraries/course-videos/files?folder=courses/2026&media_type=video/*&limit=50"
 ```
 
 ```json
@@ -24,9 +24,9 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
   ],
   "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
   }
 }
 ```
@@ -36,7 +36,6 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
 | `folder` | Solo los archivos que están directamente en esta carpeta |
 | `status` | `pending` o `available` |
 | `media_type` | Solo este tipo de medio; `video/*` abarca todos los subtipos |
-| `language` | Solo los archivos que tienen esta etiqueta BCP 47 entre sus idiomas |
 | `q` | Solo los archivos cuyo nombre contiene este texto, sin distinguir mayúsculas y minúsculas |
 | `updated_since` | Solo los archivos cambiados en esta hora ISO 8601 o después, con su zona horaria |
 | `include` | `renditions`, `attachments` o ambos, separados por comas |
@@ -51,7 +50,7 @@ Los filtros se combinan: un archivo debe cumplir todos los indicados. Un paráme
 Una carpeta es una ruta dentro de una biblioteca, como `courses/2026`. Existe cuando se ha creado o cuando contiene un archivo. Las carpetas viven en el servicio: en el proveedor no se mueve nada cuando un archivo cambia de carpeta.
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/folders"
+curl -H "$AUTH" "$FM/v1/libraries/course-videos/folders"
 ```
 
 ```json
@@ -59,9 +58,9 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/folders"
   "data": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }],
   "pagination": { "page": 1, "limit": 50, "total": 2, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" }
   }
 }
 ```
@@ -79,7 +78,7 @@ Una ruta es relativa, con partes separadas por `/`, sin partes vacías, `.` o `.
 
 ```bash
 curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e -d '{
-  "folder": "courses/2027", "name": "Lesson 01 (2027)", "languages": ["es", "en"]
+  "folder": "courses/2027", "name": "Lesson 01 (2027)", "metadata": { "unit": "01" }
 }'
 ```
 
@@ -87,10 +86,9 @@ curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/files/0d0f4a
 |---|---|
 | `name` | Renombra el archivo en el servicio. En el proveedor no cambia nada |
 | `folder` | Mueve el archivo a otra carpeta, que se crea si es nueva; `null` lo mueve a la raíz |
-| `languages` | Sustituye la lista de idiomas: etiquetas BCP 47, la principal primero, como máximo 16, sin repeticiones |
 | `metadata` | Sustituye los metadatos enteros: como máximo 64 pares y 4 KiB |
 
-Se necesita al menos un campo. La respuesta es el archivo tras el cambio, y se publica `file_updated` solo con los campos que han cambiado de verdad. Enviar los valores que el archivo ya tiene no cambia nada y no publica nada.
+Se necesita al menos un campo, y cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`: un archivo no tiene idioma propio. La respuesta es el archivo tras el cambio, y se publica `file_updated` solo con los campos que han cambiado de verdad. Enviar los valores que el archivo ya tiene no cambia nada y no publica nada.
 
 Los archivos no se pueden copiar ni mover de una biblioteca a otra: una biblioteca es un contenedor en un proveedor. Para tener un archivo en otra biblioteca, súbalo allí, o créelo allí con `source_url` cuando el módulo puede copiar.
 

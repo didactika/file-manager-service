@@ -10,14 +10,31 @@ A notice is only a hint. The service checks its signature, queues a job, and the
 
 ## The short way: let the service set it
 
-When the service has the key of the Bunny account (`BUNNY_ACCOUNT_KEY`), nothing below is needed. A video library registered through `POST /v1/bunny/video-libraries` or `POST /v1/bunny/video-libraries/{id}/registration` gets its webhook set at Bunny to the address of this service, and the service keeps the read-only key of the library, which is the key Bunny signs its notices with. For a library registered before, or registered with `"webhook": false`:
+When the service has the key of the Bunny account (`BUNNY_ACCOUNT_KEY`), nothing below is needed. A video library registered through `POST /v1/providers/bunny-stream/video-libraries` or `POST /v1/providers/bunny-stream/video-libraries/{id}/registration` gets its webhook set at Bunny to the address of this service, and the service keeps the read-only key of the library, which is the key Bunny signs its notices with. For a library registered before, or registered with `"webhook": false`:
 
 ```bash
-curl -H "$AUTH" -X PUT $FM/v1/bunny/video-libraries/100001/webhook
+curl -H "$AUTH" -X PUT $FM/v1/providers/bunny-stream/video-libraries/100001/webhook
 ```
 
 ```json
-{ "webhook_url": "https://files.example.org/v1/providers/bunny-stream/webhooks/100001", "library": { "provider": "bunny-stream", "external_id": "100001" } }
+{
+  "webhook_url": "https://files.example.org/v1/providers/bunny-stream/webhooks/example-library",
+  "library": {
+    "key": "example-library",
+    "name": "Example library",
+    "provider": "bunny-stream",
+    "bunny_stream": { "library_id": "100001", "api_url": "https://video.bunnycdn.com", "tus_url": "https://video.bunnycdn.com/tusupload", "cdn_hostname": "vz-example-100.b-cdn.example.org", "cdn_scheme": "https", "webhook_signature_header": "x-bunnystream-signature" },
+    "capabilities": ["direct_upload", "resumable_upload", "signed_urls", "renditions", "attachments", "webhooks", "copy_from_url", "listing"],
+    "credentials": {
+      "fields": [
+        { "name": "api_key", "source": "value", "set_at": "2026-12-11T08:00:00.000Z", "last4": "mple" },
+        { "name": "webhook_secret", "source": "value", "set_at": "2026-12-11T08:05:00.000Z", "last4": "nly0" }
+      ]
+    },
+    "created_at": "2026-12-11T08:00:00.000Z",
+    "updated_at": "2026-12-11T08:05:00.000Z"
+  }
+}
 ```
 
 The rest of this guide does the same by hand, for a service without the account key.
@@ -33,7 +50,7 @@ The call needs `libraries:admin`. Choose a long random secret and set it as the 
 
 ```bash
 openssl rand -hex 32 > etc/compose/secrets/providers/bunny-stream-100001-webhook
-curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/bunny-stream:100001/credentials -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/example-library/credentials -d '{
   "credentials": { "webhook_secret": "secret:bunny-stream-100001-webhook" }
 }'
 ```
@@ -45,14 +62,14 @@ The other credentials of the library stay as they were.
 In the settings of the video library at Bunny, set the address of notices to:
 
 ```text
-https://files.example.org/v1/providers/bunny-stream/webhooks/100001
+https://files.example.org/v1/providers/bunny-stream/webhooks/example-library
 ```
 
 | Part | Meaning |
 |---|---|
 | `https://files.example.org` | `PUBLIC_BASE_URL`: the API must be reachable from the internet at this address |
 | `bunny-stream` | The module |
-| `100001` | The `external_id` of the library: the number of the video library |
+| `example-library` | The `key` of the library in the service, not the number of the video library at Bunny |
 
 Use the same secret as the signing secret of the notices at Bunny.
 
@@ -60,10 +77,10 @@ Use the same secret as the signing secret of the notices at Bunny.
 
 | Check | When it fails |
 |---|---|
-| The library `bunny-stream:100001` is registered | `404 not_found` |
+| The library `example-library` is registered and is a library of the module of the address | `404 not_found` |
 | The module is turned on and has `webhooks` | `422 provider_not_available` or `501 not_supported` |
 | The header named by the setting `webhook_signature_header` (`x-bunnystream-signature` by default) holds the HMAC-SHA256 of the body, exactly as it arrived, with `webhook_secret`, in hexadecimal, with or without a leading `sha256=`; compared in constant time | `401 invalid_signature`, written to the audit log |
-| The body is JSON, its `VideoLibraryId` is the external id of the library and it names a video in `VideoGuid` | `401 invalid_signature` |
+| The body is JSON, its `VideoLibraryId` is the `library_id` of the library and it names a video in `VideoGuid` | `401 invalid_signature` |
 | A library without `webhook_secret` | Every notice answers `401 invalid_signature` |
 
 A notice that passes answers `202 Accepted` with `{ "accepted": true }` and queues a `PROVIDER_NOTIFICATION` job for that video. If a job for the same video is already waiting, no second one is queued.
@@ -91,6 +108,6 @@ The worker reads the video from Bunny and applies its state, as for any check:
 | Symptom | Cause | What to do |
 |---|---|---|
 | Every notice answers `401` | No `webhook_secret`, a different secret at Bunny, another header name, or a proxy that changes the body | Set the same secret on both sides; set `webhook_signature_header` to the header Bunny sends; let the body through unchanged |
-| Notices answer `404` | The external id in the address does not match the library | Use `/webhooks/<external_id>` |
+| Notices answer `404` | The address does not end in the `key` of a library of the module | Use `/webhooks/<key>`, with the `key` the library has in the service |
 | No notice ever arrives | Bunny cannot reach `PUBLIC_BASE_URL` | Open the route to the API from the internet. Files still become available through the checks of the worker |
 | Too many requests | Notices count towards `RATE_LIMIT_PER_MINUTE` per address | Raise the limit if Bunny sends more than it allows |

@@ -39,8 +39,9 @@ The collection already uses **Bearer Token** authorization with `{{key}}` as the
 
 | Folder | Requests | Scope |
 |---|---|---|
-| `providers` | Provider modules installed and their capabilities (`GET /v1/providers`) | `files:read` |
+| `providers` | The provider modules turned on and what each one takes (`GET /v1/providers`), and one module with the schema of its block (`GET /v1/providers/:provider`) | `files:read` |
 | `libraries` | List, register, read, change and remove libraries; set or rotate credentials; ask for a synchronisation | `files:read`, `libraries:admin` |
+| `bunny` | With `BUNNY_ACCOUNT_KEY`: list the video libraries of the Bunny account, create or register one, have Bunny notify the service about one, and create a storage zone (routes under `/v1/providers/bunny-stream` and `/v1/providers/bunny-storage`) | `libraries:admin` |
 | `files` | Create a file (with an upload, or copied from an address), list, read, change (three example bodies), delete, refresh, the three batches, and send the content through the service (`PUT /v1/uploads/:token`) | `files:read`, `files:write`, `files:delete`; none for the upload |
 | `folders` | List, create and delete folders | `files:read`, `files:write`, `files:delete` |
 | `attachments` | List, read, store, remove, and store several at once | `files:read`, `attachments:write` |
@@ -49,7 +50,7 @@ The collection already uses **Bearer Token** authorization with `{{key}}` as the
 | `tasks` | State of a long task | `files:read` |
 | `operations` | The queue, the metrics, and the two health routes | `operations:read`; none for health |
 
-The path variables of each request, such as `library`, `uuid` or `token`, are in its **Params** tab and hold the values of the examples of the contract, such as `bunny-stream:100001`. Replace them with yours before sending. To avoid copying values into every request, add collection variables such as `library` and `file` and write `{{library}}` and `{{file}}` as the values of the path variables.
+The path variables of each request, such as `library`, `uuid` or `token`, are in its **Params** tab and hold the values of the examples of the contract, such as the library `example-library`. Replace them with yours before sending. To avoid copying values into every request, add collection variables such as `library` and `file` and write `{{library}}` and `{{file}}` as the values of the path variables.
 
 The examples of answers of the contract are saved under each request, such as `201 directUpload` or `501 notSupported`: open them to see what an answer looks like before you send anything.
 
@@ -61,19 +62,19 @@ Send **The process can serve**. It needs no key:
 { "status": "ok", "checks": { "database": "ok" } }
 ```
 
-Then send **Provider modules installed and their capabilities**. A `200` confirms that the key works. A `401` means the variable `key` is empty or wrong, or the keys file was refused.
+Then send **Provider modules turned on and what each one takes**. A `200` confirms that the key works. A `401` means the variable `key` is empty or wrong, or the keys file was refused.
 
 ## 5. Register a library and store a file
 
 1. **Register a library**: replace the body with a library of a module of your deployment, for example:
 
    ```json
-   { "provider": "local", "external_id": "media", "name": "Media" }
+   { "key": "media", "provider": "local", "name": "Media", "local": { "directory": "media" } }
    ```
 
-   The answer is `201`. For a module with credentials, send **Set or rotate the credentials of a library** next, with the `library` path variable set to its name.
+   The answer is `201`. For a module with credentials, send **Set or rotate the credentials of a library** next, with the `library` path variable set to its `key`.
 
-2. **Create a file and get its upload grant…**: set `library` to `local:media` and send a body such as:
+2. **Create a file and get its upload grant…**: set `library` to `media` and send a body such as:
 
    ```json
    { "name": "lesson-01.mp4", "media_type": "video/mp4", "folder": "courses/2026" }
@@ -102,7 +103,7 @@ The query parameters of the list requests are all disabled, with example values.
 
 | Request | Parameters |
 |---|---|
-| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (never `page` with `cursor`) |
+| **List the files of a library** | `folder`, `status`, `media_type`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (never `page` with `cursor`) |
 | **List the libraries** | `page`, `limit` |
 | **List the folders of a library** | `parent`: only the folders directly inside it; `page`, `limit` |
 | **List the attachments of a file** | `kind`: only the attachments of that kind; `page`, `limit` |

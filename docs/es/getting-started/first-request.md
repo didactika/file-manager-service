@@ -25,29 +25,54 @@ curl -H "$AUTH" $FM/v1/providers
 
 ```json
 {
-  "items": [
-    { "provider": "azure-blob", "title": "Azure Blob Storage", "capabilities": ["direct_upload", "signed_urls", "attachments", "batch_delete", "listing"], "credentials": ["account_name", "account_key"] },
-    { "provider": "local", "title": "Local disk", "capabilities": ["attachments", "batch_delete", "listing"], "credentials": [] }
-  ]
+  "data": [
+    {
+      "provider": "local",
+      "title": "Local disk",
+      "block": "local",
+      "capabilities": ["attachments", "batch_delete", "listing"],
+      "library": {
+        "identifier": "directory",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "directory": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^\\s/\\\\]+$" },
+            "prefix": { "type": "string", "maxLength": 255 }
+          },
+          "required": ["directory"],
+          "additionalProperties": false
+        }
+      },
+      "file": { "identifier": "path" },
+      "credentials": []
+    }
+  ],
+  "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
+  "_links": {
+    "self": { "href": "http://localhost:3000/v1/providers?page=1&limit=50" },
+    "first": { "href": "http://localhost:3000/v1/providers?page=1&limit=50" },
+    "last": { "href": "http://localhost:3000/v1/providers?page=1&limit=50" }
+  }
 }
 ```
 
-La respuesta enumera todos los módulos activados en `PROVIDERS`, ordenados por nombre; la lista de arriba está abreviada. El módulo local no tiene credenciales ni `direct_upload`: su contenido pasa por el servicio.
+La respuesta es una página con todos los módulos activados en `PROVIDERS`, ordenados por nombre; la de arriba está abreviada al módulo local. Cada módulo dice el nombre de su bloque, el campo que indica dónde está una biblioteca en el proveedor (aquí, `directory`) y el JSON Schema de ese bloque: aquello con lo que se registra una biblioteca suya en el paso siguiente. El módulo local no tiene credenciales ni `direct_upload`: su contenido pasa por el servicio.
 
 ## 2. Registrar una biblioteca
 
 ```bash
 curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d '{
-  "provider": "local", "external_id": "media", "name": "Media"
+  "key": "media", "provider": "local", "name": "Media",
+  "local": { "directory": "media" }
 }'
 ```
 
 ```json
 {
-  "provider": "local",
-  "external_id": "media",
+  "key": "media",
   "name": "Media",
-  "settings": {},
+  "provider": "local",
+  "local": { "directory": "media" },
   "capabilities": ["attachments", "batch_delete", "listing"],
   "credentials": { "fields": [] },
   "created_at": "2026-12-11T08:00:00.000Z",
@@ -55,14 +80,14 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d 
 }
 ```
 
-La respuesta es `201 Created`. La biblioteca es ahora `local:media` en todas las rutas: un directorio `media` bajo `LOCAL_STORAGE_ROOT`, creado en el acto. Con los eventos activados, se publica `file-manager.library_registered`.
+La respuesta es `201 Created`. `key` es el nombre de la biblioteca en todas las rutas a partir de ahora, y no cambia nunca; sin ella, la biblioteca recibe la que da su nombre. `local` es el bloque del proveedor: `directory` es un directorio `media` bajo `LOCAL_STORAGE_ROOT`, creado en el acto. Con los eventos activados, se publica `file-manager.library_registered`.
 
 ## 3. Crear un archivo
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/local:media/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/media/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
-  "folder": "courses/2026", "languages": ["es"], "metadata": { "unit": "01" }
+  "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
 ```
 
@@ -70,17 +95,15 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/loc
 {
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "provider": "local", "external_id": "media" },
+    "library": { "key": "media", "provider": "local" },
     "folder": "courses/2026",
     "name": "lesson-01.mp4",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "duration_seconds": null,
-    "languages": ["es"],
     "status": "pending",
     "metadata": { "unit": "01" },
     "sha256": null,
-    "provider": {},
+    "local": { "path": "files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content" },
     "created_at": "2026-12-11T08:58:00.000Z",
     "updated_at": "2026-12-11T08:58:00.000Z"
   },
@@ -123,17 +146,15 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "provider": "local", "external_id": "media" },
+  "library": { "key": "media", "provider": "local" },
   "folder": "courses/2026",
   "name": "lesson-01.mp4",
   "media_type": "video/mp4",
   "size_bytes": 734003200,
-  "duration_seconds": null,
-  "languages": ["es"],
   "status": "available",
   "metadata": { "unit": "01" },
   "sha256": null,
-  "provider": {},
+  "local": { "path": "files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content" },
   "created_at": "2026-12-11T08:58:00.000Z",
   "updated_at": "2026-12-11T08:58:04.000Z",
   "renditions": [
@@ -177,7 +198,7 @@ El módulo local no puede firmar una dirección, así que el propio servicio tra
 |---|---|---|
 | `401 unauthorized` | La clave es incorrecta, o se rechazó el archivo de claves | Compruebe la clave y que cada entrada del archivo de claves tiene `libraries` |
 | `403 insufficient_scope` | A la clave le falta el ámbito de la ruta; `detail` lo nombra | Use una clave con ese ámbito |
-| `404 not_found` en la biblioteca | La biblioteca no está registrada, o la clave no puede verla | Compruebe el nombre `<provider>:<external_id>` y las `libraries` de la clave |
+| `404 not_found` en la biblioteca | La biblioteca no está registrada, o la clave no puede verla | Compruebe la `key` de la biblioteca con `GET /v1/libraries`, y las `libraries` de la clave de servicio |
 | `409 library_exists` | La biblioteca ya estaba registrada | Úsela tal como está |
 | `422 provider_not_available` | El módulo no está en `PROVIDERS` | Actívelo y reinicie la API y el `worker` |
 | `404 not_found` en la subida | El token ya se usó, o el permiso de subida caducó | Vuelva a crear el archivo |

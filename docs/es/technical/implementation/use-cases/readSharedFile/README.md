@@ -28,7 +28,7 @@ Diseño: [README](../../../design/use-cases/readSharedFile/README.md)
 
 | Prueba | Cubre | Ubicación |
 | --- | --- | --- |
-| "gives a read grant that works for its uses and then answers 410" | flujo principal, A3 | `tests/integration/api-flow.spec.ts:136` |
-| "stops a revoked grant at once" | A3 | `tests/integration/api-flow.spec.ts:159` |
+| "gives a read grant that works for its uses and then answers 410" | flujo principal, A3 | `tests/integration/api-flow.spec.ts:286` |
+| "stops a revoked grant at once" | A3 | `tests/integration/api-flow.spec.ts:309` |
 | "signs addresses that serve the content, when it can" | paso 3 | `tests/support/provider-harness.ts:98` |
 | "encodes, describes, offers renditions and signs reading addresses" | paso 3 | `tests/providers/bunny.spec.ts:64` |

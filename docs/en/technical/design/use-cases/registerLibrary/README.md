@@ -52,4 +52,4 @@ Analysis: [README](../../../analysis/use-cases/registerLibrary/README.md)
 | `file_manager.file`, `folder` and what hangs from them | deleted with the library, by cascade |
 | `resilientmq.outbox_events` | insert |
 | `operations.audit_log` | insert |
-| `operations.webservice_log` | insert (the call that opens the library) |
+| `operations.provider_call` | insert (the call that opens the library) |

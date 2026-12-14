@@ -52,4 +52,4 @@ Análisis: [README](../../../analysis/use-cases/registerLibrary/README.md)
 | `file_manager.file`, `folder` y lo que cuelga de ellos | se borran con la biblioteca, en cascada |
 | `resilientmq.outbox_events` | inserción |
 | `operations.audit_log` | inserción |
-| `operations.webservice_log` | inserción (la llamada que abre la biblioteca) |
+| `operations.provider_call` | inserción (la llamada que abre la biblioteca) |

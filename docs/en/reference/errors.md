@@ -86,7 +86,7 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on the route | Yes | Wait and try again |
 | 500 | `internal_error` | An error the service did not expect; it is written to the log of the API | Maybe | Look at the log; report it |
 | 501 | `not_supported` | The module of the library lacks the capability named in `detail` | No | Use another library, or another way |
-| 502 | `provider_error` | The provider failed or refused after the service tried `PROVIDER_MAX_ATTEMPTS` times; `detail` names the operation | Yes, when the provider recovers | Look at `operations.webservice_log`; check credentials and network |
+| 502 | `provider_error` | The provider failed or refused after the service tried `PROVIDER_MAX_ATTEMPTS` times; `detail` names the operation | Yes, when the provider recovers | Look at `operations.provider_call`; check credentials and network |
 
 In a batch, a file the provider fails to delete is reported with `status: rejected` and its `code`, usually `provider_error`, and the call answers `200`. An attachment of a batch whose condition fails is reported with `status: precondition_failed`.
 

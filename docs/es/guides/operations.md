@@ -113,7 +113,7 @@ Las líneas se escriben en lotes, cada segundo o cada 100 líneas. Se conservan 
 
 ## Llamadas a los proveedores
 
-`operations.webservice_log` guarda una fila por cada intento de cada llamada a un proveedor: `webservice_name` (`<module>.<operation>`, como `s3.head_object`), `status` (`completed` o `failed`) y `details` con la biblioteca, aquello a lo que se refería, el intento, `durationMs` y, en caso de fallo, una descripción breve, si era pasajero y el estado que respondió el proveedor. Es donde mirar cuando la API responde `502 provider_error`. Las filas se conservan `RETENTION_PROVIDER_CALL_DAYS` (30 días).
+`operations.provider_call` guarda una fila por cada intento de cada llamada a un proveedor: `provider` y `operation` (como `s3` y `head_object`), `status` (`completed` o `failed`) y `details` con la biblioteca, aquello a lo que se refería, el intento, `durationMs` y, en caso de fallo, una descripción breve, si era pasajero y el estado que respondió el proveedor. Es donde mirar cuando la API responde `502 provider_error`. Las filas se conservan `RETENTION_PROVIDER_CALL_DAYS` (30 días).
 
 ## Qué se conserva y durante cuánto tiempo
 
@@ -145,7 +145,7 @@ Las bibliotecas, los archivos, las carpetas y los adjuntos se conservan hasta qu
 | `oldest_pending_seconds` crece para `PROVIDER_NOTIFICATION`, `ISSUE_READ_GRANT` o `STORE_ATTACHMENT` | La cola | No hay ningún `worker` en marcha, o el `worker` no da abasto |
 | `failed` crece en `provider_calls` | Métricas | Un proveedor rechaza las llamadas o no responde |
 | Eventos pendientes en `resilientmq.outbox_events` | La base de datos | El `publisher` no está en marcha, o no llega a RabbitMQ |
-| Mensajes en `<ORDER_QUEUE>.dead` | RabbitMQ | Órdenes que no se pudieron guardar tras `ORDER_MAX_ATTEMPTS` |
+| Mensajes en `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto) | RabbitMQ | Órdenes que no se pudieron guardar tras `ORDER_MAX_ATTEMPTS` |
 | `Rejected the message` o `Ignored the order` | Registro del `subscriber` | Un solicitante envía órdenes sin firmar, mal firmadas o que no siguen el contrato |
 | Filas `401` y `403` en el registro de auditoría | La base de datos | Claves incorrectas, o intentos de adivinarlas |
 
@@ -159,4 +159,4 @@ Las bibliotecas, los archivos, las carpetas y los adjuntos se conservan hasta qu
 
 ## La cola de mensajes fallidos
 
-Una orden que no se pudo guardar tras `ORDER_MAX_ATTEMPTS` entregas acaba en `<ORDER_QUEUE>.dead` (`file-manager.orders.dead`). Ocurre cuando la base de datos no respondía mientras el `subscriber` la guardaba. Una vez corregida la causa, devuelva los mensajes a `ORDER_QUEUE` con las herramientas de RabbitMQ; la bandeja de entrada hace que una orden repetida no se ejecute dos veces. Las órdenes que no siguen su esquema, o que no superan las comprobaciones de las firmas, nunca van ahí: se confirman y se registran.
+Una orden que no se pudo guardar tras `ORDER_MAX_ATTEMPTS` entregas acaba en `ORDER_DEAD_LETTER_QUEUE` (`file-manager.orders.dead` por defecto). Ocurre cuando la base de datos no respondía mientras el `subscriber` la guardaba. Una vez corregida la causa, devuelva los mensajes a `ORDER_QUEUE` con las herramientas de RabbitMQ; la bandeja de entrada hace que una orden repetida no se ejecute dos veces. Las órdenes que no siguen su esquema, o que no superan las comprobaciones de las firmas, nunca van ahí: se confirman y se registran.

@@ -17,7 +17,7 @@ controller --> actor : 200 or 503
 
 actor -> controller : GET /v1/operations/metrics
 controller -> service : metrics()
-service -> db : metric_events, process_queue, webservice_log, access_grant, audit_log (last hour)
+service -> db : metric_events, process_queue, provider_call, access_grant, audit_log (last hour)
 controller --> actor : 200 JSON or Prometheus text
 
 worker -> worker : a job reaches WORKER_MAX_ATTEMPTS

@@ -44,7 +44,7 @@ Análisis: [README](../../../analysis/use-cases/operateService/README.md)
 | Tabla o entidad | Operación |
 | --- | --- |
 | `operations.process_queue` | lectura, actualización, borrado pasada la retención |
-| `operations.webservice_log` | lectura, borrado pasada la retención |
+| `operations.provider_call` | lectura, borrado pasada la retención |
 | `operations.audit_log` | lectura, inserción, borrado pasada la retención |
 | `operations.deleted_record` | borrado pasada la retención |
 | `file_manager.task`, `access_grant`, `upload` | lectura, borrado pasada la retención |

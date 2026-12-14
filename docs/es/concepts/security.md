@@ -214,7 +214,7 @@ Cada clave se nombra por su *huella*: los primeros 16 bytes del SHA-256 de su cl
 
 ### Un mensaje rechazado
 
-Una orden rechazada por cualquiera de estas comprobaciones se confirma, se escribe en el registro del `subscriber` como aviso (`Rejected the message <type> <id>: <reason>`) y nunca se reintenta: volver a intentarlo no la haría digna de confianza. No va a la cola `.dead`, no se guarda nada para ella y no se publica ninguna respuesta, así que su solicitante no recibe nada. [Resolución de problemas](page:guides/troubleshooting) enumera todos los motivos.
+Una orden rechazada por cualquiera de estas comprobaciones se confirma, se escribe en el registro del `subscriber` como aviso (`Rejected the message <type> <id>: <reason>`) y nunca se reintenta: volver a intentarlo no la haría digna de confianza. No va a la cola `ORDER_DEAD_LETTER_QUEUE`, no se guarda nada para ella y no se publica ninguna respuesta, así que su solicitante no recibe nada. [Resolución de problemas](page:guides/troubleshooting) enumera todos los motivos.
 
 ### Usuarios en RabbitMQ
 
@@ -222,8 +222,8 @@ Dé a cada servicio su propio usuario en el broker de mensajes, nunca uno compar
 
 | Permiso | Lo que necesita el servicio gestor de archivos |
 |---|---|
-| Configure | El exchange `EVENT_EXCHANGE` y sus propias colas, `ORDER_QUEUE` con `.retry` y `.dead`: el `publisher` y el `subscriber` las declaran al arrancar |
-| Write | El exchange, para publicar sus eventos, y sus propias colas, para mover una orden a `.retry` o a `.dead` |
+| Configure | El exchange `EVENT_EXCHANGE` y sus propias colas, `ORDER_QUEUE`, `ORDER_RETRY_QUEUE` y `ORDER_DEAD_LETTER_QUEUE`: el `publisher` y el `subscriber` las declaran al arrancar |
+| Write | El exchange, para publicar sus eventos, y sus propias colas, para mover una orden a `ORDER_RETRY_QUEUE` o a `ORDER_DEAD_LETTER_QUEUE` |
 | Read | Sus propias colas, y el exchange, para vincularle la cola de órdenes |
 | Permisos de topic sobre el exchange | Publicar solo claves de enrutamiento de su espacio de nombres, `file-manager.*`, y vincularse solo a ellas |
 

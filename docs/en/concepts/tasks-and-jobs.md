@@ -93,7 +93,7 @@ Every call to a provider, from the `api` or the `worker`, goes through one place
 - stops an HTTP call of the `webdav`, `bunny-storage` and `bunny-stream` modules after `PROVIDER_TIMEOUT_MS` (30 seconds), except the transfers of content, which have no time limit; the `s3`, `gcs` and `azure-blob` modules call through the client libraries of their providers, with the retries of those libraries turned off;
 - tries a call that failed with a passing error again, up to `PROVIDER_MAX_ATTEMPTS` (4) attempts in all, with a random wait around 0.25, 0.5, 1 … seconds, and at least one second after a `429`;
 - never tries a write of content again, because its stream cannot be sent twice;
-- writes each attempt to `operations.webservice_log`: the module and operation, the library, what it was about, the result, the duration and, for a failure, a short description and the status of the provider.
+- writes each attempt to `operations.provider_call`: the module and operation, the library, what it was about, the result, the duration and, for a failure, a short description and the status of the provider.
 
 | Failure | Passing? |
 |---|---|

@@ -44,7 +44,7 @@ Analysis: [README](../../../analysis/use-cases/operateService/README.md)
 | Table or entity | Operation |
 | --- | --- |
 | `operations.process_queue` | read, update, delete past retention |
-| `operations.webservice_log` | read, delete past retention |
+| `operations.provider_call` | read, delete past retention |
 | `operations.audit_log` | read, insert, delete past retention |
 | `operations.deleted_record` | delete past retention |
 | `file_manager.task`, `access_grant`, `upload` | read, delete past retention |

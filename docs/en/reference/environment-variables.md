@@ -134,10 +134,12 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 
 | Variable | Default | Read by | Values | What it does |
 |---|---|---|---|---|
-| `ORDER_QUEUE` | `file-manager.orders` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | The durable queue the subscriber reads orders from, bound to `EVENT_EXCHANGE` with the two routing keys of the orders. `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead` are created with it |
+| `ORDER_QUEUE` | `file-manager.orders` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | The durable queue the subscriber reads orders from, bound to `EVENT_EXCHANGE` with the two routing keys of the orders |
+| `ORDER_RETRY_QUEUE` | `<ORDER_QUEUE>.retry` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | Queue where a message that could not be stored waits `ORDER_RETRY_DELAY_MS` before it is tried again |
+| `ORDER_DEAD_LETTER_QUEUE` | `<ORDER_QUEUE>.dead` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | Queue of the messages that ran out of attempts. It can be one queue shared with other services |
 | `ORDER_PREFETCH` | `16` | `subscriber` | 1 to 1000 | Orders held at once |
-| `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | 1 to 100 | Deliveries of an order that could not be stored before it goes to `<ORDER_QUEUE>.dead` |
-| `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Whole number, at least 100 | How long an order that could not be stored waits in `<ORDER_QUEUE>.retry` |
+| `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | 1 to 100 | Deliveries of an order that could not be stored before it goes to `ORDER_DEAD_LETTER_QUEUE` |
+| `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Whole number, at least 100 | How long an order that could not be stored waits in `ORDER_RETRY_QUEUE` |
 
 ## Worker
 
@@ -151,7 +153,7 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Whole number, at least 1000 | How often the worker queues the deletion of old records |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Days, at least 1 | Jobs completed, canceled or skipped, from their last change |
 | `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Days, at least 1 | Jobs failed, from their last change |
-| `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Days, at least 1 | Rows of `operations.webservice_log` |
+| `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Days, at least 1 | Rows of `operations.provider_call` |
 | `RETENTION_AUDIT_DAYS` | `365` | `worker` | Days, at least 1 | Lines of `operations.audit_log` |
 | `RETENTION_MESSAGE_DAYS` | `7` | `worker` | Days, at least 1 | Events already published, from when they were written, and orders of the inbox already handled, from when they were received |
 | `RETENTION_METRIC_DAYS` | `30` | `worker` | Days, at least 1 | Metrics of the messaging library |

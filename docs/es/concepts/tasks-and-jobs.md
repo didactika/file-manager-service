@@ -93,7 +93,7 @@ Toda llamada a un proveedor, desde la `api` o desde el `worker`, pasa por un ún
 - detiene una llamada HTTP de los módulos `webdav`, `bunny-storage` y `bunny-stream` tras `PROVIDER_TIMEOUT_MS` (30 segundos), salvo las transferencias de contenido, que no tienen límite de tiempo; los módulos `s3`, `gcs` y `azure-blob` llaman a través de las bibliotecas cliente de sus proveedores, con los reintentos de esas bibliotecas desactivados;
 - repite una llamada que falló con un error pasajero, hasta `PROVIDER_MAX_ATTEMPTS` (4) intentos en total, con una espera aleatoria de alrededor de 0.25, 0.5, 1 … segundos, y de al menos un segundo tras un `429`;
 - nunca repite una escritura de contenido, porque su flujo no se puede enviar dos veces;
-- escribe cada intento en `operations.webservice_log`: el módulo y la operación, la biblioteca, sobre qué era, el resultado, la duración y, en caso de fallo, una descripción breve y el estado del proveedor.
+- escribe cada intento en `operations.provider_call`: el módulo y la operación, la biblioteca, sobre qué era, el resultado, la duración y, en caso de fallo, una descripción breve y el estado del proveedor.
 
 | Fallo | Es pasajero |
 |---|---|

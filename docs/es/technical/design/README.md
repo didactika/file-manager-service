@@ -45,7 +45,7 @@ Tres elecciones dan forma al diseño. Primero, **cada cambio escribe su evento e
 | `files/<uuid>/attachments/<kind>/<key>` | Sus adjuntos |
 | `.file-manager/attachments/<fingerprint>/<kind>/<key>` | Los adjuntos de un archivo adoptado del almacén |
 
-`ProviderCallsService` envuelve cada llamada a un proveedor: como mucho `PROVIDER_MAX_CONCURRENCY` a la vez por módulo y proceso, reintentos de los fallos pasajeros con esperas crecientes hasta `PROVIDER_MAX_ATTEMPTS`, un tiempo límite en las llamadas HTTP y una fila por intento en `operations.webservice_log`.
+`ProviderCallsService` envuelve cada llamada a un proveedor: como mucho `PROVIDER_MAX_CONCURRENCY` a la vez por módulo y proceso, reintentos de los fallos pasajeros con esperas crecientes hasta `PROVIDER_MAX_ATTEMPTS`, un tiempo límite en las llamadas HTTP y una fila por intento en `operations.provider_call`.
 
 ## Componentes
 
@@ -97,7 +97,7 @@ Quitar una biblioteca quita sus credenciales, archivos y carpetas y, a través d
 | Tabla | Guarda | Se conserva |
 | --- | --- | --- |
 | `process_queue` | Los trabajos: tipo, estado, detalles, prioridad, intentos, una `dedupe_key` única, cuándo toca, la concesión y el último error | `RETENTION_FINISHED_JOB_DAYS` si terminó, se canceló o se omitió; `RETENTION_FAILED_JOB_DAYS` si falló |
-| `webservice_log` | Una fila por intento de cada llamada a un proveedor, con la biblioteca, el sujeto, el intento, la duración y el fallo | `RETENTION_PROVIDER_CALL_DAYS` |
+| `provider_call` | Una fila por intento de cada llamada a un proveedor, con la biblioteca, el sujeto, el intento, la duración y el fallo | `RETENTION_PROVIDER_CALL_DAYS` |
 | `audit_log` | Quién hizo qué y cada rechazo: sujeto, acción, objetivo, el `uuid` del objetivo y el resultado | `RETENTION_AUDIT_DAYS` |
 | `deleted_record` | Las marcas de los archivos borrados: la biblioteca y la referencia en el proveedor | `RETENTION_DELETED_RECORD_DAYS` |
 

@@ -98,6 +98,8 @@ describe("the orders", () => {
             EVENT_SIGNATURE_CHECK: "verify",
             EVENT_TRUSTED_KEYS_FILE: signing.trusted,
             ORDER_QUEUE: queue,
+            ORDER_RETRY_QUEUE: `${queue}-retry-queue`,
+            ORDER_DEAD_LETTER_QUEUE: `${queue}-dead-letter-queue`,
             ORDER_PREFETCH: 4,
             ORDER_MAX_ATTEMPTS: 3,
             ORDER_RETRY_DELAY_MS: 200,
@@ -113,8 +115,8 @@ describe("the orders", () => {
     afterAll(async () => {
         await subscriber.onApplicationShutdown();
         await channel.deleteQueue(queue);
-        await channel.deleteQueue(`${queue}.retry`);
-        await channel.deleteQueue(`${queue}.dead`);
+        await channel.deleteQueue(`${queue}-retry-queue`);
+        await channel.deleteQueue(`${queue}-dead-letter-queue`);
         await connection.close();
         await app.close();
         delete process.env.EVENT_RECIPIENT_KEYS_FILE;
@@ -126,7 +128,7 @@ describe("the orders", () => {
     });
 
     afterEach(async () => {
-        await until(async () => (await channel.checkQueue(queue)).messageCount === 0 && (await channel.checkQueue(`${queue}.retry`)).messageCount === 0);
+        await until(async () => (await channel.checkQueue(queue)).messageCount === 0 && (await channel.checkQueue(`${queue}-retry-queue`)).messageCount === 0);
     });
 
     it("queues one job per issue_read_grant however often it arrives and answers it once, with an address sealed for the requester that works", async () => {
@@ -255,7 +257,7 @@ describe("the orders", () => {
         expect(await answers("attachment_stored")).toEqual([expect.objectContaining({ requester: "captioning", attachment: expect.objectContaining({ key: "caption-en" }) })]);
         expect((await answers("attachment_refused")).map((one) => (one.failure as { reason_code: string }).reason_code).sort()).toEqual(["exists", "invalid_attachment"]);
         expect(await app.get(PrismaService).processQueue.count({ where: { type: ProcessType.STORE_ATTACHMENT } })).toBe(2);
-        expect((await channel.checkQueue(`${queue}.dead`)).messageCount).toBe(0);
+        expect((await channel.checkQueue(`${queue}-dead-letter-queue`)).messageCount).toBe(0);
     });
 
     it("acts as the key that signed the order and writes it in the audit log", async () => {

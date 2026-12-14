@@ -257,7 +257,7 @@ When it is not:
 | The message does not follow its schema | It is acknowledged and logged as `Ignored the order <type> <id>: <problem>`, never retried and never answered |
 | A `store_attachment` whose only fault is its `attachment` | It is answered at once with `attachment_refused` and `invalid_attachment`, so you learn why |
 | Its signature or a sealed field does not pass the checks | It is acknowledged and logged as rejected, never retried, and nothing answers it |
-| It cannot be stored, for example because the database does not answer | It goes to `<ORDER_QUEUE>.retry` and comes back after `ORDER_RETRY_DELAY_MS` (10 seconds). After `ORDER_MAX_ATTEMPTS` (5) it goes to `<ORDER_QUEUE>.dead` |
+| It cannot be stored, for example because the database does not answer | It goes to `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` by default) and comes back after `ORDER_RETRY_DELAY_MS` (10 seconds). After `ORDER_MAX_ATTEMPTS` (5) it goes to `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default) |
 | Its job fails, for example because the provider is down | It is tried again with growing waits; when its attempts run out, the answer is a refusal with `retries_exhausted` |
 
 The subscriber reads from `ORDER_QUEUE` (`file-manager.orders` by default), bound to the exchange with one exact routing key per order, taking up to `ORDER_PREFETCH` messages at once (16). Messages of any other type on that queue are ignored. The jobs of orders go before the other background work of the worker.

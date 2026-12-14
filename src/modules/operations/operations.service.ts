@@ -53,14 +53,14 @@ export class OperationsService {
         const [metricRows, queue, calls, grants, refused] = await Promise.all([
             this.prisma.resilientMqMetricEvent.groupBy({ by: ["name"], where: { timestamp: { gte: since } }, _count: { _all: true } }),
             this.queue(),
-            // Grouped in SQL because the provider is the prefix of the call name and
-            // Prisma cannot group by part of a column.
+            // Grouped in SQL because Prisma cannot average a number inside the
+            // JSON details of a call.
             this.prisma.$queryRaw<{ provider: string; total: bigint; failed: bigint; average_ms: number | null }[]>(Prisma.sql`
-                SELECT split_part("webservice_name", '.', 1) AS "provider",
+                SELECT "provider",
                        count(*) AS "total",
                        count(*) FILTER (WHERE "status" = 'failed') AS "failed",
                        avg(("details"->>'durationMs')::numeric)::float AS "average_ms"
-                FROM "operations"."webservice_log"
+                FROM "operations"."provider_call"
                 WHERE "created_at" >= ${since}
                 GROUP BY 1
                 ORDER BY 1`),

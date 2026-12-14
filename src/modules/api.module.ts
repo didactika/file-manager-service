@@ -11,6 +11,7 @@ import { GrantsController } from "./grants/grants.controller";
 import { LibrariesController } from "./libraries/libraries.controller";
 import { OperationsController } from "./operations/operations.controller";
 import { OperationsService } from "./operations/operations.service";
+import { BunnyAccountModule } from "./providers/bunny/account/bunny-account.module";
 import { TasksController } from "./tasks/tasks.controller";
 import { UploadsController } from "./uploads/uploads.controller";
 import { WebhooksController } from "./webhooks/webhooks.controller";
@@ -25,6 +26,7 @@ import { ProblemFilter } from "../shared/http/problem.filter";
     imports: [
         DomainModule,
         AuthModule,
+        BunnyAccountModule,
         ThrottlerModule.forRootAsync({
             inject: [ConfigService],
             useFactory: (config: ConfigService) => ({

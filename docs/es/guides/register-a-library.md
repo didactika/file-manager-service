@@ -118,6 +118,26 @@ curl -H "$AUTH" $FM/v1/libraries/s3:media-example
 
 La biblioteca muestra sus ajustes, sus capacidades y el estado de sus credenciales. [Subir un archivo](page:guides/upload-a-file) guarda en ella un primer archivo. Si el bucket ya contiene archivos, [Sincronizar una biblioteca](page:guides/synchronise-a-library) los adopta.
 
+## Bunny: crear o encontrar bibliotecas con la clave de la cuenta
+
+Con `BUNNY_ACCOUNT_KEY` puesta, las bibliotecas de Bunny no necesitan claves copiadas a mano:
+
+```bash
+# Las bibliotecas de vídeo de la cuenta, y cuáles están registradas aquí
+curl -H "$AUTH" $FM/v1/bunny/video-libraries
+
+# Registrar una que existe, con su nombre y su propia clave
+curl -H "$AUTH" -X POST $FM/v1/bunny/video-libraries/100002/registration
+
+# Crear una biblioteca de vídeo nueva en Bunny y registrarla
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/bunny/video-libraries -d '{"name": "Example courses"}'
+
+# Crear una zona de almacenamiento en Bunny y registrarla
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/bunny/storage-zones -d '{"name": "example-documents", "region": "DE"}'
+```
+
+Cada respuesta es la biblioteca, ya con sus credenciales. `cdn_hostname` sale de la zona de distribución de la biblioteca de vídeo; indique `settings.cdn_hostname` para servirla desde un host propio. La clave de la cuenta solo la usan estas rutas.
+
 ## Rotar las credenciales
 
 Vuelva a escribir las credenciales con `PUT …/credentials`. Solo se sustituyen los nombres indicados; los demás se mantienen. Los nuevos valores se comprueban contra el proveedor antes de guardarlos, así que uno incorrecto nunca sustituye a uno que funciona.
@@ -157,4 +177,6 @@ La respuesta es `204`. La biblioteca, sus credenciales y los registros de sus ar
 | `422 secret_not_found` | No hay ningún archivo con ese nombre en `SECRETS_DIR` | Créelo, legible por los procesos |
 | `422 library_not_found_at_provider` | Google Cloud Storage o Azure: el bucket o el contenedor no existe, o las credenciales no pueden verlo | Compruebe el nombre y los permisos de la cuenta |
 | `422 credentials_invalid` | Google Cloud Storage: `service_account_json` no es la clave JSON de una cuenta de servicio | Indique la clave JSON completa |
+| `422 bunny_account_not_configured` | Una ruta bajo `/v1/bunny` sin `BUNNY_ACCOUNT_KEY` | Póngala en la API |
+| `422 bunny_name_rejected` | Bunny rechazó el nombre de una biblioteca de vídeo o zona de almacenamiento nueva; puede estar ocupado | Elija otro nombre |
 | `502 provider_error` | El proveedor rechazó la comprobación o no respondió | Compruebe las credenciales y la dirección; el registro de llamadas a los proveedores tiene el estado |

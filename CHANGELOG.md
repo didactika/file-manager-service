@@ -8,6 +8,9 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- With `BUNNY_ACCOUNT_KEY`, the routes under `/v1/bunny` list the video libraries of a Bunny
+  account, register one of them, or create a video library or a storage zone at Bunny and
+  register it, each with its own key. Only these routes read the account key.
 - `ORDER_RETRY_QUEUE` and `ORDER_DEAD_LETTER_QUEUE` name the two helper queues of the
   subscriber; unset, they stay `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead`. The dead-letter
   queue can be one queue shared with other services.

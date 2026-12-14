@@ -39,6 +39,7 @@ servers: [{url: 'https://files.example.org', description: Example deployment}]
 tags:
   - { name: providers, description: Provider modules installed and what each one can do }
   - { name: libraries, description: Containers of files at a provider }
+  - { name: bunny, description: 'Video libraries and storage zones of a Bunny account, created or found with the account key' }
   - { name: files, description: 'Files, one by one and in batches' }
   - { name: folders, description: Groupings inside a library }
   - { name: attachments, description: Small files attached to a file }
@@ -328,6 +329,224 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
+  /v1/bunny/video-libraries:
+    get:
+      tags: [bunny]
+      operationId: listBunnyVideoLibraries
+      summary: List the video libraries of the Bunny account
+      description: >-
+        Every video library of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library
+        of this service that holds it, or null when none does yet.
+      security: [{bearer: ['libraries:admin']}]
+      responses:
+        '200':
+          description: The video libraries of the account.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: {$ref: '#/components/schemas/BunnyVideoLibrary'} }
+              examples:
+                account:
+                  value:
+                    items:
+                      - { id: '100001', name: Example courses, library: 'bunny-stream:100001' }
+                      - { id: '100002', name: Example talks, library: null }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '422':
+          description: The service has no account key.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                notConfigured:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-account-not-configured'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
+                    code: bunny_account_not_configured
+    post:
+      tags: [bunny]
+      operationId: createBunnyVideoLibrary
+      summary: Create a video library at Bunny and register it
+      description: >-
+        Creates the video library in the account and registers it as `bunny-stream:<id>` with its
+        own key, and `cdn_hostname` taken from its pull zone unless the settings give one.
+        `library_registered` is published.
+      security: [{bearer: ['libraries:admin']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BunnyVideoLibraryCreate' }
+            examples:
+              create: { value: { name: Example courses } }
+      responses:
+        '201':
+          description: Created at Bunny and registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+              examples:
+                created:
+                  value:
+                    provider: bunny-stream
+                    external_id: '100001'
+                    name: Example courses
+                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: vz-example.b-cdn.net, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
+                    credentials:
+                      fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}]
+                    created_at: '2026-12-11T08:00:00.000Z'
+                    updated_at: '2026-12-11T08:00:00.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '422':
+          description: The service has no account key, or Bunny refused the name.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                notConfigured:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-account-not-configured'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
+                    code: bunny_account_not_configured
+                nameRejected:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-name-rejected'
+                    title: Unprocessable request
+                    status: 422
+                    detail: Bunny refused the name; it may be taken.
+                    code: bunny_name_rejected
+  '/v1/bunny/video-libraries/{id}/registration':
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The id Bunny gives the video library.
+        schema: { type: string, pattern: '^[0-9]{1,18}$' }
+        example: '100002'
+    post:
+      tags: [bunny]
+      operationId: registerBunnyVideoLibrary
+      summary: Register a video library that exists in the Bunny account
+      description: >-
+        Reads the video library from the account and registers it as `bunny-stream:<id>`, with its
+        name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give
+        one. `library_registered` is published.
+      security: [{bearer: ['libraries:admin']}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BunnyVideoLibraryRegistration' }
+            examples:
+              ownHost: { value: { settings: { cdn_hostname: media.example.org } } }
+      responses:
+        '201':
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+              examples:
+                registered:
+                  value:
+                    provider: bunny-stream
+                    external_id: '100002'
+                    name: Example talks
+                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
+                    credentials:
+                      fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}]
+                    created_at: '2026-12-11T08:00:00.000Z'
+                    updated_at: '2026-12-11T08:00:00.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: The service has no account key.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                notConfigured:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-account-not-configured'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
+                    code: bunny_account_not_configured
+  /v1/bunny/storage-zones:
+    post:
+      tags: [bunny]
+      operationId: createBunnyStorageZone
+      summary: Create a storage zone at Bunny and register it
+      description: >-
+        Creates the storage zone in the account and registers it as `bunny-storage:<name>` with
+        its password and its storage endpoint. `library_registered` is published.
+      security: [{bearer: ['libraries:admin']}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BunnyStorageZoneCreate' }
+            examples:
+              create: { value: { name: example-documents, region: DE } }
+      responses:
+        '201':
+          description: Created at Bunny and registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+              examples:
+                created:
+                  value:
+                    provider: bunny-storage
+                    external_id: example-documents
+                    name: example-documents
+                    settings: { storage_endpoint: 'https://storage.bunnycdn.com' }
+                    capabilities: [signed_urls, attachments, listing]
+                    credentials:
+                      fields: [{name: password, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}]
+                    created_at: '2026-12-11T08:00:00.000Z'
+                    updated_at: '2026-12-11T08:00:00.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '422':
+          description: The service has no account key, or Bunny refused the name.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                notConfigured:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-account-not-configured'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
+                    code: bunny_account_not_configured
+                nameRejected:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-name-rejected'
+                    title: Unprocessable request
+                    status: 422
+                    detail: Bunny refused the name; it may be taken.
+                    code: bunny_name_rejected
   '/v1/libraries/{library}/files':
     parameters: [{$ref: '#/components/parameters/Library'}]
     post:
@@ -2066,6 +2285,33 @@ components:
         external_id: { type: string }
         name: { type: string }
         settings: { type: object, additionalProperties: true }
+    BunnyVideoLibrary:
+      type: object
+      required: [id, name, library]
+      properties:
+        id: { type: string, description: The id Bunny gives the video library. }
+        name: { type: string }
+        library: { type: [string, 'null'], description: 'The library of this service that holds it, `bunny-stream:<id>`, or null.' }
+    BunnyVideoLibraryCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255, description: Name of the video library at Bunny and in this service. }
+        settings: { type: object, additionalProperties: true, description: Settings of the `bunny-stream` module for the library. }
+    BunnyVideoLibraryRegistration:
+      type: object
+      additionalProperties: false
+      properties:
+        settings: { type: object, additionalProperties: true, description: Settings of the `bunny-stream` module for the library. }
+    BunnyStorageZoneCreate:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, pattern: '^[a-z0-9-]{1,64}$', description: Name of the storage zone; lower-case letters, digits and hyphens. }
+        region: { type: string, pattern: '^[A-Z]{2,3}$', default: DE, description: 'Main region of the zone, such as DE or NY.' }
+        settings: { type: object, additionalProperties: true, description: Settings of the `bunny-storage` module for the library. }
     LibraryUpdate:
       type: object
       properties: { name: {type: string}, settings: {type: object, additionalProperties: true} }

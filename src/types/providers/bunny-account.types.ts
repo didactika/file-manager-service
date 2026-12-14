@@ -1,0 +1,35 @@
+/** The settings of the Bunny account, read from the environment when the API starts. */
+export interface BunnyAccountSettingsValues {
+    /** The account API key, resolved when it is a `secret:<name>` reference; null when it is not set. */
+    readonly accessKey: string | null;
+    /** The address of the account API. */
+    readonly apiUrl: string;
+}
+
+/** A video library as the Bunny account API describes it. */
+export interface BunnyAccountVideoLibrary {
+    readonly Id: number;
+    readonly Name: string;
+    readonly ApiKey?: string;
+    readonly PullZoneId?: number;
+    readonly StorageZoneId?: number;
+}
+
+/** A storage zone as the Bunny account API describes it. */
+export interface BunnyAccountStorageZone {
+    readonly Id: number;
+    readonly Name: string;
+    readonly Password?: string;
+    readonly StorageHostname?: string;
+    readonly PullZones?: readonly { readonly Id: number; readonly Name: string }[];
+}
+
+/** A video library of the account, as `GET /v1/bunny/video-libraries` lists it. */
+export interface BunnyVideoLibrarySummary {
+    /** Its Bunny library id, the `external_id` of its library here. */
+    readonly id: string;
+    /** Its name at Bunny. */
+    readonly name: string;
+    /** `bunny-stream:<id>` when it is registered here; null when it is not. */
+    readonly library: string | null;
+}

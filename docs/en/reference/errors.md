@@ -80,6 +80,8 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 422 | `secret_not_found` | No file with that name in `SECRETS_DIR` | No | Create it |
 | 422 | `library_not_found_at_provider` | Google Cloud Storage or Azure: the bucket or container does not exist, or the credentials cannot see it | No | Check the name and the rights |
 | 422 | `credentials_invalid` | Google Cloud Storage: `service_account_json` is not a JSON key of a service account | No | Give the whole key |
+| 422 | `bunny_account_not_configured` | A route under `/v1/bunny` and no `BUNNY_ACCOUNT_KEY` | No | Set `BUNNY_ACCOUNT_KEY` |
+| 422 | `bunny_name_rejected` | Bunny refused the name of a new video library or storage zone | No | Choose another name |
 | 422 | `library_setting_missing` | A Bunny Stream library without `cdn_hostname`, asked to read | No | Set `cdn_hostname` |
 | 422 | `attachment_too_large` | An attachment over 5 MiB once decoded | No | Make it smaller |
 | 422 | `attachment_kind_not_supported` | Bunny Stream and an attachment of a kind other than `caption` | No | Use `caption`, or another library |

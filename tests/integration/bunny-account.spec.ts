@@ -1,0 +1,112 @@
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { BunnyAccountClient } from "../../src/modules/providers/bunny/account/bunny-account.client";
+import type { BunnyAccountSettings } from "../../src/modules/providers/bunny/account/bunny-account.settings";
+import type { ProviderCallsService } from "../../src/modules/providers/core/provider-calls.service";
+import { FAKE_ACCOUNT_KEY, FakeBunnyAccount } from "../support/fake-bunny-account";
+import { FAKE_BUNNY, FakeBunny } from "../support/fake-bunny";
+import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
+import type { TestKey } from "../support/types/test-application.types";
+
+describe("the Bunny account routes", () => {
+    const bunny = new FakeBunny();
+    const account = new FakeBunnyAccount();
+    let app: NestFastifyApplication;
+    let keys: Record<string, TestKey>;
+
+    beforeAll(async () => {
+        await bunny.start();
+        await account.start();
+        Object.assign(process.env, { BUNNY_ACCOUNT_KEY: FAKE_ACCOUNT_KEY, BUNNY_ACCOUNT_API_URL: account.base });
+        keys = await writeKeys([{ id: "admin" }, { id: "reader", scopes: ["files:read"] }]);
+        app = await createTestApplication();
+    });
+
+    afterAll(async () => {
+        await app.close();
+        await account.stop();
+        await bunny.stop();
+        delete process.env.BUNNY_ACCOUNT_KEY;
+        delete process.env.BUNNY_ACCOUNT_API_URL;
+    });
+
+    beforeEach(async () => {
+        await resetDatabase(app);
+        account.clear();
+        bunny.storage.clear();
+    });
+
+    const request = async (method: "GET" | "POST", url: string, key: TestKey, body?: unknown) => {
+        const response = await app.inject({
+            method,
+            url,
+            headers: { ...key.header, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+            payload: body === undefined ? undefined : JSON.stringify(body),
+        });
+
+        return { status: response.statusCode, body: response.body ? (JSON.parse(response.body) as Record<string, unknown>) : null };
+    };
+
+    const videoSettings = () => ({ api_url: `${bunny.base}/stream-api`, tus_url: `${bunny.base}/tusupload` });
+
+    it("creates a video library at Bunny and registers it with its key and its pull zone", async () => {
+        const created = await request("POST", "/v1/bunny/video-libraries", keys.admin!, { name: "Example courses", settings: videoSettings() });
+
+        expect(created.status).toBe(201);
+        expect(created.body).toMatchObject({
+            provider: "bunny-stream",
+            external_id: FAKE_BUNNY.libraryId,
+            name: "Example courses",
+            settings: { cdn_hostname: "vz-example.b-cdn.net", api_url: `${bunny.base}/stream-api` },
+            credentials: { fields: [{ name: "api_key", source: "value", last4: "mple" }] },
+        });
+        expect(JSON.stringify(created.body)).not.toContain(FAKE_BUNNY.streamApiKey);
+        expect((await outboxEvents(app)).map((event) => event.name)).toContain("library_registered");
+
+        const listed = await request("GET", "/v1/bunny/video-libraries", keys.admin!);
+
+        expect(listed.body).toEqual({ items: [{ id: FAKE_BUNNY.libraryId, name: "Example courses", library: `bunny-stream:${FAKE_BUNNY.libraryId}` }] });
+    });
+
+    it("registers a video library that already exists in the account, once", async () => {
+        account.addVideoLibrary("Example talks");
+
+        expect((await request("GET", "/v1/bunny/video-libraries", keys.admin!)).body).toEqual({ items: [{ id: FAKE_BUNNY.libraryId, name: "Example talks", library: null }] });
+
+        const registered = await request("POST", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/registration`, keys.admin!, { settings: { ...videoSettings(), cdn_hostname: "media.example.org" } });
+
+        expect(registered.status).toBe(201);
+        expect(registered.body).toMatchObject({ provider: "bunny-stream", external_id: FAKE_BUNNY.libraryId, name: "Example talks", settings: { cdn_hostname: "media.example.org" } });
+
+        const again = await request("POST", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/registration`, keys.admin!, { settings: videoSettings() });
+
+        expect(again.status).toBe(409);
+        expect(again.body).toMatchObject({ code: "library_exists" });
+        expect((await request("POST", "/v1/bunny/video-libraries/999999/registration", keys.admin!, {})).status).toBe(404);
+    });
+
+    it("creates a storage zone at Bunny and registers it by its name", async () => {
+        const created = await request("POST", "/v1/bunny/storage-zones", keys.admin!, { name: FAKE_BUNNY.zone, settings: { storage_endpoint: `${bunny.base}/storage` } });
+
+        expect(created.status).toBe(201);
+        expect(created.body).toMatchObject({ provider: "bunny-storage", external_id: FAKE_BUNNY.zone, credentials: { fields: [{ name: "password", source: "value" }] } });
+
+        const taken = await request("POST", "/v1/bunny/storage-zones", keys.admin!, { name: FAKE_BUNNY.zone, settings: { storage_endpoint: `${bunny.base}/storage` } });
+
+        expect(taken.status).toBe(422);
+        expect(taken.body).toMatchObject({ code: "bunny_name_rejected" });
+    });
+
+    it("answers 403 without libraries:admin and 400 for a wrong body", async () => {
+        expect((await request("GET", "/v1/bunny/video-libraries", keys.reader!)).status).toBe(403);
+        expect((await request("POST", "/v1/bunny/storage-zones", keys.admin!, { name: "Not Valid" })).status).toBe(400);
+        expect((await request("POST", "/v1/bunny/video-libraries/abc/registration", keys.admin!, {})).status).toBe(400);
+    });
+
+    it("answers 422 bunny_account_not_configured without BUNNY_ACCOUNT_KEY", async () => {
+        const settings = { get: () => Promise.resolve({ accessKey: null, apiUrl: account.base }) } as unknown as BunnyAccountSettings;
+        const client = new BunnyAccountClient({} as ProviderCallsService, settings);
+
+        await expect(client.videoLibraries()).rejects.toMatchObject({ status: 422, code: "bunny_account_not_configured" });
+    });
+});

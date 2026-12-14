@@ -118,6 +118,26 @@ curl -H "$AUTH" $FM/v1/libraries/s3:media-example
 
 The library shows its settings, capabilities and the state of its credentials. [Upload a file](page:guides/upload-a-file) stores a first file in it. If the bucket already holds files, [Synchronise a library](page:guides/synchronise-a-library) adopts them.
 
+## Bunny: create or find libraries with the account key
+
+With `BUNNY_ACCOUNT_KEY` set, Bunny libraries need no keys copied by hand:
+
+```bash
+# The video libraries of the account, and which are registered here
+curl -H "$AUTH" $FM/v1/bunny/video-libraries
+
+# Register one that exists, with its name and its own key
+curl -H "$AUTH" -X POST $FM/v1/bunny/video-libraries/100002/registration
+
+# Create a new video library at Bunny and register it
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/bunny/video-libraries -d '{"name": "Example courses"}'
+
+# Create a storage zone at Bunny and register it
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/bunny/storage-zones -d '{"name": "example-documents", "region": "DE"}'
+```
+
+Each answer is the library, already with its credentials. `cdn_hostname` comes from the pull zone of the video library; give `settings.cdn_hostname` to serve it from your own host. The account key is used only by these routes.
+
 ## Rotate credentials
 
 Write the credentials again with `PUT …/credentials`. Only the names given are replaced; the others stay. The new values are checked against the provider before they are kept, so a wrong one never replaces a working one.
@@ -157,4 +177,6 @@ The answer is `204`. The library, its credentials and the records of its files, 
 | `422 secret_not_found` | No file with that name in `SECRETS_DIR` | Create it, readable by the processes |
 | `422 library_not_found_at_provider` | Google Cloud Storage or Azure: the bucket or container does not exist, or the credentials cannot see it | Check the name and the rights of the account |
 | `422 credentials_invalid` | Google Cloud Storage: `service_account_json` is not the JSON key of a service account | Give the whole JSON key |
+| `422 bunny_account_not_configured` | A route under `/v1/bunny` and no `BUNNY_ACCOUNT_KEY` | Set it in the API |
+| `422 bunny_name_rejected` | Bunny refused the name of a new video library or storage zone; it may be taken | Choose another name |
 | `502 provider_error` | The provider refused or did not answer the check | Check the credentials and the address; the log of provider calls has the status |

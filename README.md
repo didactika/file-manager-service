@@ -141,6 +141,8 @@ with their defaults.
 | `READ_URL_SECONDS` | `300` | Life of the provider address a read grant redirects to |
 | `PROXY_UPLOAD_MAX_BYTES` | 5 GiB | Largest content streamed through the service |
 | `SOURCE_URL_ALLOWED_HOSTS` | any public host | Hosts a provider may copy content from |
+| `BUNNY_ACCOUNT_KEY` | | Key of a Bunny account, for the routes under `/v1/bunny` only |
+| `BUNNY_ACCOUNT_API_URL` | `https://api.bunny.net` | Account API of Bunny |
 | `EVENTS_ENABLED` | `true` | Write facts to the outbox |
 | `EVENT_NAMESPACE` | `file-manager` | Prefix of the routing keys |
 | `EVENT_MAX_BYTES` | 1 MiB | Largest event written |
@@ -196,6 +198,10 @@ A library is named `<provider>:<external_id>`.
 | `webdav` | Folder under `base_url` | `username`, `password` | `base_url`, `prefix` |
 | `bunny-storage` | Storage zone | `password`, `token_key`? | `storage_endpoint`, `pull_zone_url`, `prefix` |
 | `bunny-stream` | Video library | `api_key`, `token_key`?, `webhook_secret`? | `cdn_hostname`, `collection_id`, `webhook_signature_header` |
+
+With `BUNNY_ACCOUNT_KEY` set, the routes under `/v1/bunny` create video libraries and
+storage zones in that Bunny account, or find the video libraries it already has, and register
+them with their own keys.
 
 `GET /v1/providers` lists the modules of a deployment and what each one can do. An
 operation a provider cannot do answers `501`. Adding a provider is adding a class that

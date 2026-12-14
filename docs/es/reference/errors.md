@@ -80,6 +80,8 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 422 | `secret_not_found` | No hay ningún archivo con ese nombre en `SECRETS_DIR` | No | Créelo |
 | 422 | `library_not_found_at_provider` | Google Cloud Storage o Azure: el bucket o el contenedor no existe, o las credenciales no pueden verlo | No | Compruebe el nombre y los permisos |
 | 422 | `credentials_invalid` | Google Cloud Storage: `service_account_json` no es una clave JSON de una cuenta de servicio | No | Entregue la clave entera |
+| 422 | `bunny_account_not_configured` | Una ruta bajo `/v1/bunny` sin `BUNNY_ACCOUNT_KEY` | No | Ponga `BUNNY_ACCOUNT_KEY` |
+| 422 | `bunny_name_rejected` | Bunny rechazó el nombre de una biblioteca de vídeo o zona de almacenamiento nueva | No | Elija otro nombre |
 | 422 | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` a la que se pide leer | No | Fije `cdn_hostname` |
 | 422 | `attachment_too_large` | Un adjunto de más de 5 MiB una vez decodificado | No | Redúzcalo |
 | 422 | `attachment_kind_not_supported` | Bunny Stream y un adjunto de un tipo distinto de `caption` | No | Use `caption`, u otra biblioteca |

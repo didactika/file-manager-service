@@ -99,6 +99,13 @@ El `worker` también valida este grupo, así que `PUBLIC_BASE_URL` es obligatori
 
 El `worker` valida todas las variables de este grupo, pero solo usa las que necesitan sus trabajos.
 
+## Cuenta de Bunny
+
+| Variable | Valor predeterminado | Lo leen | Valores | Qué hace |
+|---|---|---|---|---|
+| `BUNNY_ACCOUNT_KEY` | Ninguno | `api` | La clave de la API de la cuenta, o `secret:<name>` de `SECRETS_DIR` | La clave de una cuenta de Bunny. Solo la usan las rutas bajo `/v1/bunny`, para crear o encontrar bibliotecas de vídeo y zonas de almacenamiento y registrarlas; cada biblioteca sigue trabajando con su propia clave. Sin ella, esas rutas responden `422 bunny_account_not_configured` |
+| `BUNNY_ACCOUNT_API_URL` | `https://api.bunny.net` | `api` | Una dirección `http://` o `https://` | La dirección de la API de cuenta de Bunny. Se quita la barra final |
+
 ## Eventos
 
 | Variable | Valor predeterminado | Lo leen | Valores | Qué hace |

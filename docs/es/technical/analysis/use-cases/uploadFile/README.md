@@ -24,7 +24,7 @@ Requisitos: [README](../../../requirements/use-cases/uploadFile/README.md)
 | Gestor de archivos | control | Valida la petición, reserva el archivo y lo escribe con su subida y su primera comprobación. |
 | Pasarela de proveedores | control | Reserva el archivo, firma el permiso o escribe el contenido, lee el estado. |
 | Guardián del estado de los archivos | control | Aplica el estado del proveedor y escribe `file_available` una sola vez. |
-| Trabajador | control | Ejecuta el trabajo de comprobación con esperas crecientes. |
+| Trabajador | control | Ejecuta el trabajo de comprobación, cada pocos segundos mientras el archivo es nuevo. |
 | Archivo, Subida, Trabajo, Evento | entidad | El registro, la subida pendiente, la comprobación y los hechos. |
 
 ## Colaboración

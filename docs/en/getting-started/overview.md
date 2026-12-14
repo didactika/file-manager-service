@@ -46,7 +46,7 @@ Each provider is a *provider module* of the service. A deployment turns on the o
 
 1. A client asks for a new file in a library. The service reserves it at the provider, writes its record as `pending`, queues a first check and publishes `file_created`, all at once.
 2. The client sends the content as the upload grant says: to the provider directly, or to the service, which passes it on as it arrives.
-3. The service learns that the content arrived: from the answer of the upload through the service, from a signed notice of the provider, or by checking the provider itself with growing waits. The file becomes `available` and `file_available` is published.
+3. The service learns that the content arrived: from the answer of the upload through the service, from a signed notice of the provider, or by checking the provider itself, every few seconds while the file is new. The file becomes `available` and `file_available` is published.
 4. Whoever needs to read it asks for a read grant. Each use of the grant redirects to an address the provider signed for `READ_URL_SECONDS`, or streams the content when the provider cannot sign.
 5. Changes publish `file_updated` with only what changed; a deletion removes the file at the provider too and publishes `file_deleted`.
 

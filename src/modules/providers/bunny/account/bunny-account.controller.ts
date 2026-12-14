@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Req } from "@nestjs/common";
 import { HalPages } from "../../../../shared/http/hal-pages";
 import { CurrentIdentity, RequireScope } from "../../../auth/auth.decorators";
 import { BunnyStorageZoneCreateSchema, BunnyVideoLibraryCreateSchema, BunnyVideoLibraryListQuerySchema, BunnyVideoLibraryIdSchema, BunnyVideoLibraryRegistrationSchema } from "./bunny-account.schemas";
@@ -62,6 +62,19 @@ export class BunnyAccountController {
     @RequireScope("libraries:admin")
     public async registerVideoLibrary(@CurrentIdentity() identity: Identity, @Param("id") id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
         return await this.account.registerVideoLibrary(identity, BunnyVideoLibraryIdSchema.parse(id), BunnyVideoLibraryRegistrationSchema.parse(body ?? {}));
+    }
+
+    /**
+     * Sets, at Bunny, the webhook of a video library registered here.
+     *
+     * @param identity - The caller.
+     * @param id - Its Bunny id.
+     * @returns The address set and the library.
+     */
+    @Put("video-libraries/:id/webhook")
+    @RequireScope("libraries:admin")
+    public async setVideoLibraryWebhook(@CurrentIdentity() identity: Identity, @Param("id") id: string): Promise<Record<string, unknown>> {
+        return await this.account.setVideoLibraryWebhook(identity, BunnyVideoLibraryIdSchema.parse(id));
     }
 
     /**

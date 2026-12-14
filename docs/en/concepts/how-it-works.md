@@ -25,7 +25,7 @@ A client with `files:write` sends `POST /v1/libraries/{library}/files` with the 
 1. opens the library: reads its row, picks its provider module and decrypts its credentials, for this call only;
 2. asks the provider to *reserve* the file: an object store computes the key `files/<uuid>/content` under the prefix of the library; Bunny Stream creates an empty video;
 3. prepares the upload grant: a signed address of the provider when the module has `direct_upload`, or an address of the service, `PUT /v1/uploads/{token}`, when it has not;
-4. in one database transaction, creates the folder if it is new, writes the file as `pending`, writes the pending upload, removes any old deletion mark of the same provider reference, queues an `UPLOAD_VERIFICATION` job due in 15 seconds and writes `file_created` to the outbox;
+4. in one database transaction, creates the folder if it is new, writes the file as `pending`, writes the pending upload, removes any old deletion mark of the same provider reference, queues an `UPLOAD_VERIFICATION` job due in `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds) and writes `file_created` to the outbox;
 5. answers `201` with the file and the upload grant.
 
 With `source_url` instead, the provider is asked to fetch the content itself from that address, and the answer carries no upload grant. Only Bunny Stream can do it.

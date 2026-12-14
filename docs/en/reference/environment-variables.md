@@ -157,6 +157,7 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 | `WORKER_MAX_ATTEMPTS` | `10` | `worker` | 1 to 50 | Attempts of a job before it ends `FAILED`. With 10, the waits between them go up to 2, 4, 8 … 512 seconds |
 | `WORKER_POLL_MIN_MS` | `500` | `worker` | Whole number, at least 50 | First wait, in milliseconds, after the queue is found empty |
 | `WORKER_POLL_MAX_MS` | `5000` | `worker` | Whole number, at least 100 | Longest wait between looks when the queue stays empty. Also sets the lease of a job: ten times this value, and at least five minutes |
+| `UPLOAD_VERIFICATION_INTERVAL_MS` | `5000` | `api`, `worker` | Whole number, at least 500 | How often the worker looks for the content of a new file during its first two minutes. It then looks every 3 intervals until a quarter of an hour, every 12 until an hour and every 60 after that |
 | `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `worker` | Whole number, at least 1 | How long the worker keeps checking for the content of a new file before it gives up; the file stays `pending` |
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Whole number, at least 1000 | How often the worker queues the deletion of old records |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Days, at least 1 | Jobs completed, canceled or skipped, from their last change |

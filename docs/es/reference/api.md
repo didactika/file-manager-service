@@ -36,6 +36,7 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | `GET /v1/bunny/video-libraries` | `libraries:admin` | Las bibliotecas de vídeo de la cuenta de Bunny |
 | `POST /v1/bunny/video-libraries` | `libraries:admin` | Crear una biblioteca de vídeo en Bunny y registrarla |
 | `POST /v1/bunny/video-libraries/{id}/registration` | `libraries:admin` | Registrar una biblioteca de vídeo de la cuenta de Bunny |
+| `PUT /v1/bunny/video-libraries/{id}/webhook` | `libraries:admin` | Hacer que Bunny avise al servicio de una biblioteca de vídeo registrada |
 | `POST /v1/bunny/storage-zones` | `libraries:admin` | Crear una zona de almacenamiento en Bunny y registrarla |
 | `POST /v1/libraries/{library}/files` | `files:write` | Crear un archivo y obtener su permiso de subida, o copiarlo desde una dirección |
 | `POST /v1/libraries/{library}/files/upload` | `files:write` | Crear un archivo y enviar su contenido en un formulario |
@@ -133,7 +134,11 @@ Cuerpo `{ "name", "settings"? }`. Crea la biblioteca de vídeo en Bunny y la reg
 
 ### `POST /v1/bunny/video-libraries/{id}/registration`
 
-Cuerpo `{ "settings"? }`, o ninguno. Registra una biblioteca de vídeo que ya existe en la cuenta, con su nombre y su clave. `201` con la biblioteca. Errores: `404` cuando la cuenta no tiene esa biblioteca, `409 library_exists` cuando ya está registrada.
+Cuerpo `{ "settings"?, "webhook"? }`, o ninguno. Registra una biblioteca de vídeo que ya existe en la cuenta, con su nombre y su clave, y, salvo que `webhook` sea `false`, configura su webhook en Bunny con la dirección de este servicio. `201` con la biblioteca. Errores: `404` cuando la cuenta no tiene esa biblioteca, `409 library_exists` cuando ya está registrada.
+
+### `PUT /v1/bunny/video-libraries/{id}/webhook`
+
+Sin cuerpo. Para una biblioteca de vídeo registrada sin su webhook: guarda la clave de solo lectura de la biblioteca, con la que Bunny firma sus avisos, y configura su webhook en Bunny con `/v1/providers/bunny-stream/webhooks/{id}` de este servicio. `200` con `{ "webhook_url", "library" }`. Errores: `404` cuando la biblioteca no está registrada o la cuenta no la tiene, `422 bunny_webhook_unavailable` cuando Bunny no da una clave con la que comprobar los avisos.
 
 ### `POST /v1/bunny/storage-zones`
 

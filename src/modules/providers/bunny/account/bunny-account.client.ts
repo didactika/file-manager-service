@@ -75,6 +75,16 @@ export class BunnyAccountClient {
     }
 
     /**
+     * Sets the address Bunny sends the notices of a video library to.
+     *
+     * @param id - The Bunny id of the library.
+     * @param url - The address.
+     */
+    public async setVideoLibraryWebhook(id: string, url: string): Promise<void> {
+        await this.call("set_video_library_webhook", `/videolibrary/${encodeURIComponent(id)}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ WebhookUrl: url }) });
+    }
+
+    /**
      * The host of the pull zone a video library serves its videos from.
      *
      * @param library - The library.

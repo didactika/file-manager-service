@@ -93,7 +93,7 @@ curl -X PUT -H "content-type: video/mp4" --upload-file lesson-01.mp4 \
 | `gcs` | `content-type` | Lo que permita el almacén |
 | `azure-blob` | `x-ms-blob-type: BlockBlob`, `content-type` | 5000 MiB; un `size_bytes` mayor responde `422 upload_too_large` |
 
-El propio almacén responde al `PUT`; el servicio no interviene. Se entera de que el contenido ha llegado por su propia comprobación, una primera vez 15 segundos después de la creación y después con esperas crecientes.
+El propio almacén responde al `PUT`; el servicio no interviene. Se entera de que el contenido ha llegado por su propia comprobación, cada `UPLOAD_VERIFICATION_INTERVAL_MS` (5 segundos) durante los dos primeros minutos, después cada 15 segundos hasta el cuarto de hora, cada minuto hasta la hora y cada cinco minutos a partir de ahí.
 
 ### Directamente a Bunny Stream con TUS
 

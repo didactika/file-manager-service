@@ -399,6 +399,7 @@ paths:
       description: >-
         Creates the video library in the account and registers it as `bunny-stream:<id>` with its
         own key, and `cdn_hostname` taken from its pull zone unless the settings give one.
+        Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service.
         `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
@@ -423,7 +424,7 @@ paths:
                     settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: vz-example.b-cdn.net, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
-                      fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}]
+                      fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}, {name: webhook_secret, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: nly0}]
                     created_at: '2026-12-11T08:00:00.000Z'
                     updated_at: '2026-12-11T08:00:00.000Z'
         '400': { $ref: '#/components/responses/Invalid' }
@@ -465,7 +466,8 @@ paths:
       description: >-
         Reads the video library from the account and registers it as `bunny-stream:<id>`, with its
         name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give
-        one. `library_registered` is published.
+        one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this
+        service. `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: false
@@ -489,7 +491,7 @@ paths:
                     settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
-                      fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}]
+                      fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}, {name: webhook_secret, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: nly0}]
                     created_at: '2026-12-11T08:00:00.000Z'
                     updated_at: '2026-12-11T08:00:00.000Z'
         '400': { $ref: '#/components/responses/Invalid' }
@@ -511,6 +513,70 @@ paths:
                     status: 422
                     detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
                     code: bunny_account_not_configured
+  '/v1/bunny/video-libraries/{id}/webhook':
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The id Bunny gives the video library.
+        schema: { type: string, pattern: '^[0-9]{1,18}$' }
+        example: '100002'
+    put:
+      tags: [bunny]
+      operationId: setBunnyVideoLibraryWebhook
+      summary: Have Bunny notify the service about a registered video library
+      description: >-
+        For a video library registered without its webhook. Keeps the read-only key of the
+        library, which Bunny signs its notices with, and then sets the webhook of the library at
+        Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a
+        video becomes `available` the moment Bunny finishes it. Calling it again sets the same
+        address.
+      security: [{bearer: ['libraries:admin']}]
+      responses:
+        '200':
+          description: The webhook is set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BunnyVideoLibraryWebhook' }
+              examples:
+                set:
+                  value:
+                    webhook_url: 'https://files.example.org/v1/providers/bunny-stream/webhooks/100002'
+                    library:
+                      provider: bunny-stream
+                      external_id: '100002'
+                      name: Example talks
+                      settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                      capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
+                      credentials:
+                        fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}, {name: webhook_secret, source: value, set_at: '2026-12-11T08:05:00.000Z', last4: nly0}]
+                      created_at: '2026-12-11T08:00:00.000Z'
+                      updated_at: '2026-12-11T08:05:00.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '422':
+          description: The service has no account key, or Bunny gives no key to check the notices with.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                notConfigured:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-account-not-configured'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
+                    code: bunny_account_not_configured
+                noKey:
+                  value:
+                    type: 'https://files.example.org/problems/bunny-webhook-unavailable'
+                    title: Unprocessable request
+                    status: 422
+                    detail: 'Bunny gave no read-only key for the library, so its notices could not be checked.'
+                    code: bunny_webhook_unavailable
   /v1/bunny/storage-zones:
     post:
       tags: [bunny]
@@ -2502,11 +2568,19 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 255, description: Name of the video library at Bunny and in this service. }
         settings: { type: object, additionalProperties: true, description: Settings of the `bunny-stream` module for the library. }
+        webhook: { type: boolean, default: true, description: 'Whether to set, at Bunny, the webhook of the library to the address of this service, so that Bunny tells it the moment a video is ready. The service keeps the read-only key of the library to check the signature of each notice.' }
     BunnyVideoLibraryRegistration:
       type: object
       additionalProperties: false
       properties:
         settings: { type: object, additionalProperties: true, description: Settings of the `bunny-stream` module for the library. }
+        webhook: { type: boolean, default: true, description: 'Whether to set, at Bunny, the webhook of the library to the address of this service, so that Bunny tells it the moment a video is ready. The service keeps the read-only key of the library to check the signature of each notice.' }
+    BunnyVideoLibraryWebhook:
+      type: object
+      required: [webhook_url, library]
+      properties:
+        webhook_url: { type: string, format: uri, description: The address set at Bunny as the webhook of the library. }
+        library: { $ref: '#/components/schemas/Library' }
     BunnyStorageZoneCreate:
       type: object
       required: [name]

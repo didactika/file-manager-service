@@ -11,6 +11,10 @@ export interface BunnyAccountVideoLibrary {
     readonly Id: number;
     readonly Name: string;
     readonly ApiKey?: string;
+    /** The key Bunny signs the notices of the library with. */
+    readonly ReadOnlyApiKey?: string;
+    /** The address Bunny sends the notices of the library to. */
+    readonly WebhookUrl?: string | null;
     readonly PullZoneId?: number;
     readonly StorageZoneId?: number;
 }

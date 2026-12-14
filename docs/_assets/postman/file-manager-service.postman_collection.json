@@ -3208,6 +3208,717 @@
           ]
         },
         {
+          "name": "Create a file and send its content in one form",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "libraries",
+                ":library",
+                "files",
+                "upload"
+              ],
+              "variable": [
+                {
+                  "key": "library",
+                  "value": "bunny-stream:100001",
+                  "description": "The library, as `<provider>:<external_id>`."
+                }
+              ]
+            },
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Lesson 01",
+                  "type": "text"
+                },
+                {
+                  "key": "languages",
+                  "value": "es,en",
+                  "type": "text"
+                },
+                {
+                  "key": "folder",
+                  "value": "courses/2026",
+                  "type": "text"
+                },
+                {
+                  "key": "metadata",
+                  "value": "{\"unit\":\"01\"}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "201 processing",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"file\": {\n    \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 01\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 734003200,\n    \"duration_seconds\": null,\n    \"languages\": [\n      \"es\",\n      \"en\"\n    ],\n    \"status\": \"pending\",\n    \"metadata\": {\n      \"unit\": \"01\"\n    },\n    \"sha256\": null,\n    \"provider\": {\n      \"status\": 1\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T09:04:00.000Z\"\n  }\n}"
+            },
+            {
+              "name": "201 available",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"file\": {\n    \"uuid\": \"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f\",\n    \"library\": {\n      \"provider\": \"s3\",\n      \"external_id\": \"media-example\"\n    },\n    \"folder\": null,\n    \"name\": \"lesson-02.mp4\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 52428800,\n    \"duration_seconds\": null,\n    \"languages\": [],\n    \"status\": \"available\",\n    \"metadata\": {},\n    \"sha256\": null,\n    \"provider\": {},\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:58:05.000Z\"\n  }\n}"
+            },
+            {
+              "name": "400 noFile",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"The form has no file; send the content in a field named file.\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "400 fieldAfterFile",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"The field name comes after the file; send the file as the last field of the form.\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "404 notFound",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "413 tooLarge",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Content Too Large",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/payload-too-large\",\n  \"title\": \"Payload too large\",\n  \"status\": 413,\n  \"detail\": \"The content is larger than this deployment accepts.\",\n  \"code\": \"payload_too_large\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create a file and send its content in one form (onlyTheFile)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "libraries",
+                ":library",
+                "files",
+                "upload"
+              ],
+              "variable": [
+                {
+                  "key": "library",
+                  "value": "bunny-stream:100001",
+                  "description": "The library, as `<provider>:<external_id>`."
+                }
+              ]
+            },
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Read a file",
           "request": {
             "method": "GET",

@@ -57,6 +57,18 @@ export const FileCreateSchema = z.object({
     source_url: z.url({ protocol: /^https?$/ }).optional(),
 }).strict();
 
+/**
+ * The fields of `POST /v1/libraries/{library}/files/upload` that come before the
+ * file, once read from the form: `languages` as a list and `metadata` as an object.
+ */
+export const FileUploadFormSchema = z.object({
+    name: z.string().min(1).max(1024).optional(),
+    media_type: MediaType.optional(),
+    folder: FolderPath.nullable().optional(),
+    languages: Languages.default([]),
+    metadata: Metadata.default({}),
+}).strict();
+
 /** Body of `PATCH /v1/files/{uuid}`. */
 export const FileUpdateSchema = z.object({
     name: z.string().min(1).max(1024).optional(),

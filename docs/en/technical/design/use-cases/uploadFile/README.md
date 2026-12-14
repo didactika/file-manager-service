@@ -23,10 +23,12 @@ Analysis: [README](../../../analysis/use-cases/uploadFile/README.md)
 | `FilesService.create` | service | `src/modules/files/files.service.ts` |
 | `AddressGuard.check` | validation | `src/shared/utils/address-guard.ts` |
 | `StorageProvider.reserve`, `uploadGrant`, `copyFrom`, `write`, `stat` | provider module | `src/modules/providers/core/storage-provider.ts` |
-| `UploadsController.receive`, `UploadsService.receive` | controller, service | `src/modules/uploads/` |
+| `UploadsController.receive`, `UploadsService.receive`, `UploadsService.deliver` | controller, service | `src/modules/uploads/` |
+| `FormUploadController.upload`, `FormUploadService.upload`, `FilesService.createForUpload` | controller, service | `src/modules/uploads/`, `src/modules/files/files.service.ts` |
+| `MultipartReader` | stream parser | `src/shared/http/multipart-reader.ts` |
 | `UploadVerificationRunner` | job runner | `src/modules/worker/runners/upload-verification.runner.ts` |
 | `FileStateService.apply`, `availableEvent` | service | `src/modules/files/file-state.service.ts` |
-| `FileCreateSchema` | schema | `src/types/api/api.schemas.ts` |
+| `FileCreateSchema`, `FileUploadFormSchema` | schema | `src/types/api/api.schemas.ts` |
 
 ## Sequence
 
@@ -38,6 +40,7 @@ Analysis: [README](../../../analysis/use-cases/uploadFile/README.md)
 | --- | --- | --- | --- |
 | `POST /v1/libraries/{library}/files` | `name`, `media_type`, `size_bytes`, `folder`, `languages`, `metadata`, `source_url` | `201` with `file` and `upload` (`protocol`, `url`, `headers`, `expires_at`), or `upload: null` for a copy | `400`, `404`, `422 upload_too_large`, `501 not_supported`, `502 provider_error` |
 | `PUT /v1/uploads/{token}` | the raw content, `Content-Type`, `Content-Length` | `200` with `uuid` and `status: available` | `404`, `409 file_already_available`, `413 payload_too_large`, `422 upload_body_not_raw`, `502` |
+| `POST /v1/libraries/{library}/files/upload` | `multipart/form-data`: `name`, `media_type`, `folder`, `languages`, `metadata`, then `file` last | `201` with `file`, `available` or `pending` while the provider processes it | `400`, `403`, `404`, `413 payload_too_large`, `502`; the file is deleted when the upload fails |
 | Events `file_created`, `file_available` | the sheet of the file; renditions and attachments | rows in the outbox | none |
 
 ## Data touched

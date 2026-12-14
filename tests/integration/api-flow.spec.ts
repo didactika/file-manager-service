@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
+import { multipartForm } from "../support/multipart-form";
 import type { TestKey } from "../support/types/test-application.types";
 
 describe("the API with the local provider", () => {
@@ -121,6 +122,60 @@ describe("the API with the local provider", () => {
         expect(updates).toHaveLength(1);
         expect(updates[0]!.payload).toMatchObject({ changes: { name: "b.mp4" } });
         expect(updates[0]!.payload.changes).not.toHaveProperty("languages");
+    });
+
+    it("creates a file and receives its content in one form", async () => {
+        await registerLibrary();
+
+        const content = Buffer.from("example content of a video sent in a form");
+        const form = multipartForm([
+            { name: "name", value: "Lesson 01" },
+            { name: "languages", value: "es, en" },
+            { name: "folder", value: "courses/2026" },
+            { name: "metadata", value: JSON.stringify({ unit: "01" }) },
+            { name: "file", filename: "lesson-01.mp4", type: "video/mp4", content },
+        ]);
+        const answer = await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, form.body, { "content-type": form.type });
+
+        expect(answer.status).toBe(201);
+        expect(answer.body).toMatchObject({ file: { name: "Lesson 01", media_type: "video/mp4", status: "available", size_bytes: content.length, languages: ["es", "en"], folder: "courses/2026", metadata: { unit: "01" } } });
+
+        const uuid = (answer.body as { file: { uuid: string } }).file.uuid;
+        const read = await request("GET", `/v1/files/${uuid}?include=renditions`, keys.reader!);
+
+        expect(read.body).toMatchObject({ status: "available", renditions: [{ key: "original" }] });
+        expect((await outboxEvents(app)).map((event) => event.name)).toEqual(["library_registered", "file_created", "file_available"]);
+    });
+
+    it("takes the name and the media type of the file sent when the form leaves them out", async () => {
+        await registerLibrary();
+
+        const form = multipartForm([{ name: "file", filename: "lesson-02.mp4", type: "video/mp4", content: Buffer.from("x") }]);
+        const answer = await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, form.body, { "content-type": form.type });
+
+        expect(answer.status).toBe(201);
+        expect(answer.body).toMatchObject({ file: { name: "lesson-02.mp4", media_type: "video/mp4", languages: [], status: "available" } });
+    });
+
+    it("refuses a form without its file, with a field after it or with wrong fields, and leaves nothing behind", async () => {
+        await registerLibrary();
+
+        const file = { name: "file", filename: "a.mp4", type: "video/mp4", content: Buffer.from("x") };
+        const send = async (parts: Parameters<typeof multipartForm>[0], key = keys.admin!) => {
+            const form = multipartForm(parts);
+
+            return await request("POST", "/v1/libraries/local:media/files/upload", key, form.body, { "content-type": form.type });
+        };
+
+        expect((await send([{ name: "name", value: "a" }])).body).toMatchObject({ status: 400, code: "invalid_request", detail: expect.stringContaining("no file") });
+        expect((await send([file, { name: "name", value: "late" }])).body).toMatchObject({ status: 400, detail: expect.stringContaining("after the file") });
+        expect((await send([{ name: "owner", value: "someone" }, file])).status).toBe(400);
+        expect((await send([{ name: "metadata", value: "not json" }, file])).body).toMatchObject({ status: 400, detail: expect.stringContaining("JSON") });
+        expect((await send([{ name: "languages", value: "es,es" }, file])).status).toBe(400);
+        expect((await send([{ ...file, name: "video" }])).status).toBe(400);
+        expect((await send([file], keys.reader!)).status).toBe(403);
+        expect((await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, { name: "a" })).status).toBe(400);
+        expect((await request("GET", "/v1/libraries/local:media/files", keys.reader!)).body).toMatchObject({ items: [] });
     });
 
     it("validates languages and metadata", async () => {

@@ -8,6 +8,10 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `POST /v1/libraries/{library}/files/upload` creates a file and takes its content in the same
+  `multipart/form-data` request, with any provider: the content is streamed through the
+  service, as with `PUT /v1/uploads/{token}`, and nothing has to be known beforehand, not even
+  the size. The fields that describe the file come before `file`, the last field.
 - `ORDER_RETRY_QUEUE` and `ORDER_DEAD_LETTER_QUEUE` name the two helper queues of the
   subscriber; unset, they stay `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead`. The dead-letter
   queue can be one queue shared with other services.

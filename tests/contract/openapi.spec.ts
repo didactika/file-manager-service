@@ -1,6 +1,7 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OpenApiContract } from "../support/contract";
+import { multipartForm } from "../support/multipart-form";
 import type { RecordedAnswer } from "../support/types/contract.types";
 import { createTestApplication, resetDatabase, writeKeys } from "../support/test-application";
 import type { TestKey } from "../support/types/test-application.types";
@@ -72,6 +73,12 @@ describe("the OpenAPI contract", () => {
         const upload = new URL((created.body as { upload: { url: string } }).upload.url).pathname;
 
         await call("PUT", upload, "/v1/uploads/{token}", null, Buffer.from("example content"), { "content-type": "video/mp4" });
+
+        const form = multipartForm([{ name: "languages", value: "es" }, { name: "file", filename: "lesson-02.mp4", type: "video/mp4", content: Buffer.from("example content") }]);
+        const noFile = multipartForm([{ name: "name", value: "lesson-03.mp4" }]);
+
+        await call("POST", "/v1/libraries/local:media/files/upload", "/v1/libraries/{library}/files/upload", admin, form.body, { "content-type": form.type });
+        await call("POST", "/v1/libraries/local:media/files/upload", "/v1/libraries/{library}/files/upload", admin, noFile.body, { "content-type": noFile.type });
         await call("GET", "/v1/libraries/local:media/files?limit=10&include=renditions,attachments", "/v1/libraries/{library}/files", reader);
         await call("GET", `/v1/files/${uuid}?include=renditions,attachments`, "/v1/files/{uuid}", reader);
         await call("PATCH", `/v1/files/${uuid}`, "/v1/files/{uuid}", admin, { name: "lesson-01.mp4" });

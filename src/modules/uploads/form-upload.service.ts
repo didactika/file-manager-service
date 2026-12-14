@@ -1,0 +1,150 @@
+import { Injectable } from "@nestjs/common";
+import type { Readable } from "node:stream";
+import { MultipartError, MultipartReader } from "../../shared/http/multipart-reader";
+import { ProblemError } from "../../shared/http/problem.error";
+import { FileUploadFormSchema } from "../../types/api/api.schemas";
+import { FilesService } from "../files/files.service";
+import { UploadsService } from "./uploads.service";
+import type { Identity } from "../../types/auth/identity.types";
+import type { NewFileFields } from "../../types/files/files.types";
+import type { MultipartFile } from "../../types/http/multipart.types";
+import type { CreatedForUpload } from "../../types/uploads/uploads.types";
+
+/** The largest plain field of the form, in bytes. */
+const FIELD_BYTES = 64 * 1024;
+
+/** The largest block of headers of a part of the form, in bytes. */
+const HEADER_BYTES = 16 * 1024;
+
+/**
+ * `POST /v1/libraries/{library}/files/upload`: a file and its content in one
+ * `multipart/form-data` request. The content goes to the provider as it
+ * arrives, never kept on the service's disk nor whole in its memory, so the
+ * fields that describe the file come before it in the form.
+ */
+@Injectable()
+export class FormUploadService {
+    public constructor(
+        private readonly files: FilesService,
+        private readonly uploads: UploadsService,
+    ) {}
+
+    /**
+     * Reads the form, creates the file and passes its content on.
+     *
+     * @param identity - The caller.
+     * @param libraryName - `<provider>:<external_id>`.
+     * @param body - The body of the request, as a stream.
+     * @param contentType - The `Content-Type` header.
+     * @returns The file: `available`, or `pending` while the provider processes it.
+     * @throws ProblemError 400 when the form cannot be read or describes the file wrongly, 413 when the content is too large.
+     */
+    public async upload(identity: Identity, libraryName: string, body: unknown, contentType: string | undefined): Promise<Record<string, unknown>> {
+        const boundary = MultipartReader.boundaryOf(contentType);
+        const stream = body && typeof (body as Readable).pipe === "function" ? (body as Readable) : null;
+
+        if (!boundary || !stream) {
+            stream?.resume();
+
+            throw ProblemError.invalid("Send a multipart/form-data body with the content in a field named file.");
+        }
+
+        const fields = new Map<string, string[]>();
+        let created: CreatedForUpload | null = null;
+        let seen = false;
+
+        try {
+            await new MultipartReader(boundary, { fileBytes: this.uploads.limit(), fieldBytes: FIELD_BYTES, headerBytes: HEADER_BYTES }).read(stream, {
+                onField: (name, value) => {
+                    if (seen) throw ProblemError.invalid(`The field ${name} comes after the file; send the file as the last field of the form.`);
+
+                    fields.set(name, [...(fields.get(name) ?? []), value]);
+                },
+                onFile: async (part) => {
+                    if (part.field !== "file") throw ProblemError.invalid(`The form has a file in the field ${part.field}; send the content in a field named file.`);
+                    if (seen) throw ProblemError.invalid("Send one file per request.");
+
+                    seen = true;
+                    created = await this.files.createForUpload(identity, libraryName, FormUploadService.describe(fields, part));
+                    await this.uploads.deliver(created.library, created.file, part.stream, null, created.file.mediaType);
+                },
+            });
+        } catch (error) {
+            const failed = created as CreatedForUpload | null;
+
+            if (failed) await this.files.delete(identity, failed.file.uuid).catch(() => undefined);
+
+            throw FormUploadService.problem(error);
+        }
+
+        const done = created as CreatedForUpload | null;
+
+        if (!done) throw ProblemError.invalid("The form has no file; send the content in a field named file.");
+
+        return { file: await this.files.get(identity, done.file.uuid) };
+    }
+
+    /**
+     * The file as the fields before it describe it. `name` defaults to the name
+     * of the file sent and `media_type` to the type declared for it;
+     * `languages` may come as several fields or as one list separated by
+     * commas, and `metadata` as a JSON object.
+     *
+     * @param fields - The fields read so far.
+     * @param part - The file part.
+     * @returns The file.
+     * @throws ZodError when a field is unknown or invalid; ProblemError 400 when `metadata` is not JSON.
+     */
+    private static describe(fields: ReadonlyMap<string, readonly string[]>, part: MultipartFile): NewFileFields {
+        const raw: Record<string, unknown> = {};
+
+        for (const [name, values] of fields) {
+            if (name === "languages") {
+                raw.languages = values.flatMap((value) => value.split(",")).map((value) => value.trim()).filter((value) => value.length > 0);
+            } else if (name === "metadata") {
+                raw.metadata = FormUploadService.json(values.at(-1) ?? "");
+            } else {
+                raw[name] = values.at(-1);
+            }
+        }
+
+        const form = FileUploadFormSchema.parse(raw);
+
+        return {
+            name: form.name ?? (part.filename || "file"),
+            media_type: form.media_type ?? (part.mediaType || "application/octet-stream"),
+            folder: form.folder ?? null,
+            languages: form.languages,
+            metadata: form.metadata,
+        };
+    }
+
+    /**
+     * The value of a JSON field.
+     *
+     * @param value - The text of the field.
+     * @returns The value.
+     * @throws ProblemError 400 when it is not JSON.
+     */
+    private static json(value: string): unknown {
+        try {
+            return JSON.parse(value);
+        } catch {
+            throw ProblemError.invalid("metadata must be a JSON object, such as {\"unit\":\"01\"}.");
+        }
+    }
+
+    /**
+     * The answer to an error of the upload.
+     *
+     * @param error - The error.
+     * @returns The error to throw.
+     */
+    private static problem(error: unknown): unknown {
+        if (!(error instanceof MultipartError)) return error;
+        if (error.failure === "file_too_large") return UploadsService.tooLarge();
+        if (error.failure === "field_too_large") return ProblemError.invalid(`A field of the form is larger than ${FIELD_BYTES} bytes.`);
+
+        return ProblemError.invalid("The multipart/form-data body could not be read.");
+    }
+}

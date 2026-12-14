@@ -65,13 +65,14 @@ describe("the Bunny account routes", () => {
 
         const listed = await request("GET", "/v1/bunny/video-libraries", keys.admin!);
 
-        expect(listed.body).toEqual({ items: [{ id: FAKE_BUNNY.libraryId, name: "Example courses", library: `bunny-stream:${FAKE_BUNNY.libraryId}` }] });
+        expect(listed.body).toMatchObject({ data: [{ id: FAKE_BUNNY.libraryId, name: "Example courses", library: `bunny-stream:${FAKE_BUNNY.libraryId}` }], pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false } });
     });
 
     it("registers a video library that already exists in the account, once", async () => {
         account.addVideoLibrary("Example talks");
 
-        expect((await request("GET", "/v1/bunny/video-libraries", keys.admin!)).body).toEqual({ items: [{ id: FAKE_BUNNY.libraryId, name: "Example talks", library: null }] });
+        expect((await request("GET", "/v1/bunny/video-libraries", keys.admin!)).body).toMatchObject({ data: [{ id: FAKE_BUNNY.libraryId, name: "Example talks", library: null }], pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false } });
+        expect((await request("GET", "/v1/bunny/video-libraries?cursor=x", keys.admin!)).status).toBe(400);
 
         const registered = await request("POST", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/registration`, keys.admin!, { settings: { ...videoSettings(), cdn_hostname: "media.example.org" } });
 

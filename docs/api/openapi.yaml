@@ -344,25 +344,38 @@ paths:
       operationId: listBunnyVideoLibraries
       summary: List the video libraries of the Bunny account
       description: >-
-        Every video library of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library
-        of this service that holds it, or null when none does yet.
+        The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library
+        of this service that holds it, or null when none does yet. One page in HAL, as
+        @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page
+        with `page` and `limit`.
       security: [{bearer: ['libraries:admin']}]
+      parameters:
+        - { $ref: '#/components/parameters/PageNumber' }
+        - { $ref: '#/components/parameters/Limit' }
       responses:
         '200':
-          description: The video libraries of the account.
+          description: One page of the video libraries of the account.
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [data, pagination, _links]
+                description: One page of video libraries in HAL, as @didactika/prisma-autoread writes it.
                 properties:
-                  items: { type: array, items: {$ref: '#/components/schemas/BunnyVideoLibrary'} }
+                  data: { type: array, items: {$ref: '#/components/schemas/BunnyVideoLibrary'} }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+                  _links: { $ref: '#/components/schemas/HalLinks' }
               examples:
                 account:
                   value:
-                    items:
+                    data:
                       - { id: '100001', name: Example courses, library: 'bunny-stream:100001' }
                       - { id: '100002', name: Example talks, library: null }
+                    pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false }
+                    _links:
+                      self: { href: 'https://files.example.org/v1/bunny/video-libraries?page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/bunny/video-libraries?page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/bunny/video-libraries?page=1&limit=50' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }

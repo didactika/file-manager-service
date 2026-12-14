@@ -1,8 +1,11 @@
-import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from "@nestjs/common";
+import { HalPages } from "../../../../shared/http/hal-pages";
 import { CurrentIdentity, RequireScope } from "../../../auth/auth.decorators";
-import { BunnyStorageZoneCreateSchema, BunnyVideoLibraryCreateSchema, BunnyVideoLibraryIdSchema, BunnyVideoLibraryRegistrationSchema } from "./bunny-account.schemas";
+import { BunnyStorageZoneCreateSchema, BunnyVideoLibraryCreateSchema, BunnyVideoLibraryListQuerySchema, BunnyVideoLibraryIdSchema, BunnyVideoLibraryRegistrationSchema } from "./bunny-account.schemas";
 import { BunnyAccountService } from "./bunny-account.service";
 import type { Identity } from "../../../../types/auth/identity.types";
+import type { HalPage } from "../../../../types/http/hal.types";
+import type { RequestLike } from "../../../../types/http/problem.types";
 import type { BunnyVideoLibrarySummary } from "../../../../types/providers/bunny-account.types";
 
 /**
@@ -12,17 +15,24 @@ import type { BunnyVideoLibrarySummary } from "../../../../types/providers/bunny
  */
 @Controller("v1/bunny")
 export class BunnyAccountController {
-    public constructor(private readonly account: BunnyAccountService) {}
+    public constructor(
+        private readonly account: BunnyAccountService,
+        private readonly hal: HalPages,
+    ) {}
 
     /**
-     * The video libraries of the account.
+     * One page of the video libraries of the account.
      *
-     * @returns The libraries and whether each one is registered.
+     * @param query - The page.
+     * @param request - The request, for the links.
+     * @returns The page in HAL: the libraries and whether each one is registered.
      */
     @Get("video-libraries")
     @RequireScope("libraries:admin")
-    public async videoLibraries(): Promise<{ items: BunnyVideoLibrarySummary[] }> {
-        return { items: await this.account.videoLibraries() };
+    public async videoLibraries(@Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<BunnyVideoLibrarySummary>> {
+        const { page, limit } = BunnyVideoLibraryListQuerySchema.parse(query);
+
+        return this.hal.page(HalPages.slice(await this.account.videoLibraries(), page, limit), request.url ?? "/v1/bunny/video-libraries");
     }
 
     /**

@@ -69,6 +69,7 @@ describe("the OpenAPI contract", () => {
         await call("PATCH", "/v1/libraries/local:media", "/v1/libraries/{library}", admin, { name: "Renamed library" });
         await call("PUT", "/v1/libraries/local:media/credentials", "/v1/libraries/{library}/credentials", admin, { credentials: {} });
         await call("GET", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin);
+        await call("GET", "/v1/bunny/video-libraries?page=2&limit=1", "/v1/bunny/video-libraries", admin);
         await call("GET", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", reader);
         await call("POST", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin, { name: "Example courses" });
         await call("POST", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin, {});

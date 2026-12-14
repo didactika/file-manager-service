@@ -5,6 +5,7 @@ import { BunnyAccountClient } from "./bunny-account.client";
 import { BunnyAccountController } from "./bunny-account.controller";
 import { BunnyAccountService } from "./bunny-account.service";
 import { BunnyAccountSettings } from "./bunny-account.settings";
+import { HalPages } from "../../../../shared/http/hal-pages";
 
 /**
  * The Bunny account: its settings (`BUNNY_ACCOUNT_KEY`, `BUNNY_ACCOUNT_API_URL`),
@@ -15,6 +16,6 @@ import { BunnyAccountSettings } from "./bunny-account.settings";
 @Module({
     imports: [DomainModule, SecretsModule],
     controllers: [BunnyAccountController],
-    providers: [BunnyAccountSettings, BunnyAccountClient, BunnyAccountService],
+    providers: [BunnyAccountSettings, BunnyAccountClient, BunnyAccountService, HalPages],
 })
 export class BunnyAccountModule {}

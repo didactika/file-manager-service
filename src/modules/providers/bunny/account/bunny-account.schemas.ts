@@ -3,6 +3,12 @@ import { z } from "zod";
 /** Settings added to the library this module registers, as in `POST /v1/libraries`. */
 const Settings = z.record(z.string(), z.unknown()).default({});
 
+/** Query of `GET /v1/bunny/video-libraries`: the page. */
+export const BunnyVideoLibraryListQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+}).strict();
+
 /** Body of `POST /v1/bunny/video-libraries`. */
 export const BunnyVideoLibraryCreateSchema = z.object({
     name: z.string().trim().min(1).max(255),

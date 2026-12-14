@@ -125,7 +125,7 @@ These routes need `BUNNY_ACCOUNT_KEY`; without it they answer `422 bunny_account
 
 ### `GET /v1/bunny/video-libraries`
 
-`200` with `{ "items": [{ "id", "name", "library" }] }`: every video library of the account, and in `library` the library of this service that holds it (`bunny-stream:<id>`), or `null`.
+`200` with a HAL page (`page`, `limit`) whose `data` is `[{ "id", "name", "library" }]`: the video libraries of the account, and in `library` the library of this service that holds it (`bunny-stream:<id>`), or `null`.
 
 ### `POST /v1/bunny/video-libraries`
 

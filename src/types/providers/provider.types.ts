@@ -25,10 +25,50 @@ export const CAPABILITIES: readonly Capability[] = [
     "listing",
 ];
 
+/**
+ * The words of a provider: how it calls what the service keeps of it. What is
+ * the provider's own leaves the service under these names, never under generic ones.
+ */
+export interface ProviderTerms {
+    /** Name of the block that holds what is the provider's own, in a library and in a file. */
+    readonly block: string;
+    /** What the provider calls what identifies a library in it: a bucket, a container, a library id. */
+    readonly library: string;
+    /** What the provider calls what identifies a file in it: a key, a blob, a video id. */
+    readonly file: string;
+}
+
+/** Where a library is at its provider and how it is used, as a block says it. */
+export interface LibraryPlace {
+    /** What identifies the library at the provider; undefined when the block does not name it. */
+    readonly externalId: string | undefined;
+    /** The rest of the block: the settings of the module, not yet checked. */
+    readonly settings: Record<string, unknown>;
+}
+
+/** A provider module, as the API describes it. */
+export interface ProviderDescription {
+    /** Its name, as a library names its provider. */
+    readonly provider: string;
+    /** Its name for people. */
+    readonly title: string;
+    /** The name of its block in a library and in a file. */
+    readonly block: string;
+    /** What it can do. */
+    readonly capabilities: Capability[];
+    /** How a library of it is registered: the field that identifies it at the provider and the JSON Schema of its block. */
+    readonly library: { identifier: string; schema: Record<string, unknown> };
+    /** How a file of it is told: the field of its block that identifies it at the provider. */
+    readonly file: { identifier: string };
+    /** The credentials a library of it takes. */
+    readonly credentials: { name: string; required: boolean }[];
+}
+
 /** A library as a provider module sees it: its identifier, its settings and its resolved credentials. */
 export interface LibraryContext {
-    /** Name of the library, `<provider>:<external_id>`; used in logs and limits. */
-    readonly name: string;
+    /** Key of the library in this service; used in logs and limits. */
+    readonly key: string;
+    /** What identifies the library at the provider. */
     readonly externalId: string;
     readonly settings: Readonly<Record<string, unknown>>;
     readonly credentials: Readonly<Record<string, string>>;

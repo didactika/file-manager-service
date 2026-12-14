@@ -8,16 +8,24 @@ info:
     storage provider. Whoever uses it creates, organises, reads, shares and deletes files
     without knowing where they are, and the bytes never go through the server.
 
-    **Language.** A *library* is a container of files at a provider and is named
-    `<provider>:<external_id>` in the routes. A *file* is a video, an audio or a document. A
+    **Language.** A *library* is a container of files at a provider. It is known by its
+    `key`, a short name chosen when it is registered and never changed, which is what the
+    routes, the events and the access lists use. A *file* is a video, an audio, an image or a
+    document. A
     *rendition* is a version of the content the provider offers (the original, a quality). An
     *attachment* is a small file attached to another one (a caption, a
     thumbnail). A *read grant* is an address of file manager that expires and redirects to the
     content.
 
     **Providers.** Each provider is a module that declares its capabilities. An operation the
-    provider of a library cannot do answers `501` with the reason. A file carries a `provider`
-    block with whatever its module wants to show; a client can ignore it.
+    provider of a library cannot do answers `501` with the reason. What every provider shares
+    has one name for all of them: a library, a file, a folder, an attachment. What is the
+    provider's own travels in a block named after the provider (`bunny_stream`, `s3`,
+    `azure_blob`…) and in the provider's words: `bunny_stream.library_id`, `s3.bucket`,
+    `azure_blob.container`. A client that only manages files can ignore those blocks;
+    `GET /v1/providers` describes each one, with the JSON Schema of what a library of it is
+    registered with. The routes that only make sense for one provider hang from
+    `/v1/providers/{provider}/…`.
 
     **Access.** Every route asks for `Authorization: Bearer`, with scopes by action and by
     library; the only exceptions are the read grant (`GET /v1/content/{token}`, where the token
@@ -39,7 +47,7 @@ servers: [{url: 'https://files.example.org', description: Example deployment}]
 tags:
   - { name: providers, description: Provider modules installed and what each one can do }
   - { name: libraries, description: Containers of files at a provider }
-  - { name: bunny, description: 'Video libraries and storage zones of a Bunny account, created or found with the account key' }
+  - { name: bunny, description: 'Routes of the Bunny providers: video libraries and storage zones of a Bunny account, created or found with the account key' }
   - { name: files, description: 'Files, one by one and in batches' }
   - { name: folders, description: Groupings inside a library }
   - { name: attachments, description: Small files attached to a file }
@@ -53,43 +61,114 @@ paths:
     get:
       tags: [providers]
       operationId: listProviders
-      summary: Provider modules installed and their capabilities
-      security: [{bearer: []}]
+      summary: Provider modules turned on and what each one takes
+      description: 'One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.'
+      security: [{bearer: ['files:read']}]
+      parameters:
+        - { $ref: '#/components/parameters/PageNumber' }
+        - { $ref: '#/components/parameters/Limit' }
       responses:
         '200':
-          description: The modules listed in `PROVIDERS`.
+          description: One page of the modules listed in `PROVIDERS`, in name order.
           content:
             application/json:
               schema:
                 type: object
-                required: [items]
-                properties: { items: {type: array, items: {$ref: '#/components/schemas/Provider'}} }
+                required: [data, pagination, _links]
+                description: One page of provider modules in HAL, as @didactika/prisma-autoread writes it.
+                properties:
+                  data: { type: array, items: {$ref: '#/components/schemas/Provider'} }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+                  _links: { $ref: '#/components/schemas/HalLinks' }
               examples:
-                installed:
+                page:
                   value:
-                    items:
-                      - provider: bunny-stream
-                        title: Bunny Stream
-                        capabilities:
-                          - direct_upload
-                          - resumable_upload
-                          - signed_urls
-                          - renditions
-                          - attachments
-                          - webhooks
-                          - copy_from_url
-                          - listing
-                        credentials: [api_key, token_key, webhook_secret]
-                      - provider: bunny-storage
-                        title: Bunny Storage
-                        capabilities: [signed_urls, attachments, listing]
-                        credentials: [password, token_key]
+                    data:
                       - provider: local
                         title: Local disk
+                        block: local
                         capabilities: [attachments, batch_delete, listing]
+                        library:
+                          identifier: directory
+                          schema:
+                            type: object
+                            properties:
+                              directory: { type: string, minLength: 1, maxLength: 255, pattern: '^[^\s/\\]+$' }
+                              prefix: { type: string, maxLength: 255 }
+                            required: [directory]
+                            additionalProperties: false
+                        file: { identifier: path }
                         credentials: []
+                    pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false }
+                    _links:
+                      self: { href: 'https://files.example.org/v1/providers?page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/providers?page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/providers?page=1&limit=50' }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/providers/{provider}':
+    parameters:
+      - name: provider
+        in: path
+        required: true
+        description: Name of the provider module.
+        schema: { type: string }
+        example: bunny-stream
+    get:
+      tags: [providers]
+      operationId: getProvider
+      summary: Read a provider module
+      description: >-
+        What the module can do, the name of its block, the field that identifies a library and
+        a file at the provider, the JSON Schema of the block a library of it is registered
+        with, and the credentials it takes. Enough to build a registration form without knowing
+        the provider beforehand.
+      security: [{bearer: ['files:read']}]
+      responses:
+        '200':
+          description: The module.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Provider' }
+              examples:
+                bunnyStream:
+                  value:
+                    provider: bunny-stream
+                    title: Bunny Stream
+                    block: bunny_stream
+                    capabilities:
+                      - direct_upload
+                      - resumable_upload
+                      - signed_urls
+                      - renditions
+                      - attachments
+                      - webhooks
+                      - copy_from_url
+                      - listing
+                    library:
+                      identifier: library_id
+                      schema:
+                        type: object
+                        properties:
+                          library_id: { type: string, minLength: 1, maxLength: 255, pattern: '^[^\s/\\]+$' }
+                          api_url: { default: 'https://video.bunnycdn.com', type: string, format: uri }
+                          tus_url: { default: 'https://video.bunnycdn.com/tusupload', type: string, format: uri }
+                          cdn_hostname: { type: string, pattern: '^[a-z0-9.-]+(:\d+)?$' }
+                          cdn_scheme: { default: https, type: string, enum: [https, http] }
+                          collection_id: { type: string, maxLength: 64 }
+                          webhook_signature_header: { default: x-bunnystream-signature, type: string, minLength: 1, maxLength: 80 }
+                        required: [library_id]
+                        additionalProperties: false
+                    file: { identifier: video_id }
+                    credentials:
+                      - { name: api_key, required: true }
+                      - { name: token_key, required: false }
+                      - { name: webhook_secret, required: false }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /v1/libraries:
     get:
@@ -118,10 +197,10 @@ paths:
                 page:
                   value:
                     data:
-                      - provider: bunny-stream
-                        external_id: '100001'
+                      - key: example-library
                         name: Example library
-                        settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                        provider: bunny-stream
+                        bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                         capabilities:
                           - direct_upload
                           - resumable_upload
@@ -150,9 +229,12 @@ paths:
       operationId: registerLibrary
       summary: Register a library
       description: >-
-        Registers a library that exists at the provider. Its credentials are set afterwards
-        with `PUT .../credentials`; no response ever returns them. `library_registered` is
-        published.
+        Registers a library that exists at the provider. The body carries what every provider
+        shares (`key`, `name`, `provider`) and one block named after the provider, which says
+        where the library is there and its settings; `GET /v1/providers/{provider}` gives the
+        JSON Schema of that block. Without a `key` the library gets the one its name gives,
+        numbered when it is taken. Its credentials are set afterwards with
+        `PUT .../credentials`; no response ever returns them. `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: true
@@ -162,10 +244,10 @@ paths:
             examples:
               bunnyStream:
                 value:
-                  provider: bunny-stream
-                  external_id: '100001'
+                  key: example-library
                   name: Example library
-                  settings: { cdn_hostname: media.example.org }
+                  provider: bunny-stream
+                  bunny_stream: { library_id: '100001', cdn_hostname: media.example.org }
       responses:
         '201':
           description: Registered.
@@ -175,10 +257,10 @@ paths:
               examples:
                 registered:
                   value:
-                    provider: bunny-stream
-                    external_id: '100001'
+                    key: example-library
                     name: Example library
-                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    provider: bunny-stream
+                    bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials: { fields: [] }
                     created_at: '2026-12-11T08:00:00.000Z'
@@ -204,10 +286,10 @@ paths:
               examples:
                 library:
                   value:
-                    provider: bunny-stream
-                    external_id: '100001'
+                    key: example-library
                     name: Example library
-                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    provider: bunny-stream
+                    bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
                       fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
@@ -221,14 +303,19 @@ paths:
       tags: [libraries]
       operationId: updateLibrary
       summary: Change the name or the settings of a library
-      description: '`library_updated` is published.'
+      description: >-
+        The settings are those of the block of its provider, which replaces the ones kept.
+        Neither the `key` nor where the library is at the provider can change: that is another
+        library. `library_updated` is published when the name changes.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/LibraryUpdate' }
-            examples: { rename: {value: {name: Example library 2026}} }
+            examples:
+              rename: { value: {name: Example library 2026} }
+              settings: { value: {bunny_stream: {cdn_hostname: media.example.org, collection_id: 7c1f5d0a-2b3c-4d5e-8f60-718293a4b5c6}} }
       responses:
         '200':
           description: The library after the change.
@@ -238,10 +325,10 @@ paths:
               examples:
                 renamed:
                   value:
-                    provider: bunny-stream
-                    external_id: '100001'
+                    key: example-library-2026
                     name: Example library 2026
-                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    provider: bunny-stream
+                    bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
                       fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
@@ -338,7 +425,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
-  /v1/bunny/video-libraries:
+  /v1/providers/bunny-stream/video-libraries:
     get:
       tags: [bunny]
       operationId: listBunnyVideoLibraries
@@ -369,13 +456,13 @@ paths:
                 account:
                   value:
                     data:
-                      - { id: '100001', name: Example courses, library: 'bunny-stream:100001' }
+                      - { id: '100001', name: Example courses, library: example-courses }
                       - { id: '100002', name: Example talks, library: null }
                     pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false }
                     _links:
-                      self: { href: 'https://files.example.org/v1/bunny/video-libraries?page=1&limit=50' }
-                      first: { href: 'https://files.example.org/v1/bunny/video-libraries?page=1&limit=50' }
-                      last: { href: 'https://files.example.org/v1/bunny/video-libraries?page=1&limit=50' }
+                      self: { href: 'https://files.example.org/v1/providers/bunny-stream/video-libraries?page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/providers/bunny-stream/video-libraries?page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/providers/bunny-stream/video-libraries?page=1&limit=50' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -397,8 +484,9 @@ paths:
       operationId: createBunnyVideoLibrary
       summary: Create a video library at Bunny and register it
       description: >-
-        Creates the video library in the account and registers it as `bunny-stream:<id>` with its
-        own key, and `cdn_hostname` taken from its pull zone unless the settings give one.
+        Creates the video library in the account and registers it with its own API key, and
+        `cdn_hostname` taken from its pull zone unless `bunny_stream` gives one. Its `key` is
+        the one sent, or the one its name gives.
         Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service.
         `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
@@ -418,10 +506,10 @@ paths:
               examples:
                 created:
                   value:
-                    provider: bunny-stream
-                    external_id: '100001'
+                    key: example-courses
                     name: Example courses
-                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: vz-example.b-cdn.net, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    provider: bunny-stream
+                    bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: vz-example.b-cdn.net, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
                       fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}, {name: webhook_secret, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: nly0}]
@@ -451,7 +539,7 @@ paths:
                     status: 422
                     detail: Bunny refused the name; it may be taken.
                     code: bunny_name_rejected
-  '/v1/bunny/video-libraries/{id}/registration':
+  '/v1/providers/bunny-stream/video-libraries/{id}/registration':
     parameters:
       - name: id
         in: path
@@ -464,9 +552,9 @@ paths:
       operationId: registerBunnyVideoLibrary
       summary: Register a video library that exists in the Bunny account
       description: >-
-        Reads the video library from the account and registers it as `bunny-stream:<id>`, with its
-        name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give
-        one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this
+        Reads the video library from the account and registers it with its name, its own API
+        key, and `cdn_hostname` taken from its pull zone unless `bunny_stream` gives one. Its
+        `key` is the one sent, or the one its name gives. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this
         service. `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
@@ -475,7 +563,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/BunnyVideoLibraryRegistration' }
             examples:
-              ownHost: { value: { settings: { cdn_hostname: media.example.org } } }
+              ownHost: { value: { key: example-talks, bunny_stream: { cdn_hostname: media.example.org } } }
       responses:
         '201':
           description: Registered.
@@ -485,10 +573,10 @@ paths:
               examples:
                 registered:
                   value:
-                    provider: bunny-stream
-                    external_id: '100002'
+                    key: example-talks
                     name: Example talks
-                    settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                    provider: bunny-stream
+                    bunny_stream: { library_id: '100002', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
                       fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}, {name: webhook_secret, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: nly0}]
@@ -513,7 +601,7 @@ paths:
                     status: 422
                     detail: The Bunny account routes need BUNNY_ACCOUNT_KEY.
                     code: bunny_account_not_configured
-  '/v1/bunny/video-libraries/{id}/webhook':
+  '/v1/providers/bunny-stream/video-libraries/{id}/webhook':
     parameters:
       - name: id
         in: path
@@ -528,7 +616,7 @@ paths:
       description: >-
         For a video library registered without its webhook. Keeps the read-only key of the
         library, which Bunny signs its notices with, and then sets the webhook of the library at
-        Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a
+        Bunny to `/v1/providers/bunny-stream/webhooks/<key>` of this service. From then on a
         video becomes `available` the moment Bunny finishes it. Calling it again sets the same
         address.
       security: [{bearer: ['libraries:admin']}]
@@ -541,12 +629,12 @@ paths:
               examples:
                 set:
                   value:
-                    webhook_url: 'https://files.example.org/v1/providers/bunny-stream/webhooks/100002'
+                    webhook_url: 'https://files.example.org/v1/providers/bunny-stream/webhooks/example-talks'
                     library:
-                      provider: bunny-stream
-                      external_id: '100002'
+                      key: example-talks
                       name: Example talks
-                      settings: { api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                      provider: bunny-stream
+                      bunny_stream: { library_id: '100002', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                       capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                       credentials:
                         fields: [{name: api_key, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}, {name: webhook_secret, source: value, set_at: '2026-12-11T08:05:00.000Z', last4: nly0}]
@@ -577,14 +665,14 @@ paths:
                     status: 422
                     detail: 'Bunny gave no read-only key for the library, so its notices could not be checked.'
                     code: bunny_webhook_unavailable
-  /v1/bunny/storage-zones:
+  /v1/providers/bunny-storage/storage-zones:
     post:
       tags: [bunny]
       operationId: createBunnyStorageZone
       summary: Create a storage zone at Bunny and register it
       description: >-
-        Creates the storage zone in the account and registers it as `bunny-storage:<name>` with
-        its password and its storage endpoint. `library_registered` is published.
+        Creates the storage zone in the account and registers it with its password and its
+        storage endpoint. Its `key` is the one sent, or the name of the zone. `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: true
@@ -602,10 +690,10 @@ paths:
               examples:
                 created:
                   value:
-                    provider: bunny-storage
-                    external_id: example-documents
+                    key: example-documents
                     name: example-documents
-                    settings: { storage_endpoint: 'https://storage.bunnycdn.com' }
+                    provider: bunny-storage
+                    bunny_storage: { storage_zone: example-documents, storage_endpoint: 'https://storage.bunnycdn.com' }
                     capabilities: [signed_urls, attachments, listing]
                     credentials:
                       fields: [{name: password, source: value, set_at: '2026-12-11T08:00:00.000Z', last4: mple}]
@@ -677,17 +765,15 @@ paths:
                   value:
                     file:
                       uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                      library: { provider: bunny-stream, external_id: '100001' }
+                      library: { key: example-library, provider: bunny-stream }
                       folder: courses/2026
                       name: Lesson 01
                       media_type: video/mp4
                       size_bytes: 734003200
-                      duration_seconds: null
-                      languages: []
                       status: pending
                       metadata: { unit: '01' }
                       sha256: null
-                      provider: { status: 0 }
+                      bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 0 }
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T08:58:00.000Z'
                     upload:
@@ -703,17 +789,15 @@ paths:
                   value:
                     file:
                       uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f
-                      library: { provider: bunny-stream, external_id: '100001' }
+                      library: { key: example-library, provider: bunny-stream }
                       folder: courses/2026
                       name: Lesson 02
                       media_type: video/mp4
                       size_bytes: null
-                      duration_seconds: null
-                      languages: []
                       status: pending
                       metadata: {}
                       sha256: null
-                      provider: { status: 0 }
+                      bunny_stream: { video_id: 5a4b3c2d-9b8a-4c7d-8e6f-3f2e1d0c1e0f, status: 0 }
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T08:58:00.000Z'
                     upload: null
@@ -748,11 +832,6 @@ paths:
           description: A media type; `*` is accepted as the subtype.
           schema: { type: string }
           example: video/*
-        - name: language
-          in: query
-          description: Only the files that have this BCP 47 tag among their `languages` (the tag as it was written).
-          schema: { type: string }
-          example: es
         - name: q
           in: query
           description: Only the files whose name contains this text, whatever the case.
@@ -784,24 +863,23 @@ paths:
                   value:
                     data:
                       - uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                        library: { provider: bunny-stream, external_id: '100001' }
+                        library: { key: example-library, provider: bunny-stream }
                         folder: courses/2026
                         name: Lesson 01
                         media_type: video/mp4
                         size_bytes: 734003200
-                        duration_seconds: 3605.2
-                        languages: []
                         status: available
                         metadata: { unit: '01' }
                         sha256: null
-                        provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
+                        media: { duration_seconds: 3605.2 }
+                        bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                         created_at: '2026-12-11T08:58:00.000Z'
                         updated_at: '2026-12-11T09:00:00.000Z'
                     pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false }
                     _links:
-                      self: { href: 'https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50' }
-                      first: { href: 'https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50' }
-                      last: { href: 'https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50' }
+                      self: { href: 'https://files.example.org/v1/libraries/example-library/files?folder=courses/2026&page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/libraries/example-library/files?folder=courses/2026&page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/libraries/example-library/files?folder=courses/2026&page=1&limit=50' }
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -836,7 +914,6 @@ paths:
               video:
                 value:
                   name: Lesson 01
-                  languages: es,en
                   folder: courses/2026
                   metadata: '{"unit":"01"}'
                   file: (the content of lesson-01.mp4)
@@ -854,34 +931,30 @@ paths:
                   value:
                     file:
                       uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                      library: { provider: bunny-stream, external_id: '100001' }
+                      library: { key: example-library, provider: bunny-stream }
                       folder: courses/2026
                       name: Lesson 01
                       media_type: video/mp4
                       size_bytes: 734003200
-                      duration_seconds: null
-                      languages: [es, en]
                       status: pending
                       metadata: { unit: '01' }
                       sha256: null
-                      provider: { status: 1 }
+                      bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 1 }
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T09:04:00.000Z'
                 available:
                   value:
                     file:
                       uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f
-                      library: { provider: s3, external_id: media-example }
+                      library: { key: media-example, provider: s3 }
                       folder: null
                       name: lesson-02.mp4
                       media_type: video/mp4
                       size_bytes: 52428800
-                      duration_seconds: null
-                      languages: []
                       status: available
                       metadata: {}
                       sha256: null
-                      provider: {}
+                      s3: { key: files/3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f/content }
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T08:58:05.000Z'
         '400':
@@ -939,33 +1012,31 @@ paths:
                 plain:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { provider: bunny-stream, external_id: '100001' }
+                    library: { key: example-library, provider: bunny-stream }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
                     size_bytes: 734003200
-                    duration_seconds: 3605.2
-                    languages: []
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
+                    media: { duration_seconds: 3605.2 }
+                    bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T09:00:00.000Z'
                 withExtras:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { provider: bunny-stream, external_id: '100001' }
+                    library: { key: example-library, provider: bunny-stream }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
                     size_bytes: 734003200
-                    duration_seconds: 3605.2
-                    languages: [es, en]
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
+                    media: { duration_seconds: 3605.2 }
+                    bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T09:00:00.000Z'
                     renditions:
@@ -1013,7 +1084,7 @@ paths:
     patch:
       tags: [files]
       operationId: updateFile
-      summary: 'Change the name, the folder, the languages or the metadata of a file'
+      summary: 'Change the name, the folder or the metadata of a file'
       description: '`file_updated` is published, carrying only the fields that changed.'
       security: [{bearer: ['files:write']}]
       requestBody:
@@ -1022,8 +1093,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/FileUpdate' }
             examples:
-              languages: { value: {languages: [es]} }
-              multilingual: { value: {languages: [es, en]} }
+              metadata: { value: {metadata: {unit: '02'}} }
               move: { value: {folder: courses/2027, name: Lesson 01 (2027)} }
       responses:
         '200':
@@ -1035,17 +1105,16 @@ paths:
                 language:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { provider: bunny-stream, external_id: '100001' }
+                    library: { key: example-library, provider: bunny-stream }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
                     size_bytes: 734003200
-                    duration_seconds: 3605.2
-                    languages: [es]
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
+                    media: { duration_seconds: 3605.2 }
+                    bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T09:00:40.200Z'
         '400': { $ref: '#/components/responses/Invalid' }
@@ -1089,17 +1158,16 @@ paths:
                 refreshed:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { provider: bunny-stream, external_id: '100001' }
+                    library: { key: example-library, provider: bunny-stream }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
                     size_bytes: 734003200
-                    duration_seconds: 3605.2
-                    languages: [es]
                     status: available
                     metadata: { unit: '01' }
                     sha256: null
-                    provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
+                    media: { duration_seconds: 3605.2 }
+                    bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T10:12:00.000Z'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1143,17 +1211,16 @@ paths:
                   value:
                     items:
                       - uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                        library: { provider: bunny-stream, external_id: '100001' }
+                        library: { key: example-library, provider: bunny-stream }
                         folder: courses/2026
                         name: Lesson 01
                         media_type: video/mp4
                         size_bytes: 734003200
-                        duration_seconds: 3605.2
-                        languages: [es]
                         status: available
                         metadata: { unit: '01' }
                         sha256: null
-                        provider: { status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
+                        media: { duration_seconds: 3605.2 }
+                        bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                         created_at: '2026-12-11T08:58:00.000Z'
                         updated_at: '2026-12-11T09:00:00.000Z'
                         attachments:
@@ -1214,7 +1281,7 @@ paths:
                 value:
                   items:
                     - { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, changes: {folder: courses/2027} }
-                    - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, changes: {folder: courses/2027, languages: [es]} }
+                    - { uuid: 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a, changes: {folder: courses/2027, metadata: {unit: '02'}} }
       responses:
         '200':
           description: Done inside the call.
@@ -1332,9 +1399,9 @@ paths:
                     data: [{path: courses/2026, files: 42}, {path: courses/2027, files: 0}]
                     pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false }
                     _links:
-                      self: { href: 'https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50' }
-                      first: { href: 'https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50' }
-                      last: { href: 'https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50' }
+                      self: { href: 'https://files.example.org/v1/libraries/example-library/folders?parent=courses&page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/libraries/example-library/folders?parent=courses&page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/libraries/example-library/folders?parent=courses&page=1&limit=50' }
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1829,9 +1896,9 @@ paths:
         - name: library
           in: path
           required: true
-          description: Identifier the provider gives the library.
+          description: The key of the library.
           schema: { type: string }
-          example: '100001'
+          example: example-library
       requestBody:
         required: true
         content:
@@ -2158,9 +2225,9 @@ components:
       name: library
       in: path
       required: true
-      description: 'The library, as `<provider>:<external_id>`.'
-      schema: { type: string, pattern: '^[a-z0-9-]+:.+$' }
-      example: 'bunny-stream:100001'
+      description: The key of the library.
+      schema: { $ref: '#/components/schemas/LibraryKey' }
+      example: example-library
     FileUuid:
       name: uuid
       in: path
@@ -2314,7 +2381,8 @@ components:
     Conflict:
       description: >-
         The state of the object does not allow the operation. The code tells which case:
-        `library_exists` (registering a library already registered), `folder_not_empty`
+        `library_exists` (registering a library already registered), `library_key_taken`
+        (registering a library with the key of another one), `folder_not_empty`
         (deleting a folder that holds files), `file_not_available` (a read grant for a file
         whose content has not arrived) and `file_already_available` (sending the content of
         a file twice).
@@ -2329,6 +2397,13 @@ components:
                 status: 409
                 detail: This library is already registered.
                 code: library_exists
+            libraryKeyTaken:
+              value:
+                type: 'https://files.example.org/problems/library-key-taken'
+                title: Conflict
+                status: 409
+                detail: Another library has this key.
+                code: library_key_taken
             folderNotEmpty:
               value:
                 type: 'https://files.example.org/problems/folder-not-empty'
@@ -2422,13 +2497,106 @@ components:
         retried: { type: integer }
         dead_lettered: { type: integer }
         reconnections: { type: integer }
+    LibraryKey:
+      type: string
+      pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$'
+      description: >-
+        The short name a library is known by: 2 to 63 lower-case letters, digits and hyphens,
+        with a letter or a digit at both ends. Chosen when the library is registered and never
+        changed.
     LibraryReference:
       type: object
-      required: [provider, external_id]
-      description: A library is named by its provider and its identifier in it.
+      required: [key, provider]
+      description: A library is named by its key; the provider that holds it comes along.
       properties:
+        key: { $ref: '#/components/schemas/LibraryKey' }
         provider: { type: string, description: Name of the provider module. }
-        external_id: { type: string, description: Identifier the provider gives the library. }
+    Media:
+      type: object
+      required: [duration_seconds]
+      description: What is known of a file as audio or video. Absent while the provider has told nothing of it.
+      properties:
+        duration_seconds: { type: number }
+    BunnyStreamLibrary:
+      type: object
+      required: [library_id]
+      description: A video library of Bunny Stream, in Bunny's words.
+      properties:
+        library_id: { type: string, description: The id Bunny gives the video library. }
+        api_url: { type: string, format: uri, default: 'https://video.bunnycdn.com' }
+        tus_url: { type: string, format: uri, default: 'https://video.bunnycdn.com/tusupload' }
+        cdn_hostname: { type: string, description: 'Host of the pull zone of the library, such as `vz-example.b-cdn.net`.' }
+        cdn_scheme: { type: string, enum: [https, http], default: https }
+        collection_id: { type: string, maxLength: 64, description: The collection new videos are created in. }
+        webhook_signature_header: { type: string, default: x-bunnystream-signature }
+    BunnyStorageLibrary:
+      type: object
+      required: [storage_zone]
+      description: A storage zone of Bunny Storage, in Bunny's words.
+      properties:
+        storage_zone: { type: string, description: Name of the storage zone. }
+        storage_endpoint: { type: string, format: uri, default: 'https://storage.bunnycdn.com' }
+        pull_zone_url: { type: string, format: uri, description: Address of the pull zone that serves the zone. }
+        prefix: { type: string, maxLength: 255 }
+    S3Library:
+      type: object
+      required: [bucket]
+      description: A bucket of S3 or of a store that speaks its API.
+      properties:
+        bucket: { type: string }
+        region: { type: string, default: us-east-1 }
+        endpoint: { type: string, format: uri, description: The store, when it is not Amazon. }
+        force_path_style: { type: boolean, default: false }
+        prefix: { type: string, maxLength: 255 }
+    GcsLibrary:
+      type: object
+      required: [bucket]
+      description: A bucket of Google Cloud Storage.
+      properties:
+        bucket: { type: string }
+        project_id: { type: string }
+        api_endpoint: { type: string, format: uri }
+        emulator: { type: boolean, default: false }
+        prefix: { type: string, maxLength: 255 }
+    AzureBlobLibrary:
+      type: object
+      required: [container]
+      description: A container of Azure Blob Storage.
+      properties:
+        container: { type: string }
+        endpoint: { type: string, format: uri }
+        prefix: { type: string, maxLength: 255 }
+    WebdavLibrary:
+      type: object
+      required: [base_path, base_url]
+      description: A folder of a WebDAV server.
+      properties:
+        base_path: { type: string, description: The folder of the server that holds the library. }
+        base_url: { type: string, format: uri }
+        prefix: { type: string, maxLength: 255 }
+    LocalLibrary:
+      type: object
+      required: [directory]
+      description: A directory of the disk of the service.
+      properties:
+        directory: { type: string, description: A plain directory name under the storage root. }
+        prefix: { type: string, maxLength: 255 }
+    BunnyStreamFile:
+      type: object
+      required: [video_id]
+      description: A video of Bunny Stream, in Bunny's words.
+      properties:
+        video_id: { type: string, description: The guid Bunny gives the video. }
+        status: { type: integer, description: 'The status Bunny gives the video: 0 created, 1 uploaded, 2 processing, 3 transcoding, 4 finished, 5 error, 6 upload failed.' }
+        available_resolutions: { type: array, items: {type: string}, description: 'The resolutions Bunny encoded, such as `720p`.' }
+        mp4_fallback: { type: boolean, description: Whether Bunny keeps MP4 renditions of the video. }
+    ObjectStoreFile:
+      type: object
+      additionalProperties: true
+      description: >-
+        Where the content of a file is at an object store, under the name the provider gives
+        it: `key` in S3, `object` in Google Cloud Storage, `blob` in Azure Blob Storage,
+        `path` in Bunny Storage, WebDAV and the local disk.
     File:
       type: object
       required: [uuid, library, name, media_type, status]
@@ -2439,8 +2607,6 @@ components:
         name: { type: string }
         media_type: { type: string, description: 'Media type of the content, for example `video/mp4`.' }
         size_bytes: { type: [integer, 'null'] }
-        duration_seconds: { type: [number, 'null'] }
-        languages: { type: array, items: {type: string}, maxItems: 16, description: 'Languages of the content as BCP 47 tags, the main one first. Empty when not known.' }
         status: { type: string, enum: [pending, available] }
         metadata:
           type: object
@@ -2448,10 +2614,14 @@ components:
           maxProperties: 64
           description: 'Key and value pairs set by whoever manages the file. At most 64 pairs and 4 KiB in total.'
         sha256: { type: [string, 'null'], description: 'Fingerprint of the content, when the provider gives it.' }
-        provider:
-          type: object
-          additionalProperties: true
-          description: 'Whatever the provider module wants to show about the file. Opaque: a client can ignore it.'
+        media: { $ref: '#/components/schemas/Media' }
+        bunny_stream: { $ref: '#/components/schemas/BunnyStreamFile' }
+        bunny_storage: { $ref: '#/components/schemas/ObjectStoreFile' }
+        s3: { $ref: '#/components/schemas/ObjectStoreFile' }
+        gcs: { $ref: '#/components/schemas/ObjectStoreFile' }
+        azure_blob: { $ref: '#/components/schemas/ObjectStoreFile' }
+        webdav: { $ref: '#/components/schemas/ObjectStoreFile' }
+        local: { $ref: '#/components/schemas/ObjectStoreFile' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         renditions:
@@ -2504,15 +2674,33 @@ components:
         - listing
     Provider:
       type: object
-      required: [provider, title, capabilities, credentials]
+      required: [provider, title, block, capabilities, library, file, credentials]
       properties:
-        provider: { type: string, description: 'Name of the module, as used in the libraries.' }
-        title: { type: string }
+        provider: { type: string, description: 'Name of the module, as a library names its provider.' }
+        title: { type: string, description: Its name for people. }
+        block: { type: string, description: 'Name of the block that holds what is the provider''s own, in a library and in a file.' }
         capabilities: { type: array, items: {$ref: '#/components/schemas/Capability'} }
+        library:
+          type: object
+          required: [identifier, schema]
+          description: How a library of this provider is registered.
+          properties:
+            identifier: { type: string, description: 'The field of the block that says where the library is at the provider: a bucket, a container, a library id.' }
+            schema: { type: object, additionalProperties: true, description: The JSON Schema of the block. }
+        file:
+          type: object
+          required: [identifier]
+          properties:
+            identifier: { type: string, description: 'The field of the block of a file that identifies it at the provider: a key, a blob, a video id.' }
         credentials:
           type: array
-          description: Names of the credentials a library of this provider asks for.
-          items: { type: string }
+          description: The credentials a library of this provider takes.
+          items:
+            type: object
+            required: [name, required]
+            properties:
+              name: { type: string }
+              required: { type: boolean }
     CredentialsStatus:
       type: object
       required: [fields]
@@ -2533,47 +2721,65 @@ components:
               last4: { type: [string, 'null'], description: Last four characters of a value; null for a reference. }
     Library:
       type: object
-      required: [provider, external_id, name, capabilities, credentials]
+      required: [key, name, provider, capabilities, credentials]
+      description: >-
+        A library: what every provider shares and, under the name of its provider, where it is
+        there and its settings. Only the block of its own provider is present; never a credential.
       properties:
+        key: { $ref: '#/components/schemas/LibraryKey' }
+        name: { type: string, description: Its name for people. }
         provider: { type: string, description: Name of the provider module. }
-        external_id: { type: string, description: Identifier the provider gives the library. }
-        name: { type: string }
-        settings:
-          type: object
-          additionalProperties: true
-          description: Settings of the provider module for this library. Never a credential.
+        bunny_stream: { $ref: '#/components/schemas/BunnyStreamLibrary' }
+        bunny_storage: { $ref: '#/components/schemas/BunnyStorageLibrary' }
+        s3: { $ref: '#/components/schemas/S3Library' }
+        gcs: { $ref: '#/components/schemas/GcsLibrary' }
+        azure_blob: { $ref: '#/components/schemas/AzureBlobLibrary' }
+        webdav: { $ref: '#/components/schemas/WebdavLibrary' }
+        local: { $ref: '#/components/schemas/LocalLibrary' }
         capabilities: { type: array, items: {$ref: '#/components/schemas/Capability'} }
         credentials: { $ref: '#/components/schemas/CredentialsStatus' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     LibraryRegistration:
       type: object
-      required: [provider, external_id, name]
+      required: [provider, name]
+      additionalProperties: false
+      minProperties: 3
+      maxProperties: 4
+      description: What every provider shares, and the block of the provider named in `provider`, which is required.
       properties:
+        key: { $ref: '#/components/schemas/LibraryKey' }
         provider: { type: string }
-        external_id: { type: string }
-        name: { type: string }
-        settings: { type: object, additionalProperties: true }
+        name: { type: string, minLength: 1, maxLength: 255 }
+        bunny_stream: { $ref: '#/components/schemas/BunnyStreamLibrary' }
+        bunny_storage: { $ref: '#/components/schemas/BunnyStorageLibrary' }
+        s3: { $ref: '#/components/schemas/S3Library' }
+        gcs: { $ref: '#/components/schemas/GcsLibrary' }
+        azure_blob: { $ref: '#/components/schemas/AzureBlobLibrary' }
+        webdav: { $ref: '#/components/schemas/WebdavLibrary' }
+        local: { $ref: '#/components/schemas/LocalLibrary' }
     BunnyVideoLibrary:
       type: object
       required: [id, name, library]
       properties:
         id: { type: string, description: The id Bunny gives the video library. }
         name: { type: string }
-        library: { type: [string, 'null'], description: 'The library of this service that holds it, `bunny-stream:<id>`, or null.' }
+        library: { type: [string, 'null'], description: 'The key of the library of this service that holds it, or null.' }
     BunnyVideoLibraryCreate:
       type: object
       required: [name]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 255, description: Name of the video library at Bunny and in this service. }
-        settings: { type: object, additionalProperties: true, description: Settings of the `bunny-stream` module for the library. }
+        key: { $ref: '#/components/schemas/LibraryKey' }
+        bunny_stream: { type: object, additionalProperties: true, description: 'Settings of the library, as in `BunnyStreamLibrary` without `library_id`.' }
         webhook: { type: boolean, default: true, description: 'Whether to set, at Bunny, the webhook of the library to the address of this service, so that Bunny tells it the moment a video is ready. The service keeps the read-only key of the library to check the signature of each notice.' }
     BunnyVideoLibraryRegistration:
       type: object
       additionalProperties: false
       properties:
-        settings: { type: object, additionalProperties: true, description: Settings of the `bunny-stream` module for the library. }
+        key: { $ref: '#/components/schemas/LibraryKey' }
+        bunny_stream: { type: object, additionalProperties: true, description: 'Settings of the library, as in `BunnyStreamLibrary` without `library_id`.' }
         webhook: { type: boolean, default: true, description: 'Whether to set, at Bunny, the webhook of the library to the address of this service, so that Bunny tells it the moment a video is ready. The service keeps the read-only key of the library to check the signature of each notice.' }
     BunnyVideoLibraryWebhook:
       type: object
@@ -2588,10 +2794,25 @@ components:
       properties:
         name: { type: string, pattern: '^[a-z0-9-]{1,64}$', description: Name of the storage zone; lower-case letters, digits and hyphens. }
         region: { type: string, pattern: '^[A-Z]{2,3}$', default: DE, description: 'Main region of the zone, such as DE or NY.' }
-        settings: { type: object, additionalProperties: true, description: Settings of the `bunny-storage` module for the library. }
+        key: { $ref: '#/components/schemas/LibraryKey' }
+        bunny_storage: { type: object, additionalProperties: true, description: 'Settings of the library, as in `BunnyStorageLibrary` without `storage_zone`.' }
     LibraryUpdate:
       type: object
-      properties: { name: {type: string}, settings: {type: object, additionalProperties: true} }
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        The name, the settings of the library, or both. The settings come in the block of the
+        provider of the library, as that block is in `Library`, and replace the ones kept;
+        the field that says where the library is at the provider is left out or sent unchanged.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        bunny_stream: { type: object, additionalProperties: true }
+        bunny_storage: { type: object, additionalProperties: true }
+        s3: { type: object, additionalProperties: true }
+        gcs: { type: object, additionalProperties: true }
+        azure_blob: { type: object, additionalProperties: true }
+        webdav: { type: object, additionalProperties: true }
+        local: { type: object, additionalProperties: true }
     CredentialsWrite:
       type: object
       required: [credentials]
@@ -2611,7 +2832,6 @@ components:
         media_type: { type: string }
         size_bytes: { type: integer, description: 'Size of the content that will be uploaded, when known.' }
         folder: { type: [string, 'null'] }
-        languages: { type: array, items: {type: string}, maxItems: 16, description: 'Languages of the content as BCP 47 tags, the main one first. Empty when not known.' }
         metadata:
           type: object
           additionalProperties: { type: string, maxLength: 1024 }
@@ -2655,7 +2875,6 @@ components:
         name: { type: string, description: Name of the file; the name of the file sent when absent. }
         media_type: { type: string, description: Media type; the one declared for `file` when absent. }
         folder: { type: string }
-        languages: { type: string, description: 'Languages of the content as BCP 47 tags, the main one first, separated by commas or sent as several fields.' }
         metadata: { type: string, description: 'Key and value pairs as a JSON object, such as {"unit":"01"}. At most 64 pairs and 4 KiB in total.' }
         file: { type: string, format: binary, description: 'The content. The other fields go before or after it, in any order.' }
     FileUploaded:
@@ -2668,7 +2887,6 @@ components:
       properties:
         name: { type: string }
         folder: { type: [string, 'null'] }
-        languages: { type: array, items: {type: string}, maxItems: 16, description: 'Languages of the content as BCP 47 tags, the main one first. Empty when not known.' }
         metadata:
           type: object
           additionalProperties: { type: string, maxLength: 1024 }

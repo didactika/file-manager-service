@@ -1,7 +1,10 @@
 /// A container of files at a provider: a bucket, a video library, a folder of a disk.
-/// It is named outside by its provider and the identifier the provider gives it.
+/// It is named outside by its key, chosen when it is registered and never changed;
+/// the identifier the provider gives it is the provider's own business.
 model Library {
   id         BigInt   @id @default(autoincrement())
+  /// Lower-case letters, digits and hyphens. What routes, events and access lists name it by.
+  key        String   @unique @db.VarChar(63)
   provider   String   @db.VarChar(40)
   externalId String   @map("external_id") @db.VarChar(255)
   name       String   @db.VarChar(255)
@@ -64,7 +67,6 @@ model File {
   sizeBytes       BigInt?    @map("size_bytes")
   durationSeconds Float?     @map("duration_seconds")
   /// BCP 47 tags, the main language first.
-  languages       String[]   @default([])
   status          FileStatus @default(pending)
   sha256          String?    @db.Char(64)
   /// Key, path or identifier of the content at the provider.

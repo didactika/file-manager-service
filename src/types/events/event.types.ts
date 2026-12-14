@@ -1,7 +1,7 @@
-/** A library named by its provider and its identifier in it. */
+/** A library named by its key, with the provider that holds it. */
 export interface LibraryReferenceBody {
+    key: string;
     provider: string;
-    external_id: string;
 }
 
 /** A file named by its `uuid` and its library. */
@@ -10,15 +10,19 @@ export interface FileReferenceBody {
     library: LibraryReferenceBody;
 }
 
-/** The sheet of a file, as the events carry it. */
+/** What is known of a file as audio or video. */
+export interface MediaBody {
+    duration_seconds: number;
+}
+
+/** The sheet of a file, as the events carry it; `media` only once the provider has told something of it. */
 export interface FileSheetBody extends FileReferenceBody {
     folder: string | null;
     name: string;
     media_type: string;
     size_bytes: number | null;
-    duration_seconds: number | null;
-    languages: string[];
     metadata: Record<string, string>;
+    media?: MediaBody;
 }
 
 /** A rendition, as the events carry it. */

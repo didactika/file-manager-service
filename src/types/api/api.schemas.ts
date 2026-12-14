@@ -3,12 +3,6 @@ import { z } from "zod";
 /** A BCP 47 language tag, or `mul` for several. */
 export const LanguageTag = z.string().regex(/^(mul|[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*)$/, "must be a BCP 47 tag");
 
-/** The languages of a file: at most 16, the main one first, without repeats. */
-export const Languages = z
-    .array(LanguageTag)
-    .max(16)
-    .refine((languages) => new Set(languages.map((one) => one.toLowerCase())).size === languages.length, "languages must not repeat");
-
 /** The metadata of a file: at most 64 pairs and 4 KiB in total. */
 export const Metadata = z
     .record(z.string().min(1).max(128).regex(/^[A-Za-z0-9_.:-]+$/, "keys use letters, digits, _ . : -"), z.string().max(1024))
@@ -27,19 +21,23 @@ export const FolderPath = z
 /** A media type. */
 export const MediaType = z.string().min(3).max(255).regex(/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+(\s*;.*)?$/i, "must be a media type");
 
-/** Body of `POST /v1/libraries`. */
-export const LibraryRegistrationSchema = z.object({
-    provider: z.string().min(1).max(40),
-    external_id: z.string().min(1).max(255).regex(/^[^\s/\\]+$/, "external_id has no spaces or slashes"),
-    name: z.string().min(1).max(255),
-    settings: z.record(z.string(), z.unknown()).default({}),
-}).strict();
+/** The key of a library: 2 to 63 lower-case letters, digits and hyphens, with a letter or a digit at both ends. */
+export const LibraryKeySchema = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])$/, "key has 2 to 63 lower-case letters, digits and hyphens, and starts and ends with a letter or a digit");
 
-/** Body of `PATCH /v1/libraries/{library}`. */
-export const LibraryUpdateSchema = z.object({
+/**
+ * Body of `POST /v1/libraries`: what every provider shares. What is of the
+ * provider comes in its block, named after it, which the provider module reads.
+ */
+export const LibraryRegistrationSchema = z.looseObject({
+    key: LibraryKeySchema.optional(),
+    provider: z.string().min(1).max(40),
+    name: z.string().min(1).max(255),
+});
+
+/** Body of `PATCH /v1/libraries/{library}`: the name, the block of the provider, or both. */
+export const LibraryUpdateSchema = z.looseObject({
     name: z.string().min(1).max(255).optional(),
-    settings: z.record(z.string(), z.unknown()).optional(),
-}).strict().refine((value) => value.name !== undefined || value.settings !== undefined, "nothing to change");
+});
 
 /** Body of `PUT /v1/libraries/{library}/credentials`. */
 export const CredentialsWriteSchema = z.object({
@@ -52,20 +50,18 @@ export const FileCreateSchema = z.object({
     media_type: MediaType,
     size_bytes: z.number().int().min(0).optional(),
     folder: FolderPath.nullable().optional(),
-    languages: Languages.default([]),
     metadata: Metadata.default({}),
     source_url: z.url({ protocol: /^https?$/ }).optional(),
 }).strict();
 
 /**
  * The fields of `POST /v1/libraries/{library}/files/upload` that come before the
- * file, once read from the form: `languages` as a list and `metadata` as an object.
+ * file, once read from the form: `metadata` as an object.
  */
 export const FileUploadFormSchema = z.object({
     name: z.string().min(1).max(1024).optional(),
     media_type: MediaType.optional(),
     folder: FolderPath.nullable().optional(),
-    languages: Languages.default([]),
     metadata: Metadata.default({}),
 }).strict();
 
@@ -73,7 +69,6 @@ export const FileUploadFormSchema = z.object({
 export const FileUpdateSchema = z.object({
     name: z.string().min(1).max(1024).optional(),
     folder: FolderPath.nullable().optional(),
-    languages: Languages.optional(),
     metadata: Metadata.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "nothing to change");
 
@@ -82,7 +77,6 @@ export const FileListQuerySchema = z.object({
     folder: z.string().max(1024).optional(),
     status: z.enum(["pending", "available"]).optional(),
     media_type: z.string().max(255).optional(),
-    language: LanguageTag.optional(),
     q: z.string().min(1).max(1024).optional(),
     updated_since: z.iso.datetime({ offset: true }).optional(),
     include: z.union([z.string(), z.array(z.string())]).optional(),
@@ -101,6 +95,9 @@ const PageOnly = {
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(200).default(50),
 };
+
+/** Query of `GET /v1/providers`: the page. */
+export const ProviderListQuerySchema = z.object(PageOnly).strict();
 
 /** Query of `GET /v1/libraries`: the page. */
 export const LibraryListQuerySchema = z.object(PageOnly).strict();
@@ -124,7 +121,6 @@ export const BatchUpdateSchema = z.object({
         changes: z.object({
             name: z.string().min(1).max(1024).optional(),
             folder: FolderPath.nullable().optional(),
-            languages: Languages.optional(),
             metadata: Metadata.optional(),
         }).strict(),
     }).strict()).min(1).max(10_000),

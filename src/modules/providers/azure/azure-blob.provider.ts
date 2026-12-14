@@ -14,7 +14,7 @@ import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, NewObject, ObjectContent, UploadGrant } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
 
 const SINGLE_PUT_LIMIT = 5000 * 1024 ** 2;
 
@@ -31,6 +31,8 @@ export class AzureBlobProvider extends ObjectStoreProvider {
     public readonly name = "azure-blob";
 
     public readonly title = "Azure Blob Storage";
+
+    public readonly terms: ProviderTerms = { block: "azure_blob", library: "container", file: "blob" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["direct_upload", "signed_urls", "attachments", "batch_delete", "listing"]);
 
@@ -177,7 +179,7 @@ export class AzureBlobProvider extends ObjectStoreProvider {
     private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (container: ContainerClient) => Promise<T>, retry = true): Promise<T> {
         const container = this.containerOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.name, subject, retry }, () => task(container));
+        return await this.calls.run({ provider: this.name, operation, library: library.key, subject, retry }, () => task(container));
     }
 
     /**
@@ -188,7 +190,7 @@ export class AzureBlobProvider extends ObjectStoreProvider {
      */
     private containerOf(library: LibraryContext): ContainerClient {
         const settings = this.settingsSchema.parse(library.settings);
-        const identity = HashUtils.sha256(JSON.stringify([library.name, settings, library.credentials]));
+        const identity = HashUtils.sha256(JSON.stringify([library.key, settings, library.credentials]));
         let client = this.clients.get(identity);
 
         if (!client) {

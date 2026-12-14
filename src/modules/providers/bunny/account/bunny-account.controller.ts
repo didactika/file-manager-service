@@ -9,11 +9,13 @@ import type { RequestLike } from "../../../../types/http/problem.types";
 import type { BunnyVideoLibrarySummary } from "../../../../types/providers/bunny-account.types";
 
 /**
- * `/v1/bunny`: the Bunny account, which creates video libraries and storage
- * zones and finds the video libraries of the account. Every route needs
+ * `/v1/providers/bunny-stream/video-libraries` and
+ * `/v1/providers/bunny-storage/storage-zones`: the Bunny account, which
+ * creates video libraries and storage zones and finds the video libraries of
+ * the account. These routes speak as Bunny does, and exist only for Bunny. Every route needs
  * `libraries:admin` and `BUNNY_ACCOUNT_KEY`.
  */
-@Controller("v1/bunny")
+@Controller("v1/providers")
 export class BunnyAccountController {
     public constructor(
         private readonly account: BunnyAccountService,
@@ -27,12 +29,12 @@ export class BunnyAccountController {
      * @param request - The request, for the links.
      * @returns The page in HAL: the libraries and whether each one is registered.
      */
-    @Get("video-libraries")
+    @Get("bunny-stream/video-libraries")
     @RequireScope("libraries:admin")
     public async videoLibraries(@Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<BunnyVideoLibrarySummary>> {
         const { page, limit } = BunnyVideoLibraryListQuerySchema.parse(query);
 
-        return this.hal.page(HalPages.slice(await this.account.videoLibraries(), page, limit), request.url ?? "/v1/bunny/video-libraries");
+        return this.hal.page(HalPages.slice(await this.account.videoLibraries(), page, limit), request.url ?? "/v1/providers/bunny-stream/video-libraries");
     }
 
     /**
@@ -42,7 +44,7 @@ export class BunnyAccountController {
      * @param body - Its name and settings.
      * @returns The registered library.
      */
-    @Post("video-libraries")
+    @Post("bunny-stream/video-libraries")
     @HttpCode(201)
     @RequireScope("libraries:admin")
     public async createVideoLibrary(@CurrentIdentity() identity: Identity, @Body() body: unknown): Promise<Record<string, unknown>> {
@@ -57,7 +59,7 @@ export class BunnyAccountController {
      * @param body - Its settings.
      * @returns The registered library.
      */
-    @Post("video-libraries/:id/registration")
+    @Post("bunny-stream/video-libraries/:id/registration")
     @HttpCode(201)
     @RequireScope("libraries:admin")
     public async registerVideoLibrary(@CurrentIdentity() identity: Identity, @Param("id") id: string, @Body() body: unknown): Promise<Record<string, unknown>> {
@@ -71,7 +73,7 @@ export class BunnyAccountController {
      * @param id - Its Bunny id.
      * @returns The address set and the library.
      */
-    @Put("video-libraries/:id/webhook")
+    @Put("bunny-stream/video-libraries/:id/webhook")
     @RequireScope("libraries:admin")
     public async setVideoLibraryWebhook(@CurrentIdentity() identity: Identity, @Param("id") id: string): Promise<Record<string, unknown>> {
         return await this.account.setVideoLibraryWebhook(identity, BunnyVideoLibraryIdSchema.parse(id));
@@ -84,7 +86,7 @@ export class BunnyAccountController {
      * @param body - Its name, region and settings.
      * @returns The registered library.
      */
-    @Post("storage-zones")
+    @Post("bunny-storage/storage-zones")
     @HttpCode(201)
     @RequireScope("libraries:admin")
     public async createStorageZone(@CurrentIdentity() identity: Identity, @Body() body: unknown): Promise<Record<string, unknown>> {

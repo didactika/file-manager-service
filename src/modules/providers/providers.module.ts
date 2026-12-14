@@ -3,6 +3,7 @@ import { AzureBlobProvider } from "./azure/azure-blob.provider";
 import { BunnyStorageProvider } from "./bunny/bunny-storage.provider";
 import { BunnyStreamProvider } from "./bunny/bunny-stream.provider";
 import { ProviderCallsService } from "./core/provider-calls.service";
+import { ProviderCatalogue } from "./core/provider-catalogue";
 import { ProviderRegistry, STORAGE_PROVIDERS } from "./core/provider-registry";
 import { GcsProvider } from "./gcs/gcs.provider";
 import { LocalProvider } from "./local/local.provider";
@@ -28,7 +29,8 @@ const MODULES = [LocalProvider, S3Provider, GcsProvider, AzureBlobProvider, Webd
             inject: MODULES,
         },
         ProviderRegistry,
+        ProviderCatalogue,
     ],
-    exports: [ProviderRegistry, ProviderCallsService],
+    exports: [ProviderRegistry, ProviderCatalogue, ProviderCallsService],
 })
 export class ProvidersModule {}

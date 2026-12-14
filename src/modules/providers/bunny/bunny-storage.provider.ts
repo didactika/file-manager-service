@@ -7,7 +7,7 @@ import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import BunnyToken from "./bunny-token";
-import type { Capability, LibraryContext, ObjectContent } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, ObjectContent, ProviderTerms } from "../../../types/providers/provider.types";
 import type { StorageEntry } from "../../../types/providers/bunny-storage.types";
 
 /**
@@ -23,6 +23,8 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
     public readonly name = "bunny-storage";
 
     public readonly title = "Bunny Storage";
+
+    public readonly terms: ProviderTerms = { block: "bunny_storage", library: "storage_zone", file: "path" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["signed_urls", "attachments", "listing"]);
 
@@ -150,7 +152,7 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
         const path = [library.externalId, ...key.split("/")].map((part, index, all) => (part === "" && index === all.length - 1 ? "" : encodeURIComponent(part))).join("/");
         const url = `${settings.storage_endpoint.replace(/\/+$/, "")}/${path}`;
 
-        return await this.calls.fetch({ provider: this.name, operation, library: library.name, subject, retry }, url, {
+        return await this.calls.fetch({ provider: this.name, operation, library: library.key, subject, retry }, url, {
             ...init,
             // Identity encoding: a compressed answer announces its compressed size,
             // which would be taken for the size of the file.

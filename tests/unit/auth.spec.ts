@@ -30,13 +30,13 @@ describe("service keys", () => {
     });
 
     it("accepts a valid key with its scopes and libraries, and refuses a changed one", async () => {
-        const keys = await writeKeys([{ id: "ingest", scopes: ["files:read"], libraries: ["s3:media"] }]);
+        const keys = await writeKeys([{ id: "ingest", scopes: ["files:read"], libraries: ["media"] }]);
         const identity = await store().identify(keys.ingest!.token);
 
         expect(identity).toMatchObject({ subject: "key:ingest", method: "key" });
         expect([...identity!.scopes]).toEqual(["files:read"]);
-        expect(LibraryAccess.allows(identity!, "s3:media")).toBe(true);
-        expect(LibraryAccess.allows(identity!, "s3:other")).toBe(false);
+        expect(LibraryAccess.allows(identity!, "media")).toBe(true);
+        expect(LibraryAccess.allows(identity!, "other")).toBe(false);
         expect(await store().identify(changed(keys.ingest!.token))).toBeNull();
     });
 
@@ -70,12 +70,12 @@ describe("tokens", () => {
         writeFileSync(file, JSON.stringify({ keys: [{ ...(await exportJWK(publicKey)), kid: "k1", alg: "ES256" }] }));
 
         const verifier = new TokenVerifier(new ConfigService({ AUTH_JWT_ISSUER: issuer, AUTH_JWT_AUDIENCE: audience, AUTH_JWT_PUBLIC_KEY_FILE: file, AUTH_JWT_ALGORITHMS: ["ES256"], AUTH_JWT_SCOPE_CLAIM: "scope", AUTH_JWT_LIBRARIES_CLAIM: "libraries" }));
-        const token = await new SignJWT({ scope: "files:read grants:create", libraries: ["s3:media"] }).setProtectedHeader({ alg: "ES256", kid: "k1" }).setIssuer(issuer).setAudience(audience).setSubject("ingest-service").setExpirationTime("5m").sign(privateKey);
+        const token = await new SignJWT({ scope: "files:read grants:create", libraries: ["media"] }).setProtectedHeader({ alg: "ES256", kid: "k1" }).setIssuer(issuer).setAudience(audience).setSubject("ingest-service").setExpirationTime("5m").sign(privateKey);
         const identity = await verifier.identify(token);
 
         expect(identity).toMatchObject({ subject: "token:ingest-service", method: "token" });
         expect([...identity!.scopes]).toEqual(["files:read", "grants:create"]);
-        expect(LibraryAccess.allows(identity!, "s3:media")).toBe(true);
+        expect(LibraryAccess.allows(identity!, "media")).toBe(true);
     });
 
     it("refuses a token of another issuer, audience, an expired one and one signed with a shared secret", async () => {

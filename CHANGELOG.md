@@ -8,14 +8,23 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `GET /v1/providers` (now a page in HAL) and `GET /v1/providers/{provider}` describe each
+  provider module: its capabilities, the name of its block, the field that identifies a
+  library and a file at the provider, the JSON Schema of the block a library of it is
+  registered with, and its credentials. A client can register a library of any provider
+  without knowing it beforehand.
+- A file tells where it is at its provider, in the block of the provider:
+  `bunny_stream.video_id`, `s3.key`, `gcs.object`, `azure_blob.blob`, `path` for Bunny
+  Storage, WebDAV and the local disk.
 - A video library registered from the Bunny account gets its webhook set at Bunny to the
   address of this service, and the service keeps the read-only key of the library to check the
   signature of each notice: a video becomes `available` the moment Bunny finishes it. `"webhook":
-  false` leaves Bunny alone, and `PUT /v1/bunny/video-libraries/{id}/webhook` sets it later for
+  false` leaves Bunny alone, and `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook` sets it later for
   a library already registered.
 - `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds): how often the worker looks for the content of a
   new file during its first two minutes.
-- With `BUNNY_ACCOUNT_KEY`, the routes under `/v1/bunny` list the video libraries of a Bunny
+- With `BUNNY_ACCOUNT_KEY`, the routes under `/v1/providers/bunny-stream/video-libraries` and
+  `/v1/providers/bunny-storage/storage-zones` list the video libraries of a Bunny
   account, register one of them, or create a video library or a storage zone at Bunny and
   register it, each with its own key. Only these routes read the account key.
 - `POST /v1/libraries/{library}/files/upload` creates a file and takes its content in the same
@@ -28,6 +37,28 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- **Breaking:** a library is known by its `key`, a short name of lower-case letters, digits
+  and hyphens chosen when it is registered and never changed; without one it gets the key its
+  name gives. Routes (`/v1/libraries/{library}`), events (`library: {key, provider}`), the
+  webhook address of a provider and the library lists of keys and tokens use it, no longer
+  `<provider>:<external_id>`. The libraries already registered get their key from their name
+  when the service is updated; read them with `GET /v1/libraries`. A key or a token limited to
+  some libraries must list their keys.
+- **Breaking:** what is the provider's own travels in a block named after the provider and in
+  the provider's words. A library carries `bunny_stream: {library_id, cdn_hostname…}`,
+  `s3: {bucket, region…}`, `azure_blob: {container…}` and so on, in place of `external_id` and
+  `settings`, in what it answers and in what it is registered and changed with. A file carries
+  the block of its provider in place of `provider`.
+- **Breaking:** a file no longer has `languages`: it was never the provider's nor the
+  service's. The field is refused in a new file, a change, a form and the `language` filter of
+  the list, and is gone from the events. The languages already written stay with each file as
+  metadata, under `languages`.
+- **Breaking:** `duration_seconds` of a file moves to `media.duration_seconds`, present only
+  once the provider has told it, in the API and in the events.
+- **Breaking:** the routes of the Bunny account move from `/v1/bunny/…` to
+  `/v1/providers/bunny-stream/video-libraries…` and `/v1/providers/bunny-storage/storage-zones`:
+  what only makes sense for one provider hangs from that provider. Their bodies take `key` and
+  the block of the provider (`bunny_stream`, `bunny_storage`) in place of `settings`.
 - A file without a notice of its provider is found available within seconds, not minutes. The
   check ran 15 seconds after the creation and then with waits that grew up to a quarter of an
   hour; in production a five-minute video was seen available 22 minutes after its upload. It

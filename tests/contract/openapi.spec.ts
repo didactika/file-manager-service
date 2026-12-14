@@ -57,51 +57,57 @@ describe("the OpenAPI contract", () => {
         await call("GET", "/health/live", "/health/live", null);
         await call("GET", "/health/ready", "/health/ready", null);
         await call("GET", "/v1/providers", "/v1/providers", reader);
+        await call("GET", "/v1/providers?page=0", "/v1/providers", reader);
+        await call("GET", "/v1/providers/local", "/v1/providers/{provider}", reader);
+        await call("GET", "/v1/providers/bunny-stream", "/v1/providers/{provider}", reader);
+        await call("GET", "/v1/providers/unknown", "/v1/providers/{provider}", reader);
         await call("GET", "/v1/libraries", "/v1/libraries", null);
-        await call("POST", "/v1/libraries", "/v1/libraries", reader, { provider: "local", external_id: "media", name: "Example library" });
-        await call("POST", "/v1/libraries", "/v1/libraries", admin, { provider: "local", external_id: "media", name: "Example library" });
-        await call("POST", "/v1/libraries", "/v1/libraries", admin, { provider: "local", external_id: "media", name: "Example library" });
+        await call("POST", "/v1/libraries", "/v1/libraries", reader, { key: "media", provider: "local", name: "Example library", local: { directory: "media" } });
+        await call("POST", "/v1/libraries", "/v1/libraries", admin, { key: "media", provider: "local", name: "Example library", local: { directory: "media" } });
+        await call("POST", "/v1/libraries", "/v1/libraries", admin, { key: "media", provider: "local", name: "Example library", local: { directory: "media" } });
         await call("POST", "/v1/libraries", "/v1/libraries", admin, { provider: "local" });
         await call("GET", "/v1/libraries", "/v1/libraries", reader);
         await call("GET", "/v1/libraries?page=2&limit=1", "/v1/libraries", reader);
-        await call("GET", "/v1/libraries/local:media", "/v1/libraries/{library}", reader);
-        await call("GET", "/v1/libraries/local:missing", "/v1/libraries/{library}", reader);
-        await call("PATCH", "/v1/libraries/local:media", "/v1/libraries/{library}", admin, { name: "Renamed library" });
-        await call("PUT", "/v1/libraries/local:media/credentials", "/v1/libraries/{library}/credentials", admin, { credentials: {} });
-        await call("GET", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin);
-        await call("GET", "/v1/bunny/video-libraries?page=2&limit=1", "/v1/bunny/video-libraries", admin);
-        await call("GET", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", reader);
-        await call("POST", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin, { name: "Example courses" });
-        await call("POST", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin, {});
-        await call("POST", "/v1/bunny/video-libraries/100002/registration", "/v1/bunny/video-libraries/{id}/registration", admin, {});
-        await call("PUT", "/v1/bunny/video-libraries/100002/webhook", "/v1/bunny/video-libraries/{id}/webhook", admin);
-        await call("PUT", "/v1/bunny/video-libraries/999999/webhook", "/v1/bunny/video-libraries/{id}/webhook", admin);
-        await call("PUT", "/v1/bunny/video-libraries/100002/webhook", "/v1/bunny/video-libraries/{id}/webhook", reader);
-        await call("POST", "/v1/bunny/storage-zones", "/v1/bunny/storage-zones", admin, { name: "example-documents" });
+        await call("GET", "/v1/libraries/media", "/v1/libraries/{library}", reader);
+        await call("GET", "/v1/libraries/missing", "/v1/libraries/{library}", reader);
+        await call("PATCH", "/v1/libraries/media", "/v1/libraries/{library}", admin, { name: "Renamed library" });
+        await call("PATCH", "/v1/libraries/media", "/v1/libraries/{library}", admin, { local: { prefix: "2026" } });
+        await call("POST", "/v1/libraries", "/v1/libraries", admin, { key: "media", provider: "local", name: "Another library", local: { directory: "another" } });
+        await call("PUT", "/v1/libraries/media/credentials", "/v1/libraries/{library}/credentials", admin, { credentials: {} });
+        await call("GET", "/v1/providers/bunny-stream/video-libraries", "/v1/providers/bunny-stream/video-libraries", admin);
+        await call("GET", "/v1/providers/bunny-stream/video-libraries?page=2&limit=1", "/v1/providers/bunny-stream/video-libraries", admin);
+        await call("GET", "/v1/providers/bunny-stream/video-libraries", "/v1/providers/bunny-stream/video-libraries", reader);
+        await call("POST", "/v1/providers/bunny-stream/video-libraries", "/v1/providers/bunny-stream/video-libraries", admin, { name: "Example courses" });
+        await call("POST", "/v1/providers/bunny-stream/video-libraries", "/v1/providers/bunny-stream/video-libraries", admin, {});
+        await call("POST", "/v1/providers/bunny-stream/video-libraries/100002/registration", "/v1/providers/bunny-stream/video-libraries/{id}/registration", admin, {});
+        await call("PUT", "/v1/providers/bunny-stream/video-libraries/100002/webhook", "/v1/providers/bunny-stream/video-libraries/{id}/webhook", admin);
+        await call("PUT", "/v1/providers/bunny-stream/video-libraries/999999/webhook", "/v1/providers/bunny-stream/video-libraries/{id}/webhook", admin);
+        await call("PUT", "/v1/providers/bunny-stream/video-libraries/100002/webhook", "/v1/providers/bunny-stream/video-libraries/{id}/webhook", reader);
+        await call("POST", "/v1/providers/bunny-storage/storage-zones", "/v1/providers/bunny-storage/storage-zones", admin, { name: "example-documents" });
 
-        const created = await call("POST", "/v1/libraries/local:media/files", "/v1/libraries/{library}/files", admin, { name: "lesson.mp4", media_type: "video/mp4", folder: "courses/2026", languages: ["es"], metadata: { unit: "01" } });
+        const created = await call("POST", "/v1/libraries/media/files", "/v1/libraries/{library}/files", admin, { name: "lesson.mp4", media_type: "video/mp4", folder: "courses/2026", metadata: { unit: "01" } });
         const uuid = (created.body as { file: { uuid: string } }).file.uuid;
         const upload = new URL((created.body as { upload: { url: string } }).upload.url).pathname;
 
         await call("PUT", upload, "/v1/uploads/{token}", null, Buffer.from("example content"), { "content-type": "video/mp4" });
 
-        const form = multipartForm([{ name: "languages", value: "es" }, { name: "file", filename: "lesson-02.mp4", type: "video/mp4", content: Buffer.from("example content") }]);
+        const form = multipartForm([{ name: "folder", value: "courses/2026" }, { name: "file", filename: "lesson-02.mp4", type: "video/mp4", content: Buffer.from("example content") }]);
         const noFile = multipartForm([{ name: "name", value: "lesson-03.mp4" }]);
 
-        await call("POST", "/v1/libraries/local:media/files/upload", "/v1/libraries/{library}/files/upload", admin, form.body, { "content-type": form.type });
-        await call("POST", "/v1/libraries/local:media/files/upload", "/v1/libraries/{library}/files/upload", admin, noFile.body, { "content-type": noFile.type });
-        await call("GET", "/v1/libraries/local:media/files?limit=10&include=renditions,attachments", "/v1/libraries/{library}/files", reader);
-        await call("GET", "/v1/libraries/local:media/files?cursor=eyJjcmVhdGVkX2F0IjoiMjA5OS0wMS0wMVQwMDowMDowMC4wMDBaIiwidXVpZCI6ImZmZmZmZmZmLWZmZmYtNGZmZi04ZmZmLWZmZmZmZmZmZmZmZiJ9&limit=1", "/v1/libraries/{library}/files", reader);
-        await call("GET", "/v1/libraries/local:media/files?page=1&cursor=x", "/v1/libraries/{library}/files", reader);
+        await call("POST", "/v1/libraries/media/files/upload", "/v1/libraries/{library}/files/upload", admin, form.body, { "content-type": form.type });
+        await call("POST", "/v1/libraries/media/files/upload", "/v1/libraries/{library}/files/upload", admin, noFile.body, { "content-type": noFile.type });
+        await call("GET", "/v1/libraries/media/files?limit=10&include=renditions,attachments", "/v1/libraries/{library}/files", reader);
+        await call("GET", "/v1/libraries/media/files?cursor=eyJjcmVhdGVkX2F0IjoiMjA5OS0wMS0wMVQwMDowMDowMC4wMDBaIiwidXVpZCI6ImZmZmZmZmZmLWZmZmYtNGZmZi04ZmZmLWZmZmZmZmZmZmZmZiJ9&limit=1", "/v1/libraries/{library}/files", reader);
+        await call("GET", "/v1/libraries/media/files?page=1&cursor=x", "/v1/libraries/{library}/files", reader);
         await call("GET", `/v1/files/${uuid}?include=renditions,attachments`, "/v1/files/{uuid}", reader);
         await call("PATCH", `/v1/files/${uuid}`, "/v1/files/{uuid}", admin, { name: "lesson-01.mp4" });
         await call("POST", `/v1/files/${uuid}/refresh`, "/v1/files/{uuid}/refresh", admin);
         await call("POST", "/v1/files/batch/get", "/v1/files/batch/get", reader, { uuids: [uuid, "00000000-0000-4000-8000-000000000000"] });
-        await call("POST", "/v1/files/batch/update", "/v1/files/batch/update", admin, { items: [{ uuid, changes: { languages: ["es", "en"] } }] });
-        await call("GET", "/v1/libraries/local:media/folders", "/v1/libraries/{library}/folders", reader);
-        await call("GET", "/v1/libraries/local:media/folders?page=1&limit=1", "/v1/libraries/{library}/folders", reader);
-        await call("POST", "/v1/libraries/local:media/folders", "/v1/libraries/{library}/folders", admin, { path: "drafts" });
-        await call("DELETE", "/v1/libraries/local:media/folders?path=drafts", "/v1/libraries/{library}/folders", admin);
+        await call("POST", "/v1/files/batch/update", "/v1/files/batch/update", admin, { items: [{ uuid, changes: { metadata: { unit: "02" } } }] });
+        await call("GET", "/v1/libraries/media/folders", "/v1/libraries/{library}/folders", reader);
+        await call("GET", "/v1/libraries/media/folders?page=1&limit=1", "/v1/libraries/{library}/folders", reader);
+        await call("POST", "/v1/libraries/media/folders", "/v1/libraries/{library}/folders", admin, { path: "drafts" });
+        await call("DELETE", "/v1/libraries/media/folders?path=drafts", "/v1/libraries/{library}/folders", admin);
         await call("PUT", `/v1/files/${uuid}/attachments/caption/es`, "/v1/files/{uuid}/attachments/{kind}/{key}", admin, { media_type: "text/vtt", language: "es", content: "WEBVTT\n" }, { "if-none-match": "*" });
         await call("PUT", `/v1/files/${uuid}/attachments/caption/es`, "/v1/files/{uuid}/attachments/{kind}/{key}", admin, { media_type: "text/vtt", language: "es", content: "WEBVTT\n" }, { "if-none-match": "*" });
         await call("POST", `/v1/files/${uuid}/attachments/batch`, "/v1/files/{uuid}/attachments/batch", admin, { items: [{ kind: "caption", key: "en", media_type: "text/vtt", language: "en", content: "WEBVTT\n" }] });
@@ -117,7 +123,7 @@ describe("the OpenAPI contract", () => {
         await call("GET", content, "/v1/content/{token}", null);
         await call("DELETE", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);
 
-        const task = await call("POST", "/v1/libraries/local:media/sync", "/v1/libraries/{library}/sync", admin);
+        const task = await call("POST", "/v1/libraries/media/sync", "/v1/libraries/{library}/sync", admin);
 
         await call("GET", `/v1/tasks/${(task.body as { uuid: string }).uuid}`, "/v1/tasks/{uuid}", reader);
         await call("POST", "/v1/providers/local/webhooks/media", "/v1/providers/{provider}/webhooks/{library}", null, {});
@@ -125,7 +131,7 @@ describe("the OpenAPI contract", () => {
         await call("GET", "/v1/operations/metrics", "/v1/operations/metrics", admin);
         await call("POST", "/v1/files/batch/delete", "/v1/files/batch/delete", admin, { uuids: [uuid] });
         await call("DELETE", `/v1/files/${uuid}`, "/v1/files/{uuid}", admin);
-        await call("DELETE", "/v1/libraries/local:media", "/v1/libraries/{library}", admin);
+        await call("DELETE", "/v1/libraries/media", "/v1/libraries/{library}", admin);
 
         const problems = answers.flatMap((answer) => contract.check(answer));
 

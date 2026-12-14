@@ -11,7 +11,7 @@ import MediaTypes from "../core/media-types";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, ObjectContent } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, ObjectContent, ProviderTerms } from "../../../types/providers/provider.types";
 
 /**
  * Files on a disk of the service, one directory per library under
@@ -26,6 +26,8 @@ export class LocalProvider extends ObjectStoreProvider {
     public readonly name = "local";
 
     public readonly title = "Local disk";
+
+    public readonly terms: ProviderTerms = { block: "local", library: "directory", file: "path" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["attachments", "batch_delete", "listing"]);
 
@@ -50,7 +52,7 @@ export class LocalProvider extends ObjectStoreProvider {
         const target = this.pathOf(library, key);
         const partial = `${target}.partial-${process.pid}-${Date.now()}`;
 
-        await this.calls.run({ provider: this.name, operation: "put_object", library: library.name, subject: key, retry: false }, async () => {
+        await this.calls.run({ provider: this.name, operation: "put_object", library: library.key, subject: key, retry: false }, async () => {
             await mkdir(path.dirname(target), { recursive: true });
 
             try {
@@ -117,7 +119,7 @@ export class LocalProvider extends ObjectStoreProvider {
      */
     private directoryOf(library: LibraryContext): string {
         if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(library.externalId) || library.externalId.includes("..")) {
-            throw ProblemError.invalid("external_id of a local library must be a plain directory name.");
+            throw ProblemError.invalid("local.directory must be a plain directory name.");
         }
 
         return path.resolve(this.config.getOrThrow<string>("LOCAL_STORAGE_ROOT"), library.externalId);

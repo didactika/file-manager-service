@@ -21,45 +21,38 @@ export class LibraryResolver {
     ) {}
 
     /**
-     * Splits the name a route carries, `<provider>:<external_id>`.
-     *
-     * @param name - The name.
-     * @returns The provider and the identifier.
-     */
-    public static parse(name: string): { provider: string; externalId: string } {
-        const colon = name.indexOf(":");
-
-        if (colon <= 0 || colon === name.length - 1) throw ProblemError.invalid("library must be written as <provider>:<external_id>.");
-
-        return { provider: name.slice(0, colon), externalId: name.slice(colon + 1) };
-    }
-
-    /**
-     * The name of a library row.
-     *
-     * @param row - The row.
-     * @returns `<provider>:<external_id>`.
-     */
-    public static nameOf(row: Pick<Library, "provider" | "externalId">): string {
-        return `${row.provider}:${row.externalId}`;
-    }
-
-    /**
      * Finds a library the identity may see.
      *
      * @param identity - The caller, or null for the service itself.
-     * @param name - `<provider>:<external_id>`.
+     * @param key - The key of the library.
      * @returns The row.
      * @throws ProblemError 404 when it does not exist or the identity may not see it.
      */
-    public async find(identity: Identity | null, name: string): Promise<Library> {
-        const { provider, externalId } = LibraryResolver.parse(name);
+    public async find(identity: Identity | null, key: string): Promise<Library> {
+        if (identity) LibraryAccess.require(identity, key);
 
-        if (identity) LibraryAccess.require(identity, name);
-
-        const row = await activeClient().library.findUnique({ where: { provider_externalId: { provider, externalId } } });
+        const row = await activeClient().library.findUnique({ where: { key } });
 
         if (!row) throw ProblemError.notFound("Library");
+
+        return row;
+    }
+
+    /**
+     * Finds a library by where it is at its provider, for the routes of a
+     * provider, which name things as the provider does.
+     *
+     * @param identity - The caller.
+     * @param provider - The provider.
+     * @param externalId - What identifies the library at the provider.
+     * @param what - What is being looked for, for the message.
+     * @returns The row.
+     * @throws ProblemError 404 when it is not registered or the identity may not see it.
+     */
+    public async findAtProvider(identity: Identity, provider: string, externalId: string, what = "Library"): Promise<Library> {
+        const row = await activeClient().library.findUnique({ where: { provider_externalId: { provider, externalId } } });
+
+        if (!row || !LibraryAccess.allows(identity, row.key)) throw ProblemError.notFound(what);
 
         return row;
     }
@@ -68,11 +61,11 @@ export class LibraryResolver {
      * Opens a library the identity may see.
      *
      * @param identity - The caller, or null for the service itself.
-     * @param name - `<provider>:<external_id>`.
+     * @param key - The key of the library.
      * @returns The open library.
      */
-    public async open(identity: Identity | null, name: string): Promise<OpenLibrary> {
-        return await this.openRow(await this.find(identity, name));
+    public async open(identity: Identity | null, key: string): Promise<OpenLibrary> {
+        return await this.openRow(await this.find(identity, key));
     }
 
     /**
@@ -85,7 +78,7 @@ export class LibraryResolver {
         const provider = this.providers.get(row.provider);
         const credentials = await activeClient().libraryCredential.findMany({ where: { libraryId: row.id } });
 
-        return { row, provider, context: { name: LibraryResolver.nameOf(row), externalId: row.externalId, settings: row.settings as Record<string, unknown>, credentials: await this.resolve(credentials) } };
+        return { row, provider, context: { key: row.key, externalId: row.externalId, settings: row.settings as Record<string, unknown>, credentials: await this.resolve(credentials) } };
     }
 
     /**

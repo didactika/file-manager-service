@@ -39,7 +39,7 @@ describe("the publisher", () => {
 
         await channel.bindQueue(queue, "events-test", "file-manager-test.file_deleted");
         await runTransaction(async () => {
-            await outbox(config).record([{ name: "file_deleted", body: { file: { uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", library: { provider: "s3", external_id: "media" } } } }]);
+            await outbox(config).record([{ name: "file_deleted", body: { file: { uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", library: { key: "media", provider: "s3" } } } }]);
         });
 
         const stores = new EventStores(config, prisma);
@@ -74,7 +74,7 @@ describe("the publisher", () => {
 
         await prisma.resilientMqOutboxEvent.deleteMany({ where: { namespace: "service-test-unheard" } });
         await runTransaction(async () => {
-            await outbox(unheard).record([{ name: "file_deleted", body: { file: { uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", library: { provider: "s3", external_id: "media" } } } }]);
+            await outbox(unheard).record([{ name: "file_deleted", body: { file: { uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", library: { key: "media", provider: "s3" } } } }]);
         });
 
         const publisher = new EventPublisherService(unheard, new EventStores(unheard, prisma));
@@ -94,14 +94,14 @@ describe("the publisher", () => {
         const small = new ConfigService({ EVENTS_ENABLED: true, EVENT_NAMESPACE: "file-manager-test", EVENT_MAX_BYTES: 64 });
 
         await expect(runTransaction(async () => {
-            await outbox(small).record([{ name: "library_removed", body: { library: { provider: "s3", external_id: "a-library-with-a-long-name-for-the-test" } } }]);
+            await outbox(small).record([{ name: "library_removed", body: { library: { key: "a-library-with-a-long-name-for-the-test", provider: "s3" } } }]);
         })).rejects.toThrow("over EVENT_MAX_BYTES");
     });
 
     it("writes nothing when events are turned off", async () => {
         const before = await prisma.resilientMqOutboxEvent.count();
 
-        await outbox(new ConfigService({ EVENTS_ENABLED: false })).record([{ name: "library_removed", body: { library: { provider: "s3", external_id: "x" } } }]);
+        await outbox(new ConfigService({ EVENTS_ENABLED: false })).record([{ name: "library_removed", body: { library: { key: "x", provider: "s3" } } }]);
 
         expect(await prisma.resilientMqOutboxEvent.count()).toBe(before);
     });

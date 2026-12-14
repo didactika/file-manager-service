@@ -4,18 +4,20 @@ import { z } from "zod";
 import { PrismaService } from "../../../../database/prisma.service";
 import { ProblemError } from "../../../../shared/http/problem.error";
 import { LibrariesService } from "../../../libraries/libraries.service";
+import { LibraryResolver } from "../../../libraries/library.resolver";
 import { ProviderError } from "../../core/provider.error";
 import { BunnyAccountClient } from "./bunny-account.client";
 import { BunnyStorageZoneCreateSchema, BunnyVideoLibraryCreateSchema, BunnyVideoLibraryRegistrationSchema } from "./bunny-account.schemas";
 import type { Identity } from "../../../../types/auth/identity.types";
+import type { NewLibrary } from "../../../../types/libraries/libraries.types";
 import type { BunnyAccountVideoLibrary, BunnyVideoLibrarySummary } from "../../../../types/providers/bunny-account.types";
 
 /**
  * What the Bunny account adds to the libraries: create a video library or a
- * storage zone at Bunny and register it here with its own key, or register a
- * video library that already exists in the account. The libraries are
- * registered as through `POST /v1/libraries` and `PUT .../credentials`, with
- * the same checks, events and audit; no answer carries a key. A video library
+ * storage zone at Bunny and register it here with its own credential, or
+ * register a video library that already exists in the account. The libraries
+ * are registered as through `POST /v1/libraries` and `PUT .../credentials`,
+ * with the same checks, events and audit; no answer carries a credential. A video library
  * is registered with its webhook set at Bunny, unless asked not to: Bunny then
  * tells the service the moment a video is ready, and signs each notice with
  * the read-only key of the library, which the service keeps to check it.
@@ -25,6 +27,7 @@ export class BunnyAccountService {
     public constructor(
         private readonly prisma: PrismaService,
         private readonly libraries: LibrariesService,
+        private readonly resolver: LibraryResolver,
         private readonly account: BunnyAccountClient,
         private readonly config: ConfigService,
     ) {}
@@ -36,10 +39,10 @@ export class BunnyAccountService {
      */
     public async videoLibraries(): Promise<BunnyVideoLibrarySummary[]> {
         const libraries = await this.account.videoLibraries();
-        const registered = await this.prisma.library.findMany({ where: { provider: "bunny-stream", externalId: { in: libraries.map((one) => String(one.Id)) } }, select: { externalId: true } });
-        const known = new Set(registered.map((one) => one.externalId));
+        const registered = await this.prisma.library.findMany({ where: { provider: "bunny-stream", externalId: { in: libraries.map((one) => String(one.Id)) } }, select: { externalId: true, key: true } });
+        const keys = new Map(registered.map((one) => [one.externalId, one.key]));
 
-        return libraries.map((one) => ({ id: String(one.Id), name: one.Name, library: known.has(String(one.Id)) ? `bunny-stream:${one.Id}` : null }));
+        return libraries.map((one) => ({ id: String(one.Id), name: one.Name, library: keys.get(String(one.Id)) ?? null }));
     }
 
     /**
@@ -52,7 +55,7 @@ export class BunnyAccountService {
     public async createVideoLibrary(identity: Identity, body: z.infer<typeof BunnyVideoLibraryCreateSchema>): Promise<Record<string, unknown>> {
         const created = await BunnyAccountService.named(this.account.createVideoLibrary(body.name));
 
-        return await this.registerVideo(identity, created, body.settings, body.webhook);
+        return await this.registerVideo(identity, created, body);
     }
 
     /**
@@ -66,7 +69,7 @@ export class BunnyAccountService {
     public async registerVideoLibrary(identity: Identity, id: string, body: z.infer<typeof BunnyVideoLibraryRegistrationSchema>): Promise<Record<string, unknown>> {
         const library = await this.found(id);
 
-        return await this.registerVideo(identity, library, body.settings, body.webhook);
+        return await this.registerVideo(identity, library, body);
     }
 
     /**
@@ -79,65 +82,73 @@ export class BunnyAccountService {
      * @throws ProblemError 404 when Bunny or the service does not have the library, 422 `bunny_webhook_unavailable` when Bunny gives no key to check its notices with.
      */
     public async setVideoLibraryWebhook(identity: Identity, id: string): Promise<Record<string, unknown>> {
-        const name = `bunny-stream:${id}`;
-
-        await this.libraries.get(identity, name);
-
+        const registered = await this.resolver.findAtProvider(identity, "bunny-stream", id);
         const library = await this.found(id);
 
         if (!library.ReadOnlyApiKey) throw ProblemError.unprocessable("bunny_webhook_unavailable", "Bunny gave no read-only key for the library, so its notices could not be checked.");
 
-        const url = await this.notify(identity, library);
+        const url = await this.notify(identity, registered.key, library);
 
-        return { webhook_url: url, library: await this.libraries.get(identity, name) };
+        return { webhook_url: url, library: await this.libraries.get(identity, registered.key) };
     }
 
     /**
-     * Creates a storage zone at Bunny and registers it, known by its name.
+     * Creates a storage zone at Bunny and registers it.
      *
      * @param identity - The caller.
-     * @param body - Its name, region and settings.
+     * @param body - Its name, region and settings, and the key of the library.
      * @returns The registered library.
      */
     public async createStorageZone(identity: Identity, body: z.infer<typeof BunnyStorageZoneCreateSchema>): Promise<Record<string, unknown>> {
         const created = await BunnyAccountService.named(this.account.createStorageZone(body.name, body.region));
-        const name = `bunny-storage:${created.Name}`;
-
-        await this.libraries.register(identity, {
+        const key = await this.registered(identity, {
+            key: body.key,
             provider: "bunny-storage",
-            external_id: created.Name,
+            externalId: created.Name,
             name: created.Name,
-            settings: { ...(created.StorageHostname ? { storage_endpoint: `https://${created.StorageHostname}` } : {}), ...body.settings },
+            settings: { ...(created.StorageHostname ? { storage_endpoint: `https://${created.StorageHostname}` } : {}), ...body.bunny_storage },
         });
-        await this.libraries.setCredentials(identity, name, { credentials: { password: created.Password ?? "" } });
 
-        return await this.libraries.get(identity, name);
+        await this.libraries.setCredentials(identity, key, { credentials: { password: created.Password ?? "" } });
+
+        return await this.libraries.get(identity, key);
     }
 
     /**
-     * Registers a video library with its key and the host of its pull zone.
+     * Registers a video library with its API key and the host of its pull zone.
      *
      * @param identity - The caller.
      * @param library - The library, as the account API describes it.
-     * @param settings - Settings given by the caller, which win over the found ones.
-     * @param webhook - Whether to have Bunny notify the service.
+     * @param options - The key of the library here, settings given by the caller, which win over the found ones, and whether to have Bunny notify the service.
      * @returns The registered library.
      */
-    private async registerVideo(identity: Identity, library: BunnyAccountVideoLibrary, settings: Record<string, unknown>, webhook: boolean): Promise<Record<string, unknown>> {
-        const name = `bunny-stream:${library.Id}`;
+    private async registerVideo(identity: Identity, library: BunnyAccountVideoLibrary, options: z.infer<typeof BunnyVideoLibraryRegistrationSchema>): Promise<Record<string, unknown>> {
+        const settings = options.bunny_stream;
         const host = settings.cdn_hostname === undefined ? await this.account.pullZoneHost(library).catch(() => null) : null;
-
-        await this.libraries.register(identity, {
+        const key = await this.registered(identity, {
+            key: options.key,
             provider: "bunny-stream",
-            external_id: String(library.Id),
+            externalId: String(library.Id),
             name: library.Name,
             settings: { ...(host ? { cdn_hostname: host } : {}), ...settings },
         });
-        await this.libraries.setCredentials(identity, name, { credentials: { api_key: library.ApiKey ?? "" } });
 
-        if (webhook && library.ReadOnlyApiKey) await this.notify(identity, library);
+        await this.libraries.setCredentials(identity, key, { credentials: { api_key: library.ApiKey ?? "" } });
 
-        return await this.libraries.get(identity, name);
+        if (options.webhook && library.ReadOnlyApiKey) await this.notify(identity, key, library);
+
+        return await this.libraries.get(identity, key);
+    }
+
+    /**
+     * Registers a library and tells its key.
+     *
+     * @param identity - The caller.
+     * @param library - The library.
+     * @returns The key it is known by here.
+     */
+    private async registered(identity: Identity, library: NewLibrary): Promise<string> {
+        return (await this.libraries.create(identity, library)).key as string;
     }
 
     /**
@@ -146,13 +157,14 @@ export class BunnyAccountService {
      * arrives before the service can check it.
      *
      * @param identity - The caller.
+     * @param key - The key of the library here.
      * @param library - The library, as the account API describes it.
      * @returns The address set.
      */
-    private async notify(identity: Identity, library: BunnyAccountVideoLibrary): Promise<string> {
-        const url = `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/providers/bunny-stream/webhooks/${library.Id}`;
+    private async notify(identity: Identity, key: string, library: BunnyAccountVideoLibrary): Promise<string> {
+        const url = `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/providers/bunny-stream/webhooks/${key}`;
 
-        await this.libraries.setCredentials(identity, `bunny-stream:${library.Id}`, { credentials: { webhook_secret: library.ReadOnlyApiKey ?? "" } });
+        await this.libraries.setCredentials(identity, key, { credentials: { webhook_secret: library.ReadOnlyApiKey ?? "" } });
         await this.account.setVideoLibraryWebhook(String(library.Id), url);
 
         return url;

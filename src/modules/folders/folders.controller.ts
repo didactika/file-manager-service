@@ -21,7 +21,7 @@ export class FoldersController {
      * One page of the folders of a library.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param query - `parent`, to keep only the folders directly inside it, and the page.
      * @param request - The request, for the links.
      * @returns The page in HAL.
@@ -38,7 +38,7 @@ export class FoldersController {
      * Creates a folder.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param body - The folder.
      * @returns The folder.
      */
@@ -53,7 +53,7 @@ export class FoldersController {
      * Deletes an empty folder.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param query - The folder.
      */
     @Delete()

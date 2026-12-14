@@ -10,7 +10,7 @@ export default class LibraryAccess {
      * Whether the identity may see the library.
      *
      * @param identity - The caller.
-     * @param library - The library, `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @returns Whether it may.
      */
     public static allows(identity: Identity, library: string): boolean {
@@ -21,7 +21,7 @@ export default class LibraryAccess {
      * Fails with 404 when the identity may not see the library.
      *
      * @param identity - The caller.
-     * @param library - The library, `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param what - What is being looked for, for the message.
      */
     public static require(identity: Identity, library: string, what = "Library"): void {

@@ -9,7 +9,7 @@ import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, NewObject, ObjectContent, UploadGrant } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
 
 /**
  * Google Cloud Storage with its own API. The library is the bucket; the
@@ -26,6 +26,8 @@ export class GcsProvider extends ObjectStoreProvider {
     public readonly name = "gcs";
 
     public readonly title = "Google Cloud Storage";
+
+    public readonly terms: ProviderTerms = { block: "gcs", library: "bucket", file: "object" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["direct_upload", "signed_urls", "attachments", "batch_delete", "listing"]);
 
@@ -142,7 +144,7 @@ export class GcsProvider extends ObjectStoreProvider {
     private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (bucket: Bucket) => Promise<T>, retry = true): Promise<T> {
         const bucket = this.bucketOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.name, subject, retry }, () => task(bucket));
+        return await this.calls.run({ provider: this.name, operation, library: library.key, subject, retry }, () => task(bucket));
     }
 
     /**

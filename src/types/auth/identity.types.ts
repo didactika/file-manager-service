@@ -19,7 +19,7 @@ export interface Identity {
     /** How it proved who it is: a service key, a token, or an order taken from the bus. */
     readonly method: "key" | "token" | "order";
     readonly scopes: ReadonlySet<string>;
-    /** The libraries it may see, as `<provider>:<external_id>`, or every one. */
+    /** The keys of the libraries it may see, or every one. */
     readonly libraries: "*" | ReadonlySet<string>;
 }
 

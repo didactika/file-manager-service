@@ -16,6 +16,7 @@ import type {
     ObjectContent,
     ObjectState,
     ProviderNotice,
+    ProviderTerms,
     Rendition,
     ReservedObject,
     UploadGrant,
@@ -41,6 +42,8 @@ export class BunnyStreamProvider extends StorageProvider {
     public readonly name = "bunny-stream";
 
     public readonly title = "Bunny Stream";
+
+    public readonly terms: ProviderTerms = { block: "bunny_stream", library: "library_id", file: "video_id" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>([
         "direct_upload",
@@ -171,7 +174,7 @@ export class BunnyStreamProvider extends StorageProvider {
     /** @inheritdoc */
     public async read(library: LibraryContext, providerRef: string, rendition: string): Promise<ObjectContent> {
         const url = await this.signedReadUrl(library, providerRef, rendition, new Date(Date.now() + 3600_000));
-        const response = await this.calls.fetch({ provider: this.name, operation: "read_video", library: library.name, subject: providerRef, retry: false }, url!, { method: "GET", timeoutMs: null, accept: [403, 404] });
+        const response = await this.calls.fetch({ provider: this.name, operation: "read_video", library: library.key, subject: providerRef, retry: false }, url!, { method: "GET", timeoutMs: null, accept: [403, 404] });
 
         if (!response.ok || !response.body) throw ProblemError.notFound("Content");
 
@@ -207,7 +210,7 @@ export class BunnyStreamProvider extends StorageProvider {
         const path = `/${encodeURIComponent(fileRef)}/${attachmentRef.split("/").map(encodeURIComponent).join("/")}.vtt`;
         const host = `${settings.cdn_scheme}://${settings.cdn_hostname}`;
         const url = library.credentials.token_key ? BunnyToken.sign(host, path, library.credentials.token_key, new Date(Date.now() + 300_000)) : `${host}${path}`;
-        const response = await this.calls.fetch({ provider: this.name, operation: "read_caption", library: library.name, subject: fileRef }, url, { method: "GET", accept: [404] });
+        const response = await this.calls.fetch({ provider: this.name, operation: "read_caption", library: library.key, subject: fileRef }, url, { method: "GET", accept: [404] });
 
         if (response.status === 404) throw ProblemError.notFound("Attachment content");
 
@@ -314,7 +317,7 @@ export class BunnyStreamProvider extends StorageProvider {
         const settings = this.settingsSchema.parse(library.settings);
         const url = `${settings.api_url.replace(/\/+$/, "")}/library/${encodeURIComponent(library.externalId)}${path}`;
 
-        return await this.calls.fetch({ provider: this.name, operation, library: library.name, subject, retry }, url, {
+        return await this.calls.fetch({ provider: this.name, operation, library: library.key, subject, retry }, url, {
             ...init,
             headers: { ...(init.headers as Record<string, string> | undefined), accesskey: library.credentials.api_key ?? "", accept: "application/json" },
         });

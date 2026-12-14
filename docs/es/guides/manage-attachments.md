@@ -91,7 +91,7 @@ curl -H "$AUTH" $FM/v1/files/$FILE/attachments
 curl -H "$AUTH" "$FM/v1/files/$FILE/attachments?kind=caption"
 ```
 
-La respuesta contiene todos los adjuntos que coinciden en una sola página, con `next_cursor: null`. Cualquier parámetro distinto de `kind` responde `400 invalid_request`. `GET /v1/files/{uuid}?include=attachments` da la misma lista dentro del archivo.
+La respuesta es una página HAL de los adjuntos que coinciden, ordenados por tipo y por clave: `data`, `pagination` y `_links`, pedida con `page` y `limit` (50 por defecto, hasta 200). Cualquier otro parámetro responde `400 invalid_request`. `GET /v1/files/{uuid}?include=attachments` da la misma lista dentro del archivo.
 
 ## Sustituir sin sobrescribir a nadie
 

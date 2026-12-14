@@ -16,7 +16,7 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | Bibliotecas | Una biblioteca se escribe `<provider>:<external_id>` en las rutas, como `s3:media-example`. Una que la credencial no puede ver responde `404` |
 | Identificadores | Todo identificador que es un uuid se llama `uuid`; nunca se devuelve un identificador interno de la base de datos |
 | Cuerpos | JSON. Un campo que no figura en el contrato se rechaza con `400 invalid_request` |
-| Listas | `{ "items": [...], "next_cursor": … }`. Los archivos de una biblioteca se paginan: `limit` (de 1 a 200, 50 por defecto) y `cursor`, el `next_cursor` de la página anterior, que es `null` en la última. Las bibliotecas, las carpetas y los adjuntos llegan completos, con `next_cursor: null`. Un parámetro de consulta que una ruta no tiene responde `400 invalid_request` |
+| Listas | HAL, como las escribe @didactika/prisma-autoread: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` tiene `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` y, por cursor, `nextCursor`; `_links` tiene `self`, `first`, `last`, `prev` y `next` por página, o `self` y `next` por cursor, absolutos y con los filtros. Toda lista admite `page` (desde 1) y `limit` (de 1 a 200, 50 por defecto); los archivos de una biblioteca admiten además `cursor`, el `pagination.nextCursor` de la página anterior, pero no junto con `page`. Un parámetro de consulta que una ruta no tiene responde `400 invalid_request` |
 | Fechas | ISO 8601 en UTC con milisegundos |
 | Errores | `application/problem+json` con un `code` estable; véase [Errores](page:reference/errors) |
 | Límites | `RATE_LIMIT_PER_MINUTE` peticiones por minuto por ruta e identidad; por encima, `429 rate_limited` con `Retry-After` |
@@ -38,6 +38,7 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | `POST /v1/bunny/video-libraries/{id}/registration` | `libraries:admin` | Registrar una biblioteca de vídeo de la cuenta de Bunny |
 | `POST /v1/bunny/storage-zones` | `libraries:admin` | Crear una zona de almacenamiento en Bunny y registrarla |
 | `POST /v1/libraries/{library}/files` | `files:write` | Crear un archivo y obtener su permiso de subida, o copiarlo desde una dirección |
+| `POST /v1/libraries/{library}/files/upload` | `files:write` | Crear un archivo y enviar su contenido en un formulario |
 | `GET /v1/libraries/{library}/files` | `files:read` | Listar sus archivos |
 | `GET /v1/files/{uuid}` | `files:read` | Leer un archivo |
 | `PATCH /v1/files/{uuid}` | `files:write` | Cambiar un archivo |
@@ -75,7 +76,7 @@ Los módulos activados en `PROVIDERS`, por orden de nombre: `provider`, `title`,
 
 ### `GET /v1/libraries`
 
-Todas las bibliotecas que ve la credencial, ordenadas por proveedor y por identificador externo, en una sola respuesta (`next_cursor` siempre es `null`). No admite parámetros.
+Una página de las bibliotecas que ve la credencial, ordenadas por proveedor y por identificador externo. Admite `page` y `limit`.
 
 ### `POST /v1/libraries`
 
@@ -154,6 +155,10 @@ Cuerpo `{ "name", "region"?, "settings"? }`, `region` `DE` por defecto. Crea la 
 
 `201` con `{ "file": …, "upload": … }`. `upload` es el permiso de subida (`protocol`, `url`, `headers`, `expires_at`), o `null` con `source_url`. Errores: `422 upload_too_large`, `422 source_url_*` y `source_host_not_allowed`, `501 not_supported` para `source_url` sin `copy_from_url`, `502 provider_error`. Publica `file_created`. Véase [Subir un archivo](page:guides/upload-a-file).
 
+### `POST /v1/libraries/{library}/files/upload`
+
+`multipart/form-data` con `name`, `media_type`, `folder`, `languages` (separadas por comas o repetidas) y `metadata` (un objeto JSON), todos opcionales y todos antes de `file`, el contenido, que es el último campo. `name` y `media_type` toman por defecto los del archivo enviado. `201` con `{ "file": … }` cuando el contenido ya está en el proveedor (`available`, o `pending` mientras el proveedor lo procesa). Errores: `400 invalid_request` (no es un formulario, falta `file`, un campo después de él, un campo incorrecto), `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; el archivo se borra cuando la subida falla. Publica `file_created`, y `file_available` cuando el contenido se puede leer. Véase [Subir un archivo](page:guides/upload-a-file).
+
 ### El archivo
 
 | Campo | Significado |
@@ -180,9 +185,9 @@ Cuerpo `{ "name", "region"?, "settings"? }`, `region` `DE` por defecto. Crea la 
 | `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas |
 | `updated_since` | Cambiado en esta hora ISO 8601 con zona horaria, o después |
 | `include` | `renditions`, `attachments`, separados por comas |
-| `limit`, `cursor` | Paginación |
+| `page`, `limit`, `cursor` | Paginación, por página o por cursor; no `page` junto con `cursor` |
 
-`200` con una página, primero los más recientes. Los filtros se combinan.
+`200` con una página HAL, primero los más recientes. Los filtros se combinan.
 
 ### `GET /v1/files/{uuid}`
 
@@ -220,7 +225,7 @@ Sin credencial: el token del permiso de subida, que se usa una vez. El cuerpo es
 
 ### `GET /v1/libraries/{library}/folders`
 
-Todas las carpetas de la biblioteca, ordenadas por ruta, con `files`, el número de archivos que están directamente en cada una, en una sola respuesta. `parent` deja solo las carpetas que están directamente dentro de esa ruta.
+Todas las carpetas de la biblioteca, ordenadas por ruta, con `files`, el número de archivos que están directamente en cada una, por páginas HAL (`page`, `limit`). `parent` deja solo las carpetas que están directamente dentro de esa ruta.
 
 ### `POST /v1/libraries/{library}/folders`
 
@@ -234,7 +239,7 @@ Cuerpo `{ "path": "courses/2027" }`. `201` con `{ "path", "files" }`. Una carpet
 
 ### `GET /v1/files/{uuid}/attachments`
 
-Todos los adjuntos del archivo, ordenados por tipo y por clave, en una sola respuesta. `kind` deja solo los adjuntos de ese tipo.
+Los adjuntos del archivo, ordenados por tipo y por clave, por páginas HAL (`page`, `limit`). `kind` deja solo los adjuntos de ese tipo.
 
 ### El adjunto
 

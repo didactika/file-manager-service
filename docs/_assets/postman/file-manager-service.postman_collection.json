@@ -184,9 +184,23 @@
               "path": [
                 "v1",
                 "libraries"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
+                }
               ]
             },
-            "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
           },
           "response": [
             {
@@ -202,9 +216,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -215,7 +243,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\",\n      \"name\": \"Example library\",\n      \"settings\": {\n        \"api_url\": \"https://video.bunnycdn.com\",\n        \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n        \"cdn_hostname\": \"media.example.org\",\n        \"cdn_scheme\": \"https\",\n        \"webhook_signature_header\": \"x-bunnystream-signature\"\n      },\n      \"capabilities\": [\n        \"direct_upload\",\n        \"resumable_upload\",\n        \"signed_urls\",\n        \"renditions\",\n        \"attachments\",\n        \"webhooks\",\n        \"copy_from_url\",\n        \"listing\"\n      ],\n      \"credentials\": {\n        \"fields\": [\n          {\n            \"name\": \"api_key\",\n            \"source\": \"reference\",\n            \"set_at\": \"2026-12-11T08:00:30.000Z\",\n            \"last4\": null\n          }\n        ]\n      },\n      \"created_at\": \"2026-12-11T08:00:00.000Z\",\n      \"updated_at\": \"2026-12-11T08:00:30.000Z\"\n    }\n  ],\n  \"next_cursor\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\",\n      \"name\": \"Example library\",\n      \"settings\": {\n        \"api_url\": \"https://video.bunnycdn.com\",\n        \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n        \"cdn_hostname\": \"media.example.org\",\n        \"cdn_scheme\": \"https\",\n        \"webhook_signature_header\": \"x-bunnystream-signature\"\n      },\n      \"capabilities\": [\n        \"direct_upload\",\n        \"resumable_upload\",\n        \"signed_urls\",\n        \"renditions\",\n        \"attachments\",\n        \"webhooks\",\n        \"copy_from_url\",\n        \"listing\"\n      ],\n      \"credentials\": {\n        \"fields\": [\n          {\n            \"name\": \"api_key\",\n            \"source\": \"reference\",\n            \"set_at\": \"2026-12-11T08:00:30.000Z\",\n            \"last4\": null\n          }\n        ]\n      },\n      \"created_at\": \"2026-12-11T08:00:00.000Z\",\n      \"updated_at\": \"2026-12-11T08:00:30.000Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 1,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/libraries?page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/libraries?page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/libraries?page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -230,9 +258,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -258,9 +300,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -286,9 +342,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -314,9 +384,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -4084,6 +4168,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1. Not together with `cursor`.",
+                  "disabled": true
+                },
+                {
                   "key": "limit",
                   "value": "50",
                   "description": "Size of the page.",
@@ -4091,8 +4181,8 @@
                 },
                 {
                   "key": "cursor",
-                  "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                  "description": "The `next_cursor` of the previous page.",
+                  "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                  "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                   "disabled": true
                 }
               ],
@@ -4104,7 +4194,7 @@
                 }
               ]
             },
-            "description": "Scope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
           },
           "response": [
             {
@@ -4167,6 +4257,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -4174,8 +4270,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -4187,7 +4283,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -4198,7 +4294,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n      \"library\": {\n        \"provider\": \"bunny-stream\",\n        \"external_id\": \"100001\"\n      },\n      \"folder\": \"courses/2026\",\n      \"name\": \"Lesson 01\",\n      \"media_type\": \"video/mp4\",\n      \"size_bytes\": 734003200,\n      \"duration_seconds\": 3605.2,\n      \"languages\": [],\n      \"status\": \"available\",\n      \"metadata\": {\n        \"unit\": \"01\"\n      },\n      \"sha256\": null,\n      \"provider\": {\n        \"status\": 4,\n        \"available_resolutions\": [\n          \"240p\",\n          \"360p\"\n        ],\n        \"mp4_fallback\": true\n      },\n      \"created_at\": \"2026-12-11T08:58:00.000Z\",\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    }\n  ],\n  \"next_cursor\": \"eyJhZnRlciI6IjBkMGY0YThlIn0\"\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n      \"library\": {\n        \"provider\": \"bunny-stream\",\n        \"external_id\": \"100001\"\n      },\n      \"folder\": \"courses/2026\",\n      \"name\": \"Lesson 01\",\n      \"media_type\": \"video/mp4\",\n      \"size_bytes\": 734003200,\n      \"duration_seconds\": 3605.2,\n      \"languages\": [],\n      \"status\": \"available\",\n      \"metadata\": {\n        \"unit\": \"01\"\n      },\n      \"sha256\": null,\n      \"provider\": {\n        \"status\": 4,\n        \"available_resolutions\": [\n          \"240p\",\n          \"360p\"\n        ],\n        \"mp4_fallback\": true\n      },\n      \"created_at\": \"2026-12-11T08:58:00.000Z\",\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 1,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -4260,6 +4356,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -4267,8 +4369,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -4280,7 +4382,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -4353,6 +4455,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -4360,8 +4468,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -4373,7 +4481,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -4446,6 +4554,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -4453,8 +4567,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -4466,7 +4580,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -4539,6 +4653,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -4546,8 +4666,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -4559,7 +4679,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Not Found",
               "code": 404,
@@ -4632,6 +4752,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -4639,8 +4765,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -4652,7 +4778,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -4666,6 +4792,717 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
             }
           ]
+        },
+        {
+          "name": "Create a file and send its content in one form",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "libraries",
+                ":library",
+                "files",
+                "upload"
+              ],
+              "variable": [
+                {
+                  "key": "library",
+                  "value": "bunny-stream:100001",
+                  "description": "The library, as `<provider>:<external_id>`."
+                }
+              ]
+            },
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name",
+                  "value": "Lesson 01",
+                  "type": "text"
+                },
+                {
+                  "key": "languages",
+                  "value": "es,en",
+                  "type": "text"
+                },
+                {
+                  "key": "folder",
+                  "value": "courses/2026",
+                  "type": "text"
+                },
+                {
+                  "key": "metadata",
+                  "value": "{\"unit\":\"01\"}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "201 processing",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"file\": {\n    \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 01\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 734003200,\n    \"duration_seconds\": null,\n    \"languages\": [\n      \"es\",\n      \"en\"\n    ],\n    \"status\": \"pending\",\n    \"metadata\": {\n      \"unit\": \"01\"\n    },\n    \"sha256\": null,\n    \"provider\": {\n      \"status\": 1\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T09:04:00.000Z\"\n  }\n}"
+            },
+            {
+              "name": "201 available",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"file\": {\n    \"uuid\": \"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f\",\n    \"library\": {\n      \"provider\": \"s3\",\n      \"external_id\": \"media-example\"\n    },\n    \"folder\": null,\n    \"name\": \"lesson-02.mp4\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 52428800,\n    \"duration_seconds\": null,\n    \"languages\": [],\n    \"status\": \"available\",\n    \"metadata\": {},\n    \"sha256\": null,\n    \"provider\": {},\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:58:05.000Z\"\n  }\n}"
+            },
+            {
+              "name": "400 noFile",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"The form has no file; send the content in a field named file.\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "400 fieldAfterFile",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"The field name comes after the file; send the file as the last field of the form.\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "404 notFound",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "413 tooLarge",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Content Too Large",
+              "code": 413,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/payload-too-large\",\n  \"title\": \"Payload too large\",\n  \"status\": 413,\n  \"detail\": \"The content is larger than this deployment accepts.\",\n  \"code\": \"payload_too_large\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":library",
+                    "files",
+                    "upload"
+                  ],
+                  "variable": [
+                    {
+                      "key": "library",
+                      "value": "bunny-stream:100001",
+                      "description": "The library, as `<provider>:<external_id>`."
+                    }
+                  ]
+                },
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name",
+                      "value": "Lesson 01",
+                      "type": "text"
+                    },
+                    {
+                      "key": "languages",
+                      "value": "es,en",
+                      "type": "text"
+                    },
+                    {
+                      "key": "folder",
+                      "value": "courses/2026",
+                      "type": "text"
+                    },
+                    {
+                      "key": "metadata",
+                      "value": "{\"unit\":\"01\"}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "file",
+                      "type": "file",
+                      "src": []
+                    }
+                  ]
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create a file and send its content in one form (onlyTheFile)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/libraries/:library/files/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "libraries",
+                ":library",
+                "files",
+                "upload"
+              ],
+              "variable": [
+                {
+                  "key": "library",
+                  "value": "bunny-stream:100001",
+                  "description": "The library, as `<provider>:<external_id>`."
+                }
+              ]
+            },
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
         },
         {
           "name": "Read a file",
@@ -7004,6 +7841,18 @@
                   "value": "courses",
                   "description": "Only the folders directly inside this one.",
                   "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -7014,7 +7863,7 @@
                 }
               ]
             },
-            "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
           },
           "response": [
             {
@@ -7039,6 +7888,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7049,7 +7910,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -7060,7 +7921,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"path\": \"courses/2026\",\n      \"files\": 42\n    },\n    {\n      \"path\": \"courses/2027\",\n      \"files\": 0\n    }\n  ],\n  \"next_cursor\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"path\": \"courses/2026\",\n      \"files\": 42\n    },\n    {\n      \"path\": \"courses/2027\",\n      \"files\": 0\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 2,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -7084,6 +7945,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7094,7 +7967,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -7129,6 +8002,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7139,7 +8024,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -7174,6 +8059,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7184,7 +8081,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -7219,6 +8116,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7229,7 +8138,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Not Found",
               "code": 404,
@@ -7264,6 +8173,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7274,7 +8195,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -8063,6 +8984,18 @@
                   "value": "caption",
                   "description": "Only the attachments of this kind.",
                   "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -8073,7 +9006,7 @@
                 }
               ]
             },
-            "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
           },
           "response": [
             {
@@ -8098,6 +9031,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8108,7 +9053,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -8119,7 +9064,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"kind\": \"caption\",\n      \"key\": \"en\",\n      \"label\": \"English\",\n      \"language\": \"en\",\n      \"origin\": \"manual\",\n      \"sha256\": \"a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 20480,\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    },\n    {\n      \"kind\": \"caption\",\n      \"key\": \"es-auto\",\n      \"label\": \"Español (auto)\",\n      \"language\": \"es\",\n      \"origin\": \"generated\",\n      \"sha256\": \"3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 48213,\n      \"updated_at\": \"2026-12-11T09:02:18.300Z\"\n    }\n  ],\n  \"next_cursor\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"kind\": \"caption\",\n      \"key\": \"en\",\n      \"label\": \"English\",\n      \"language\": \"en\",\n      \"origin\": \"manual\",\n      \"sha256\": \"a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 20480,\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    },\n    {\n      \"kind\": \"caption\",\n      \"key\": \"es-auto\",\n      \"label\": \"Español (auto)\",\n      \"language\": \"es\",\n      \"origin\": \"generated\",\n      \"sha256\": \"3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 48213,\n      \"updated_at\": \"2026-12-11T09:02:18.300Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 2,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/attachments?kind=caption&page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/attachments?kind=caption&page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/attachments?kind=caption&page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -8143,6 +9088,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8153,7 +9110,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -8188,6 +9145,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8198,7 +9167,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -8233,6 +9202,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8243,7 +9224,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -8278,6 +9259,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8288,7 +9281,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Not Found",
               "code": 404,
@@ -8323,6 +9316,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8333,7 +9338,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,

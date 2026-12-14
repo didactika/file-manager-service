@@ -86,6 +86,8 @@ Después envíe **Provider modules installed and their capabilities**. Un `200` 
    - con S3, Google Cloud Storage o Azure, cree una petición nueva `PUT` a la propia `upload.url`, con las cabeceras de `upload.headers`, el archivo como cuerpo **binary** y **No Auth**;
    - con Bunny Stream, use un cliente TUS: Postman no reanuda subidas TUS.
 
+   O sáltese los pasos 2 y 3 con **Create a file and send its content in one form**: fije `library`, elija el archivo en la fila `file` de **Body**, **form-data**, deje `file` como última fila y envíe. La respuesta es `201` con el archivo, con cualquier módulo.
+
 4. **Read a file** con `uuid` fijado al archivo: `status` es `available` en cuanto ha llegado el contenido. Active el parámetro de consulta `include` para ver `renditions` y `attachments`.
 
 ## 6. Compartirlo y leerlo
@@ -100,12 +102,13 @@ Los parámetros de consulta de las peticiones de listado están todos desactivad
 
 | Petición | Parámetros |
 |---|---|
-| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `limit`, `cursor` |
-| **List the folders of a library** | `parent`: solo las carpetas que están directamente dentro de ella |
-| **List the attachments of a file** | `kind`: solo los adjuntos de ese tipo |
+| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (nunca `page` junto con `cursor`) |
+| **List the libraries** | `page`, `limit` |
+| **List the folders of a library** | `parent`: solo las carpetas que están directamente dentro de ella; `page`, `limit` |
+| **List the attachments of a file** | `kind`: solo los adjuntos de ese tipo; `page`, `limit` |
 | **Read a file** | `include` |
 
-Las listas de bibliotecas, carpetas y adjuntos llegan completas, en una sola respuesta. Un parámetro que una petición no tiene responde `400`.
+Todas las listas responden en HAL: `data`, `pagination` y `_links`. Un parámetro que una petición no tiene responde `400`.
 
 ## 8. Observar el servicio
 

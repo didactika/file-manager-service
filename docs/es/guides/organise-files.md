@@ -19,10 +19,15 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
 
 ```json
 {
-  "items": [
+  "data": [
     { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "name": "lesson-01.mp4", "folder": "courses/2026", "status": "available", "…": "…" }
   ],
-  "next_cursor": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwODo1ODowMC4wMDBaIiwidXVpZCI6IjBkMGY0YThlIn0"
+  "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
+  "_links": {
+    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
+  }
 }
 ```
 
@@ -35,10 +40,11 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
 | `q` | Solo los archivos cuyo nombre contiene este texto, sin distinguir mayúsculas y minúsculas |
 | `updated_since` | Solo los archivos cambiados en esta hora ISO 8601 o después, con su zona horaria |
 | `include` | `renditions`, `attachments` o ambos, separados por comas |
+| `page` | La página, desde 1; 1 por defecto |
 | `limit` | Archivos por página, de 1 a 200; 50 por defecto |
-| `cursor` | El `next_cursor` de la página anterior |
+| `cursor` | El `pagination.nextCursor` de la página anterior, para leer por cursor en lugar de por página |
 
-Los filtros se combinan: un archivo debe cumplir todos los indicados. Un parámetro que el contrato no tiene responde `400 invalid_request`. Los archivos llegan de más reciente a más antiguo. Devuelva `next_cursor` como `cursor` para obtener la página siguiente; es `null` en la última. Un cursor que no ha escrito el servicio responde `400`. Con `include=renditions` se pregunta al proveedor una vez por cada archivo de la página, así que use páginas pequeñas con él.
+Los filtros se combinan: un archivo debe cumplir todos los indicados. Un parámetro que el contrato no tiene responde `400 invalid_request`. Los archivos llegan de más reciente a más antiguo. La respuesta es HAL, como la escribe @didactika/prisma-autoread: `data`, `pagination` (`page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev`) y `_links`. Siga `_links.next` hasta que desaparezca, o pida cualquier página con `page`; los enlaces conservan los filtros. Para leer sin saltarse ni repetir archivos mientras llegan otros nuevos, envíe `cursor` en lugar de `page` (vacío en la primera llamada): la respuesta trae `pagination.nextCursor` y un enlace `next` hasta la última página. Un cursor que no ha escrito el servicio, o `page` junto con `cursor`, responde `400`. Con `include=renditions` se pregunta al proveedor una vez por cada archivo de la página, así que use páginas pequeñas con él.
 
 ## Carpetas
 
@@ -49,10 +55,18 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/folders"
 ```
 
 ```json
-{ "items": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }], "next_cursor": null }
+{
+  "data": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }],
+  "pagination": { "page": 1, "limit": 50, "total": 2, "totalPages": 1, "hasNext": false, "hasPrev": false },
+  "_links": {
+    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" }
+  }
+}
 ```
 
-`files` cuenta los archivos que están directamente en la carpeta. Todas las carpetas llegan en una sola respuesta, ordenadas por ruta, con `next_cursor: null`. Con `parent=courses`, solo llegan las carpetas que están directamente dentro de `courses`, como `courses/2026`, no `courses/2026/unit-01`. Cualquier otro parámetro responde `400 invalid_request`.
+`files` cuenta los archivos que están directamente en la carpeta. Las carpetas llegan ordenadas por ruta, en páginas HAL como los archivos, pedidas con `page` y `limit` (50 por defecto, hasta 200). Con `parent=courses`, solo llegan las carpetas que están directamente dentro de `courses`, como `courses/2026`, no `courses/2026/unit-01`. Cualquier otro parámetro responde `400 invalid_request`.
 
 | Tarea | Llamada | Respuesta |
 |---|---|---|

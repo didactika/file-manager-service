@@ -36,7 +36,7 @@ Análisis: [README](../../../analysis/use-cases/manageFiles/README.md)
 
 | Operación | Entrada | Salida | Errores |
 | --- | --- | --- | --- |
-| `GET /v1/libraries/{library}/files` | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `limit`, `cursor` | `200` con `items` y `next_cursor` | `400`, `404` |
+| `GET /v1/libraries/{library}/files` | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` | `200` HAL: `data`, `pagination`, `_links` | `400`, `404` |
 | `GET /v1/files/{uuid}`, `POST /v1/files/batch/get` | `uuid`, o hasta 500 `uuids`; `include` | `200` con el archivo, o `items` y `not_found` | `400`, `404` |
 | `PATCH /v1/files/{uuid}` | `name`, `folder`, `languages`, `metadata` | `200` con el archivo | `400`, `404` |
 | `DELETE /v1/files/{uuid}` | nada | `204` | `404`, `502 provider_error` |

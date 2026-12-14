@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
+import { multipartForm } from "../support/multipart-form";
 import type { TestKey } from "../support/types/test-application.types";
 
 describe("the API with the local provider", () => {
@@ -71,8 +72,8 @@ describe("the API with the local provider", () => {
         await registerLibrary();
 
         expect((await request("GET", "/v1/libraries/local:media", keys["other-library"]!)).status).toBe(404);
-        expect((await request("GET", "/v1/libraries", keys["other-library"]!)).body).toEqual({ items: [], next_cursor: null });
-        expect((await request("GET", "/v1/libraries?limit=10", keys.admin!)).status).toBe(400);
+        expect((await request("GET", "/v1/libraries", keys["other-library"]!)).body).toEqual({ data: [], pagination: { page: 1, limit: 50, total: 0, totalPages: 0, hasNext: false, hasPrev: false }, _links: { self: { href: "http://files.test/v1/libraries?page=1&limit=50" }, first: { href: "http://files.test/v1/libraries?page=1&limit=50" }, last: { href: "http://files.test/v1/libraries?page=1&limit=50" } } });
+        expect((await request("GET", "/v1/libraries?cursor=x", keys.admin!)).status).toBe(400);
     });
 
     it("rejects a body with fields the contract does not have", async () => {
@@ -121,6 +122,60 @@ describe("the API with the local provider", () => {
         expect(updates).toHaveLength(1);
         expect(updates[0]!.payload).toMatchObject({ changes: { name: "b.mp4" } });
         expect(updates[0]!.payload.changes).not.toHaveProperty("languages");
+    });
+
+    it("creates a file and receives its content in one form", async () => {
+        await registerLibrary();
+
+        const content = Buffer.from("example content of a video sent in a form");
+        const form = multipartForm([
+            { name: "name", value: "Lesson 01" },
+            { name: "languages", value: "es, en" },
+            { name: "folder", value: "courses/2026" },
+            { name: "metadata", value: JSON.stringify({ unit: "01" }) },
+            { name: "file", filename: "lesson-01.mp4", type: "video/mp4", content },
+        ]);
+        const answer = await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, form.body, { "content-type": form.type });
+
+        expect(answer.status).toBe(201);
+        expect(answer.body).toMatchObject({ file: { name: "Lesson 01", media_type: "video/mp4", status: "available", size_bytes: content.length, languages: ["es", "en"], folder: "courses/2026", metadata: { unit: "01" } } });
+
+        const uuid = (answer.body as { file: { uuid: string } }).file.uuid;
+        const read = await request("GET", `/v1/files/${uuid}?include=renditions`, keys.reader!);
+
+        expect(read.body).toMatchObject({ status: "available", renditions: [{ key: "original" }] });
+        expect((await outboxEvents(app)).map((event) => event.name)).toEqual(["library_registered", "file_created", "file_available"]);
+    });
+
+    it("takes the name and the media type of the file sent when the form leaves them out", async () => {
+        await registerLibrary();
+
+        const form = multipartForm([{ name: "file", filename: "lesson-02.mp4", type: "video/mp4", content: Buffer.from("x") }]);
+        const answer = await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, form.body, { "content-type": form.type });
+
+        expect(answer.status).toBe(201);
+        expect(answer.body).toMatchObject({ file: { name: "lesson-02.mp4", media_type: "video/mp4", languages: [], status: "available" } });
+    });
+
+    it("refuses a form without its file, with a field after it or with wrong fields, and leaves nothing behind", async () => {
+        await registerLibrary();
+
+        const file = { name: "file", filename: "a.mp4", type: "video/mp4", content: Buffer.from("x") };
+        const send = async (parts: Parameters<typeof multipartForm>[0], key = keys.admin!) => {
+            const form = multipartForm(parts);
+
+            return await request("POST", "/v1/libraries/local:media/files/upload", key, form.body, { "content-type": form.type });
+        };
+
+        expect((await send([{ name: "name", value: "a" }])).body).toMatchObject({ status: 400, code: "invalid_request", detail: expect.stringContaining("no file") });
+        expect((await send([file, { name: "name", value: "late" }])).body).toMatchObject({ status: 400, detail: expect.stringContaining("after the file") });
+        expect((await send([{ name: "owner", value: "someone" }, file])).status).toBe(400);
+        expect((await send([{ name: "metadata", value: "not json" }, file])).body).toMatchObject({ status: 400, detail: expect.stringContaining("JSON") });
+        expect((await send([{ name: "languages", value: "es,es" }, file])).status).toBe(400);
+        expect((await send([{ ...file, name: "video" }])).status).toBe(400);
+        expect((await send([file], keys.reader!)).status).toBe(403);
+        expect((await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, { name: "a" })).status).toBe(400);
+        expect((await request("GET", "/v1/libraries/local:media/files", keys.reader!)).body).toMatchObject({ data: [], pagination: { total: 0 } });
     });
 
     it("validates languages and metadata", async () => {
@@ -195,10 +250,10 @@ describe("the API with the local provider", () => {
 
         expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("es"), item("en")] })).status).toBe(200);
         expect((await request("POST", `/v1/files/${uuid}/attachments/batch`, keys.admin!, { items: [item("fr"), item("es")] })).body).toEqual({ results: [expect.objectContaining({ key: "fr", status: "stored" }), { kind: "caption", key: "es", status: "precondition_failed" }] });
-        expect(((await request("GET", `/v1/files/${uuid}/attachments`, keys.reader!)).body as { items: unknown[] }).items).toHaveLength(3);
+        expect(((await request("GET", `/v1/files/${uuid}/attachments`, keys.reader!)).body as { data: unknown[] }).data).toHaveLength(3);
     });
 
-    it("lists the attachments of one kind, all in one answer", async () => {
+    it("lists the attachments of one kind in a HAL page", async () => {
         await registerLibrary();
 
         const { uuid } = await uploadFile(Buffer.from("x"));
@@ -212,8 +267,8 @@ describe("the API with the local provider", () => {
 
         const captions = await request("GET", `/v1/files/${uuid}/attachments?kind=caption`, keys.reader!);
 
-        expect(captions.body).toEqual({ items: [expect.objectContaining({ kind: "caption", key: "en" }), expect.objectContaining({ kind: "caption", key: "es" })], next_cursor: null });
-        expect((await request("GET", `/v1/files/${uuid}/attachments?limit=10`, keys.reader!)).status).toBe(400);
+        expect(captions.body).toMatchObject({ data: [expect.objectContaining({ kind: "caption", key: "en" }), expect.objectContaining({ kind: "caption", key: "es" })], pagination: { total: 2, hasNext: false } });
+        expect((await request("GET", `/v1/files/${uuid}/attachments?cursor=x`, keys.reader!)).status).toBe(400);
     });
 
     it("lists files newest first, page by page, with filters", async () => {
@@ -221,15 +276,22 @@ describe("the API with the local provider", () => {
 
         for (let index = 0; index < 5; index++) await uploadFile(Buffer.from(`file ${index}`), { name: `f${index}.mp4`, folder: index % 2 ? "odd" : "even" });
 
-        const first = await request("GET", "/v1/libraries/local:media/files?limit=2", keys.reader!);
-        const page = first.body as { items: { name: string }[]; next_cursor: string };
-        const second = await request("GET", `/v1/libraries/local:media/files?limit=2&cursor=${page.next_cursor}`, keys.reader!);
-        const odd = await request("GET", "/v1/libraries/local:media/files?folder=odd", keys.reader!);
+        const names = (body: unknown): string[] => (body as { data: { name: string }[] }).data.map((item) => item.name);
+        const first = await request("GET", "/v1/libraries/local:media/files?limit=2&folder=even", keys.reader!);
+        const third = await request("GET", "/v1/libraries/local:media/files?limit=2&page=3", keys.reader!);
+        const byCursor = await request("GET", "/v1/libraries/local:media/files?limit=2&cursor=", keys.reader!);
+        const nextCursor = (byCursor.body as { pagination: { nextCursor: string } }).pagination.nextCursor;
+        const second = await request("GET", `/v1/libraries/local:media/files?limit=2&cursor=${nextCursor}`, keys.reader!);
 
-        expect(page.items.map((item) => item.name)).toEqual(["f4.mp4", "f3.mp4"]);
-        expect((second.body as { items: { name: string }[] }).items.map((item) => item.name)).toEqual(["f2.mp4", "f1.mp4"]);
-        expect((odd.body as { items: unknown[] }).items).toHaveLength(2);
+        expect(first.body).toMatchObject({ pagination: { page: 1, limit: 2, total: 3, totalPages: 2, hasNext: true, hasPrev: false }, _links: { next: { href: "http://files.test/v1/libraries/local:media/files?folder=even&page=2&limit=2" } } });
+        expect(names(first.body)).toEqual(["f4.mp4", "f2.mp4"]);
+        expect(names(third.body)).toEqual(["f0.mp4"]);
+        expect(third.body).toMatchObject({ pagination: { page: 3, total: 5, hasNext: false, hasPrev: true } });
+        expect(names(byCursor.body)).toEqual(["f4.mp4", "f3.mp4"]);
+        expect(names(second.body)).toEqual(["f2.mp4", "f1.mp4"]);
+        expect(second.body).toMatchObject({ pagination: { hasNext: true, nextCursor: expect.any(String) }, _links: { next: expect.anything() } });
         expect((await request("GET", "/v1/libraries/local:media/files?cursor=garbage", keys.reader!)).status).toBe(400);
+        expect((await request("GET", "/v1/libraries/local:media/files?page=1&cursor=", keys.reader!)).status).toBe(400);
     });
 
     it("filters the file list by status, language and text of the name", async () => {
@@ -238,7 +300,7 @@ describe("the API with the local provider", () => {
         await uploadFile(Buffer.from("2"), { name: "Summary.pdf", media_type: "application/pdf", languages: ["en"] });
         await request("POST", "/v1/libraries/local:media/files", keys.admin!, { name: "lesson 02.mp4", media_type: "video/mp4", languages: ["es"] });
 
-        const names = async (query: string) => ((await request("GET", `/v1/libraries/local:media/files?${query}`, keys.reader!)).body as { items: { name: string }[] }).items.map((item) => item.name).sort();
+        const names = async (query: string) => ((await request("GET", `/v1/libraries/local:media/files?${query}`, keys.reader!)).body as { data: { name: string }[] }).data.map((item) => item.name).sort();
 
         expect(await names("status=pending")).toEqual(["lesson 02.mp4"]);
         expect(await names("status=available")).toEqual(["Lesson 01.mp4", "Summary.pdf"]);
@@ -271,10 +333,11 @@ describe("the API with the local provider", () => {
         await uploadFile(Buffer.from("x"), { folder: "courses/2026" });
 
         expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "empty" })).status).toBe(201);
-        expect((await request("GET", "/v1/libraries/local:media/folders", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }, { path: "empty", files: 0 }], next_cursor: null });
+        expect((await request("GET", "/v1/libraries/local:media/folders", keys.reader!)).body).toMatchObject({ data: [{ path: "courses/2026", files: 1 }, { path: "empty", files: 0 }], pagination: { total: 2 } });
+        expect((await request("GET", "/v1/libraries/local:media/folders?limit=1&page=2", keys.reader!)).body).toMatchObject({ data: [{ path: "empty", files: 0 }], pagination: { page: 2, total: 2, hasNext: false, hasPrev: true } });
         expect((await request("POST", "/v1/libraries/local:media/folders", keys.admin!, { path: "courses/2026/term-1" })).status).toBe(201);
-        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026", files: 1 }], next_cursor: null });
-        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses/2026", keys.reader!)).body).toEqual({ items: [{ path: "courses/2026/term-1", files: 0 }], next_cursor: null });
+        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses", keys.reader!)).body).toMatchObject({ data: [{ path: "courses/2026", files: 1 }] });
+        expect((await request("GET", "/v1/libraries/local:media/folders?parent=courses/2026", keys.reader!)).body).toMatchObject({ data: [{ path: "courses/2026/term-1", files: 0 }] });
         expect((await request("GET", "/v1/libraries/local:media/folders?cursor=x", keys.reader!)).status).toBe(400);
         expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses/2026/term-1", keys.admin!)).status).toBe(204);
         expect((await request("DELETE", "/v1/libraries/local:media/folders?path=courses", keys.admin!)).status).toBe(409);

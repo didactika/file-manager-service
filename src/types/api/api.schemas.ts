@@ -57,6 +57,18 @@ export const FileCreateSchema = z.object({
     source_url: z.url({ protocol: /^https?$/ }).optional(),
 }).strict();
 
+/**
+ * The fields of `POST /v1/libraries/{library}/files/upload` that come before the
+ * file, once read from the form: `languages` as a list and `metadata` as an object.
+ */
+export const FileUploadFormSchema = z.object({
+    name: z.string().min(1).max(1024).optional(),
+    media_type: MediaType.optional(),
+    folder: FolderPath.nullable().optional(),
+    languages: Languages.default([]),
+    metadata: Metadata.default({}),
+}).strict();
+
 /** Body of `PATCH /v1/files/{uuid}`. */
 export const FileUpdateSchema = z.object({
     name: z.string().min(1).max(1024).optional(),
@@ -74,6 +86,7 @@ export const FileListQuerySchema = z.object({
     q: z.string().min(1).max(1024).optional(),
     updated_since: z.iso.datetime({ offset: true }).optional(),
     include: z.union([z.string(), z.array(z.string())]).optional(),
+    page: z.coerce.number().int().min(1).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(50),
     cursor: z.string().max(512).optional(),
 }).strict();
@@ -83,12 +96,19 @@ export const IncludeQuerySchema = z.object({
     include: z.union([z.string(), z.array(z.string())]).optional(),
 }).strict();
 
-/** Query of `GET /v1/libraries`: none; the whole list comes in one answer. */
-export const LibraryListQuerySchema = z.object({}).strict();
+/** The page of a list read by page only: `page` from 1 and `limit`. */
+const PageOnly = {
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+};
 
-/** Query of `GET /v1/libraries/{library}/folders`; the whole list comes in one answer. */
+/** Query of `GET /v1/libraries`: the page. */
+export const LibraryListQuerySchema = z.object(PageOnly).strict();
+
+/** Query of `GET /v1/libraries/{library}/folders`: `parent` and the page. */
 export const FolderListQuerySchema = z.object({
     parent: FolderPath.optional(),
+    ...PageOnly,
 }).strict();
 
 /** Body of `POST /v1/files/batch/get`. */
@@ -137,6 +157,7 @@ export const AttachmentName = z.string().min(1).max(120).regex(/^[A-Za-z0-9][A-Z
 /** Query of `GET /v1/files/{uuid}/attachments`; the whole list comes in one answer. */
 export const AttachmentListQuerySchema = z.object({
     kind: AttachmentName.max(40).optional(),
+    ...PageOnly,
 }).strict();
 
 /** Body of `POST /v1/files/{uuid}/attachments/batch`. */

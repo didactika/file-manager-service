@@ -12,7 +12,7 @@ published as a fact on a message broker.
 | What | How |
 |---|---|
 | Providers | Local disk, S3 and compatibles (Amazon, MinIO, Cloudflare R2, Wasabi, SeaweedFS…), Google Cloud Storage, Azure Blob Storage, WebDAV, Bunny Storage and Bunny Stream. One module each, over a common core |
-| Content | Uploaded straight to the provider with a signed grant (TUS for Bunny Stream, signed `PUT` for the object stores); streamed through, never stored, when the provider cannot sign |
+| Content | Uploaded straight to the provider with a signed grant (TUS for Bunny Stream, signed `PUT` for the object stores), or streamed through the service, never stored, when the provider cannot sign or the client sends a form (`POST /v1/libraries/{library}/files/upload`) |
 | Access | Service keys kept as Argon2id fingerprints, or JWTs of an issuer you trust; scopes per action and per library; limits per identity; every refusal audited |
 | Secrets | Provider credentials encrypted with an external master key, or read from a mounted secret directory; written through the API, never returned |
 | Facts | `file_created`, `file_available`, `attachment_stored`… written to an outbox in the same transaction as the change and published to RabbitMQ |
@@ -50,11 +50,13 @@ Files created outside the service are adopted by a synchronisation, asked for wh
 needed and never run on its own. A synchronisation removes only files whose content had
 arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
 
-`GET /v1/libraries/{library}/files` is paged with a cursor and filters by `folder`,
+Lists answer HAL pages as @didactika/prisma-autoread does (`data`, `pagination`,
+`_links`; `page` and `limit`). `GET /v1/libraries/{library}/files` also pages by
+`cursor` and filters by `folder`,
 `status` (`pending` or `available`), `media_type` (`video/*` is accepted), `language`
 (the file has that tag), `q` (the name contains it, whatever the case) and
-`updated_since`. Libraries, folders (`parent`: only those directly inside it) and the
-attachments of a file (`kind`) come whole, in one answer. A parameter the contract does
+`updated_since`. Folders filter by `parent` (only those directly inside it) and the
+attachments of a file by `kind`. A parameter the contract does
 not have answers `400`.
 
 It runs as four processes of the same image:

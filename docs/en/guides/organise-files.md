@@ -19,10 +19,15 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
 
 ```json
 {
-  "items": [
+  "data": [
     { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "name": "lesson-01.mp4", "folder": "courses/2026", "status": "available", "…": "…" }
   ],
-  "next_cursor": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwODo1ODowMC4wMDBaIiwidXVpZCI6IjBkMGY0YThlIn0"
+  "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
+  "_links": {
+    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
+  }
 }
 ```
 
@@ -35,10 +40,11 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
 | `q` | Only the files whose name contains this text, whatever the case |
 | `updated_since` | Only the files changed at or after this ISO 8601 time, with its time zone |
 | `include` | `renditions`, `attachments` or both, separated by commas |
+| `page` | The page, from 1; 1 by default |
 | `limit` | Files per page, 1 to 200; 50 by default |
-| `cursor` | The `next_cursor` of the previous page |
+| `cursor` | The `pagination.nextCursor` of the previous page, to read by cursor instead of by page |
 
-Filters combine: a file must match every one given. A parameter the contract does not have answers `400 invalid_request`. Files come newest first. Pass `next_cursor` back as `cursor` for the next page; it is `null` on the last one. A cursor the service did not write answers `400`. With `include=renditions` the provider is asked once per file of the page, so keep pages small with it.
+Filters combine: a file must match every one given. A parameter the contract does not have answers `400 invalid_request`. Files come newest first. The answer is HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` (`page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev`) and `_links`. Follow `_links.next` until it is gone, or ask for any page with `page`; the links keep the filters. To read without skipping or repeating files while new ones arrive, send `cursor` instead of `page` (empty on the first call): the answer carries `pagination.nextCursor` and a `next` link until the last page. A cursor the service did not write, or `page` with `cursor`, answers `400`. With `include=renditions` the provider is asked once per file of the page, so keep pages small with it.
 
 ## Folders
 
@@ -49,10 +55,18 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/folders"
 ```
 
 ```json
-{ "items": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }], "next_cursor": null }
+{
+  "data": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }],
+  "pagination": { "page": 1, "limit": 50, "total": 2, "totalPages": 1, "hasNext": false, "hasPrev": false },
+  "_links": {
+    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" }
+  }
+}
 ```
 
-`files` counts the files directly in the folder. Every folder comes in one answer, sorted by path, with `next_cursor: null`. With `parent=courses`, only the folders directly inside `courses` come, such as `courses/2026`, not `courses/2026/unit-01`. Any other parameter answers `400 invalid_request`.
+`files` counts the files directly in the folder. Folders come sorted by path, in HAL pages like the files, asked with `page` and `limit` (50 by default, up to 200). With `parent=courses`, only the folders directly inside `courses` come, such as `courses/2026`, not `courses/2026/unit-01`. Any other parameter answers `400 invalid_request`.
 
 | Task | Call | Answer |
 |---|---|---|

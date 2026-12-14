@@ -16,7 +16,7 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | Libraries | A library is written `<provider>:<external_id>` in paths, such as `s3:media-example`. One the credential may not see answers `404` |
 | Identifiers | Every identifier that is a uuid is called `uuid`; no internal database identifier is ever returned |
 | Bodies | JSON. A field not in the contract is refused with `400 invalid_request` |
-| Lists | `{ "items": [...], "next_cursor": … }`. The files of a library are paged: `limit` (1 to 200, 50 by default) and `cursor`, the `next_cursor` of the previous page, which is `null` on the last one. Libraries, folders and attachments come whole, with `next_cursor: null`. A query parameter a route does not have answers `400 invalid_request` |
+| Lists | HAL, as @didactika/prisma-autoread writes it: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` has `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` and, by cursor, `nextCursor`; `_links` has `self`, `first`, `last`, `prev` and `next` by page, or `self` and `next` by cursor, absolute and with the filters. Every list takes `page` (from 1) and `limit` (1 to 200, 50 by default); the files of a library also take `cursor`, the `pagination.nextCursor` of the previous page, but not with `page`. A query parameter a route does not have answers `400 invalid_request` |
 | Dates | ISO 8601 in UTC with milliseconds |
 | Errors | `application/problem+json` with a stable `code`; see [Errors](page:reference/errors) |
 | Limits | `RATE_LIMIT_PER_MINUTE` requests a minute per route and identity; above it, `429 rate_limited` with `Retry-After` |
@@ -38,6 +38,7 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | `POST /v1/bunny/video-libraries/{id}/registration` | `libraries:admin` | Register a video library of the Bunny account |
 | `POST /v1/bunny/storage-zones` | `libraries:admin` | Create a storage zone at Bunny and register it |
 | `POST /v1/libraries/{library}/files` | `files:write` | Create a file and get its upload grant, or copy it from an address |
+| `POST /v1/libraries/{library}/files/upload` | `files:write` | Create a file and send its content in one form |
 | `GET /v1/libraries/{library}/files` | `files:read` | List its files |
 | `GET /v1/files/{uuid}` | `files:read` | Read a file |
 | `PATCH /v1/files/{uuid}` | `files:write` | Change a file |
@@ -75,7 +76,7 @@ The modules turned on in `PROVIDERS`, in name order: `provider`, `title`, `capab
 
 ### `GET /v1/libraries`
 
-Every library the credential sees, sorted by provider and external id, in one answer (`next_cursor` is always `null`). It takes no parameter.
+One page of the libraries the credential sees, sorted by provider and external id. It takes `page` and `limit`.
 
 ### `POST /v1/libraries`
 
@@ -154,6 +155,10 @@ Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the
 
 `201` with `{ "file": …, "upload": … }`. `upload` is the upload grant (`protocol`, `url`, `headers`, `expires_at`), or `null` with `source_url`. Errors: `422 upload_too_large`, `422 source_url_*` and `source_host_not_allowed`, `501 not_supported` for `source_url` without `copy_from_url`, `502 provider_error`. Publishes `file_created`. See [Upload a file](page:guides/upload-a-file).
 
+### `POST /v1/libraries/{library}/files/upload`
+
+`multipart/form-data` with `name`, `media_type`, `folder`, `languages` (comma separated or repeated) and `metadata` (a JSON object), all optional and all before `file`, the content, which is the last field. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `pending` while the provider processes it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
+
 ### The file
 
 | Field | Meaning |
@@ -180,9 +185,9 @@ Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the
 | `q` | The name contains this text, whatever the case |
 | `updated_since` | Changed at or after this ISO 8601 time with a time zone |
 | `include` | `renditions`, `attachments`, separated by commas |
-| `limit`, `cursor` | Paging |
+| `page`, `limit`, `cursor` | Paging, by page or by cursor; not `page` with `cursor` |
 
-`200` with a page, newest first. Filters combine.
+`200` with a HAL page, newest first. Filters combine.
 
 ### `GET /v1/files/{uuid}`
 
@@ -220,7 +225,7 @@ No credential: the token of the upload grant, used once. The body is the content
 
 ### `GET /v1/libraries/{library}/folders`
 
-Every folder of the library, sorted by path, with `files`, the number of files directly in it, in one answer. `parent` keeps only the folders directly inside that path.
+Every folder of the library, sorted by path, with `files`, the number of files directly in it, by HAL page (`page`, `limit`). `parent` keeps only the folders directly inside that path.
 
 ### `POST /v1/libraries/{library}/folders`
 
@@ -234,7 +239,7 @@ Body `{ "path": "courses/2027" }`. `201` with `{ "path", "files" }`. An existing
 
 ### `GET /v1/files/{uuid}/attachments`
 
-Every attachment of the file, sorted by kind and key, in one answer. `kind` keeps only the attachments of that kind.
+The attachments of the file, sorted by kind and key, by HAL page (`page`, `limit`). `kind` keeps only the attachments of that kind.
 
 ### The attachment
 

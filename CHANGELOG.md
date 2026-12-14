@@ -18,6 +18,12 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- **Breaking:** every list answers HAL as @didactika/prisma-autoread writes it, `{ data,
+  pagination, _links }`, instead of `{ items, next_cursor }`: the files, the libraries, the
+  folders and the attachments of a file. Every list takes `page` and `limit`; the files of a
+  library also take `cursor`, the `pagination.nextCursor` of the previous page, but not with
+  `page`. `pagination` adds `total` and `totalPages`, and the links are absolute under
+  `PUBLIC_BASE_URL`. Libraries, folders and attachments no longer come whole in one answer.
 - The log of the calls to the storage providers is the table `operations.provider_call` (it
   was `operations.webservice_log`), with the columns `provider` and `operation` (they were
   one column, `webservice_name`, `<provider>.<operation>`) and the status type

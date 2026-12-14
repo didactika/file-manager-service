@@ -184,9 +184,23 @@
               "path": [
                 "v1",
                 "libraries"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
+                }
               ]
             },
-            "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
           },
           "response": [
             {
@@ -202,9 +216,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -215,7 +243,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\",\n      \"name\": \"Example library\",\n      \"settings\": {\n        \"api_url\": \"https://video.bunnycdn.com\",\n        \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n        \"cdn_hostname\": \"media.example.org\",\n        \"cdn_scheme\": \"https\",\n        \"webhook_signature_header\": \"x-bunnystream-signature\"\n      },\n      \"capabilities\": [\n        \"direct_upload\",\n        \"resumable_upload\",\n        \"signed_urls\",\n        \"renditions\",\n        \"attachments\",\n        \"webhooks\",\n        \"copy_from_url\",\n        \"listing\"\n      ],\n      \"credentials\": {\n        \"fields\": [\n          {\n            \"name\": \"api_key\",\n            \"source\": \"reference\",\n            \"set_at\": \"2026-12-11T08:00:30.000Z\",\n            \"last4\": null\n          }\n        ]\n      },\n      \"created_at\": \"2026-12-11T08:00:00.000Z\",\n      \"updated_at\": \"2026-12-11T08:00:30.000Z\"\n    }\n  ],\n  \"next_cursor\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\",\n      \"name\": \"Example library\",\n      \"settings\": {\n        \"api_url\": \"https://video.bunnycdn.com\",\n        \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n        \"cdn_hostname\": \"media.example.org\",\n        \"cdn_scheme\": \"https\",\n        \"webhook_signature_header\": \"x-bunnystream-signature\"\n      },\n      \"capabilities\": [\n        \"direct_upload\",\n        \"resumable_upload\",\n        \"signed_urls\",\n        \"renditions\",\n        \"attachments\",\n        \"webhooks\",\n        \"copy_from_url\",\n        \"listing\"\n      ],\n      \"credentials\": {\n        \"fields\": [\n          {\n            \"name\": \"api_key\",\n            \"source\": \"reference\",\n            \"set_at\": \"2026-12-11T08:00:30.000Z\",\n            \"last4\": null\n          }\n        ]\n      },\n      \"created_at\": \"2026-12-11T08:00:00.000Z\",\n      \"updated_at\": \"2026-12-11T08:00:30.000Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 1,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/libraries?page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/libraries?page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/libraries?page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -230,9 +258,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -258,9 +300,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -286,9 +342,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -314,9 +384,23 @@
                   "path": [
                     "v1",
                     "libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -2624,6 +2708,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1. Not together with `cursor`.",
+                  "disabled": true
+                },
+                {
                   "key": "limit",
                   "value": "50",
                   "description": "Size of the page.",
@@ -2631,8 +2721,8 @@
                 },
                 {
                   "key": "cursor",
-                  "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                  "description": "The `next_cursor` of the previous page.",
+                  "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                  "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                   "disabled": true
                 }
               ],
@@ -2644,7 +2734,7 @@
                 }
               ]
             },
-            "description": "Scope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
           },
           "response": [
             {
@@ -2707,6 +2797,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -2714,8 +2810,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -2727,7 +2823,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -2738,7 +2834,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n      \"library\": {\n        \"provider\": \"bunny-stream\",\n        \"external_id\": \"100001\"\n      },\n      \"folder\": \"courses/2026\",\n      \"name\": \"Lesson 01\",\n      \"media_type\": \"video/mp4\",\n      \"size_bytes\": 734003200,\n      \"duration_seconds\": 3605.2,\n      \"languages\": [],\n      \"status\": \"available\",\n      \"metadata\": {\n        \"unit\": \"01\"\n      },\n      \"sha256\": null,\n      \"provider\": {\n        \"status\": 4,\n        \"available_resolutions\": [\n          \"240p\",\n          \"360p\"\n        ],\n        \"mp4_fallback\": true\n      },\n      \"created_at\": \"2026-12-11T08:58:00.000Z\",\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    }\n  ],\n  \"next_cursor\": \"eyJhZnRlciI6IjBkMGY0YThlIn0\"\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n      \"library\": {\n        \"provider\": \"bunny-stream\",\n        \"external_id\": \"100001\"\n      },\n      \"folder\": \"courses/2026\",\n      \"name\": \"Lesson 01\",\n      \"media_type\": \"video/mp4\",\n      \"size_bytes\": 734003200,\n      \"duration_seconds\": 3605.2,\n      \"languages\": [],\n      \"status\": \"available\",\n      \"metadata\": {\n        \"unit\": \"01\"\n      },\n      \"sha256\": null,\n      \"provider\": {\n        \"status\": 4,\n        \"available_resolutions\": [\n          \"240p\",\n          \"360p\"\n        ],\n        \"mp4_fallback\": true\n      },\n      \"created_at\": \"2026-12-11T08:58:00.000Z\",\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 1,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/files?folder=courses/2026&page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -2800,6 +2896,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -2807,8 +2909,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -2820,7 +2922,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -2893,6 +2995,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -2900,8 +3008,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -2913,7 +3021,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -2986,6 +3094,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -2993,8 +3107,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -3006,7 +3120,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -3079,6 +3193,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -3086,8 +3206,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -3099,7 +3219,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Not Found",
               "code": 404,
@@ -3172,6 +3292,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1. Not together with `cursor`.",
+                      "disabled": true
+                    },
+                    {
                       "key": "limit",
                       "value": "50",
                       "description": "Size of the page.",
@@ -3179,8 +3305,8 @@
                     },
                     {
                       "key": "cursor",
-                      "value": "eyJhZnRlciI6IjBkMGY0YThlIn0",
-                      "description": "The `next_cursor` of the previous page.",
+                      "value": "eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9",
+                      "description": "The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.",
                       "disabled": true
                     }
                   ],
@@ -3192,7 +3318,7 @@
                     }
                   ]
                 },
-                "description": "Scope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`. Ask for a page by number with `page` and `limit`, or follow `pagination.nextCursor` with `cursor`; not both.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -6255,6 +6381,18 @@
                   "value": "courses",
                   "description": "Only the folders directly inside this one.",
                   "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -6265,7 +6403,7 @@
                 }
               ]
             },
-            "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
           },
           "response": [
             {
@@ -6290,6 +6428,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -6300,7 +6450,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -6311,7 +6461,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"path\": \"courses/2026\",\n      \"files\": 42\n    },\n    {\n      \"path\": \"courses/2027\",\n      \"files\": 0\n    }\n  ],\n  \"next_cursor\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"path\": \"courses/2026\",\n      \"files\": 42\n    },\n    {\n      \"path\": \"courses/2027\",\n      \"files\": 0\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 2,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/libraries/bunny-stream:100001/folders?parent=courses&page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -6335,6 +6485,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -6345,7 +6507,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -6380,6 +6542,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -6390,7 +6564,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -6425,6 +6599,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -6435,7 +6621,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -6470,6 +6656,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -6480,7 +6678,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Not Found",
               "code": 404,
@@ -6515,6 +6713,18 @@
                       "value": "courses",
                       "description": "Only the folders directly inside this one.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -6525,7 +6735,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -7314,6 +7524,18 @@
                   "value": "caption",
                   "description": "Only the attachments of this kind.",
                   "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -7324,7 +7546,7 @@
                 }
               ]
             },
-            "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+            "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
           },
           "response": [
             {
@@ -7349,6 +7571,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7359,7 +7593,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "OK",
               "code": 200,
@@ -7370,7 +7604,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"kind\": \"caption\",\n      \"key\": \"en\",\n      \"label\": \"English\",\n      \"language\": \"en\",\n      \"origin\": \"manual\",\n      \"sha256\": \"a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 20480,\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    },\n    {\n      \"kind\": \"caption\",\n      \"key\": \"es-auto\",\n      \"label\": \"Español (auto)\",\n      \"language\": \"es\",\n      \"origin\": \"generated\",\n      \"sha256\": \"3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 48213,\n      \"updated_at\": \"2026-12-11T09:02:18.300Z\"\n    }\n  ],\n  \"next_cursor\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"kind\": \"caption\",\n      \"key\": \"en\",\n      \"label\": \"English\",\n      \"language\": \"en\",\n      \"origin\": \"manual\",\n      \"sha256\": \"a7cd436898b43e2a2e58320963dbdd81c6e6fb262f02cad9d986f73bea199a4a\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 20480,\n      \"updated_at\": \"2026-12-11T09:00:00.000Z\"\n    },\n    {\n      \"kind\": \"caption\",\n      \"key\": \"es-auto\",\n      \"label\": \"Español (auto)\",\n      \"language\": \"es\",\n      \"origin\": \"generated\",\n      \"sha256\": \"3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776\",\n      \"media_type\": \"text/vtt\",\n      \"size_bytes\": 48213,\n      \"updated_at\": \"2026-12-11T09:02:18.300Z\"\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 2,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/attachments?kind=caption&page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/attachments?kind=caption&page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/attachments?kind=caption&page=1&limit=50\"\n    }\n  }\n}"
             },
             {
               "name": "400 invalid",
@@ -7394,6 +7628,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7404,7 +7650,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Bad Request",
               "code": 400,
@@ -7439,6 +7685,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7449,7 +7707,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -7484,6 +7742,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7494,7 +7764,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Forbidden",
               "code": 403,
@@ -7529,6 +7799,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7539,7 +7821,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Not Found",
               "code": 404,
@@ -7574,6 +7856,18 @@
                       "value": "caption",
                       "description": "Only the attachments of this kind.",
                       "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -7584,7 +7878,7 @@
                     }
                   ]
                 },
-                "description": "The whole list comes in one answer; it takes no paging parameter.\n\nScope: files:read."
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
               },
               "status": "Too Many Requests",
               "code": 429,

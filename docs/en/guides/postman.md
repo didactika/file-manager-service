@@ -102,12 +102,13 @@ The query parameters of the list requests are all disabled, with example values.
 
 | Request | Parameters |
 |---|---|
-| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `limit`, `cursor` |
-| **List the folders of a library** | `parent`: only the folders directly inside it |
-| **List the attachments of a file** | `kind`: only the attachments of that kind |
+| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (never `page` with `cursor`) |
+| **List the libraries** | `page`, `limit` |
+| **List the folders of a library** | `parent`: only the folders directly inside it; `page`, `limit` |
+| **List the attachments of a file** | `kind`: only the attachments of that kind; `page`, `limit` |
 | **Read a file** | `include` |
 
-The lists of libraries, folders and attachments come whole, in one answer. A parameter a request does not have answers `400`.
+Every list answers HAL: `data`, `pagination` and `_links`. A parameter a request does not have answers `400`.
 
 ## 8. Look at the service
 

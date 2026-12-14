@@ -102,12 +102,13 @@ Los parámetros de consulta de las peticiones de listado están todos desactivad
 
 | Petición | Parámetros |
 |---|---|
-| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `limit`, `cursor` |
-| **List the folders of a library** | `parent`: solo las carpetas que están directamente dentro de ella |
-| **List the attachments of a file** | `kind`: solo los adjuntos de ese tipo |
+| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (nunca `page` junto con `cursor`) |
+| **List the libraries** | `page`, `limit` |
+| **List the folders of a library** | `parent`: solo las carpetas que están directamente dentro de ella; `page`, `limit` |
+| **List the attachments of a file** | `kind`: solo los adjuntos de ese tipo; `page`, `limit` |
 | **Read a file** | `include` |
 
-Las listas de bibliotecas, carpetas y adjuntos llegan completas, en una sola respuesta. Un parámetro que una petición no tiene responde `400`.
+Todas las listas responden en HAL: `data`, `pagination` y `_links`. Un parámetro que una petición no tiene responde `400`.
 
 ## 8. Observar el servicio
 

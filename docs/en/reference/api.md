@@ -64,6 +64,8 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | `GET /v1/content/{token}` | None: the token | Read the content a grant gives access to |
 | `POST /v1/providers/{provider}/webhooks/{library}` | None: the signature | Receive a notice of a provider |
 | `GET /v1/tasks/{uuid}` | `files:read` | Read a long task |
+| `GET /v1/openapi.json`, `GET /v1/openapi.yaml` | `files:read` | The contract of this HTTP API (OpenAPI 3.1) |
+| `GET /v1/asyncapi.json`, `GET /v1/asyncapi.yaml` | `files:read` | The contract of the messages of the service (AsyncAPI 3.0) |
 | `GET /v1/operations/queue` | `operations:read` | The queue of jobs by type |
 | `GET /v1/operations/metrics` | `operations:read` | Metrics of the last hour |
 | `GET /health/live` | None | The process is up |
@@ -314,6 +316,20 @@ No credential: the signature. `{library}` is the `key` of the library. The body 
 ### `GET /v1/tasks/{uuid}`
 
 `200` with `uuid`, `kind` (`library_sync`, `batch_update`, `batch_delete`), `status` (`queued`, `running`, `completed`, `failed`), `progress` (`total`, `done`, `failed`), `result`, `created_at`, `finished_at`. Seen by the identity that started it or by one that sees every library; `404` otherwise.
+
+## Contracts
+
+The service serves its own contracts, so that a client, a gateway or a documentation portal reads them from the deployment it is going to call. They are the files kept in `docs/api` of the repository, in JSON or in YAML.
+
+### `GET /v1/openapi.json` and `GET /v1/openapi.yaml`
+
+`200` with the OpenAPI 3.1 document of this API. Its `servers` is the address of this deployment (`PUBLIC_BASE_URL`), so a tool that loads it calls the service it was read from.
+
+### `GET /v1/asyncapi.json` and `GET /v1/asyncapi.yaml`
+
+`200` with the AsyncAPI 3.0 document: the orders the service takes and the events it publishes.
+
+The four routes ask for the scope `files:read`: whoever may read from the service may read its contracts. They answer `404` when the deployment does not carry the documents (`CONTRACTS_DIR`).
 
 ## Operations
 

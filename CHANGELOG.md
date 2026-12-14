@@ -8,6 +8,10 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `GET /v1/openapi.json`, `/v1/openapi.yaml`, `/v1/asyncapi.json` and `/v1/asyncapi.yaml` serve the
+  contracts of the service, the files kept in `docs/api`, to whoever has the scope `files:read`.
+  The OpenAPI document comes with the address of the deployment as its server. The image now
+  carries `docs/api`; `CONTRACTS_DIR` says where the documents are read from.
 - `GET /v1/providers` (now a page in HAL) and `GET /v1/providers/{provider}` describe each
   provider module: its capabilities, the name of its block, the field that identifies a
   library and a file at the provider, the JSON Schema of the block a library of it is

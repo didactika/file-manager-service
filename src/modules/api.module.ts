@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ConfigService } from "@nestjs/config";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ContractDocuments } from "./contracts/contract-documents";
+import { ContractsController } from "./contracts/contracts.controller";
 import { AttachmentsController } from "./attachments/attachments.controller";
 import { AuthModule } from "./auth/auth.module";
 import { DomainModule } from "./domain.module";
@@ -55,9 +57,11 @@ import { ProblemFilter } from "../shared/http/problem.filter";
         WebhooksController,
         TasksController,
         OperationsController,
+        ContractsController,
     ],
     providers: [
         OperationsService,
+        ContractDocuments,
         FormUploadService,
         HalPages,
         { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -127,6 +127,11 @@ describe("the OpenAPI contract", () => {
 
         await call("GET", `/v1/tasks/${(task.body as { uuid: string }).uuid}`, "/v1/tasks/{uuid}", reader);
         await call("POST", "/v1/providers/local/webhooks/media", "/v1/providers/{provider}/webhooks/{library}", null, {});
+        for (const document of ["openapi.json", "openapi.yaml", "asyncapi.json", "asyncapi.yaml"]) {
+            await call("GET", `/v1/${document}`, `/v1/${document}`, reader);
+            await call("GET", `/v1/${document}`, `/v1/${document}`, null);
+        }
+
         await call("GET", "/v1/operations/queue", "/v1/operations/queue", admin);
         await call("GET", "/v1/operations/metrics", "/v1/operations/metrics", admin);
         await call("POST", "/v1/files/batch/delete", "/v1/files/batch/delete", admin, { uuids: [uuid] });

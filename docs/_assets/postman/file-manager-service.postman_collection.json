@@ -4902,7 +4902,7 @@
                 }
               ]
             },
-            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -4960,7 +4960,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5028,7 +5028,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5096,7 +5096,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5140,7 +5140,7 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"The form has no file; send the content in a field named file.\",\n  \"code\": \"invalid_request\"\n}"
             },
             {
-              "name": "400 fieldAfterFile",
+              "name": "400 mediaTypeAfterFile",
               "originalRequest": {
                 "method": "POST",
                 "header": [],
@@ -5164,7 +5164,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5205,7 +5205,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"The field name comes after the file; send the file as the last field of the form.\",\n  \"code\": \"invalid_request\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"media_type says how the content is stored, so it comes before the file in the form; without it, the type declared for the file is used.\",\n  \"code\": \"invalid_request\"\n}"
             },
             {
               "name": "401 unauthorized",
@@ -5232,7 +5232,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5300,7 +5300,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5368,7 +5368,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5436,7 +5436,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5504,7 +5504,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5574,7 +5574,7 @@
                 }
               ]
             },
-            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file come before `file`, which is the last field of the form; a field after it is refused and leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
             "body": {
               "mode": "formdata",
               "formdata": [

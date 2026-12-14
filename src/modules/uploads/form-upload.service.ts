@@ -1,8 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import type { Readable } from "node:stream";
+import type { z } from "zod";
 import { MultipartError, MultipartReader } from "../../shared/http/multipart-reader";
 import { ProblemError } from "../../shared/http/problem.error";
-import { FileUploadFormSchema } from "../../types/api/api.schemas";
+import { FileUpdateSchema, FileUploadFormSchema } from "../../types/api/api.schemas";
 import { FilesService } from "../files/files.service";
 import { UploadsService } from "./uploads.service";
 import type { Identity } from "../../types/auth/identity.types";
@@ -18,9 +19,12 @@ const HEADER_BYTES = 16 * 1024;
 
 /**
  * `POST /v1/libraries/{library}/files/upload`: a file and its content in one
- * `multipart/form-data` request. The content goes to the provider as it
- * arrives, never kept on the service's disk nor whole in its memory, so the
- * fields that describe the file come before it in the form.
+ * `multipart/form-data` request, with its fields in any order. The content
+ * goes to the provider as it arrives, never kept on the service's disk nor
+ * whole in its memory, so the file is created with the fields read before it
+ * and those that come after it are applied once the content is in. Only
+ * `media_type` has to come before the file, because it says how the content
+ * that follows is stored.
  */
 @Injectable()
 export class FormUploadService {
@@ -50,15 +54,16 @@ export class FormUploadService {
         }
 
         const fields = new Map<string, string[]>();
+        const late = new Map<string, string[]>();
         let created: CreatedForUpload | null = null;
         let seen = false;
 
         try {
             await new MultipartReader(boundary, { fileBytes: this.uploads.limit(), fieldBytes: FIELD_BYTES, headerBytes: HEADER_BYTES }).read(stream, {
                 onField: (name, value) => {
-                    if (seen) throw ProblemError.invalid(`The field ${name} comes after the file; send the file as the last field of the form.`);
+                    const target = seen ? late : fields;
 
-                    fields.set(name, [...(fields.get(name) ?? []), value]);
+                    target.set(name, [...(target.get(name) ?? []), value]);
                 },
                 onFile: async (part) => {
                     if (part.field !== "file") throw ProblemError.invalid(`The form has a file in the field ${part.field}; send the content in a field named file.`);
@@ -69,6 +74,10 @@ export class FormUploadService {
                     await this.uploads.deliver(created.library, created.file, part.stream, null, created.file.mediaType);
                 },
             });
+
+            const described = created as CreatedForUpload | null;
+
+            if (described && late.size > 0) await this.files.update(identity, described.file.uuid, FormUploadService.changes(late));
         } catch (error) {
             const failed = created as CreatedForUpload | null;
 
@@ -96,6 +105,40 @@ export class FormUploadService {
      * @throws ZodError when a field is unknown or invalid; ProblemError 400 when `metadata` is not JSON.
      */
     private static describe(fields: ReadonlyMap<string, readonly string[]>, part: MultipartFile): NewFileFields {
+        const form = FileUploadFormSchema.parse(FormUploadService.values(fields));
+
+        return {
+            name: form.name ?? (part.filename || "file"),
+            media_type: form.media_type ?? (part.mediaType || "application/octet-stream"),
+            folder: form.folder ?? null,
+            languages: form.languages,
+            metadata: form.metadata,
+        };
+    }
+
+    /**
+     * What the fields that came after the file change in it.
+     *
+     * @param fields - The fields read after the file.
+     * @returns The changes.
+     * @throws ZodError when a field is unknown or invalid; ProblemError 400 when `media_type` is among them or `metadata` is not JSON.
+     */
+    private static changes(fields: ReadonlyMap<string, readonly string[]>): z.infer<typeof FileUpdateSchema> {
+        if (fields.has("media_type")) throw ProblemError.invalid("media_type says how the content is stored, so it comes before the file in the form; without it, the type declared for the file is used.");
+
+        return FileUpdateSchema.parse(FormUploadService.values(fields));
+    }
+
+    /**
+     * The fields of the form as values: `languages` as a list, whether it came
+     * as several fields or as one separated by commas, `metadata` as the object
+     * its JSON says, and the last value of any other field.
+     *
+     * @param fields - The fields as read.
+     * @returns The values, not yet validated.
+     * @throws ProblemError 400 when `metadata` is not JSON.
+     */
+    private static values(fields: ReadonlyMap<string, readonly string[]>): Record<string, unknown> {
         const raw: Record<string, unknown> = {};
 
         for (const [name, values] of fields) {
@@ -108,15 +151,7 @@ export class FormUploadService {
             }
         }
 
-        const form = FileUploadFormSchema.parse(raw);
-
-        return {
-            name: form.name ?? (part.filename || "file"),
-            media_type: form.media_type ?? (part.mediaType || "application/octet-stream"),
-            folder: form.folder ?? null,
-            languages: form.languages,
-            metadata: form.metadata,
-        };
+        return raw;
     }
 
     /**

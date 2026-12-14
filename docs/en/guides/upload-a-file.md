@@ -35,7 +35,7 @@ The answer is `201` with `{ "file": … }` once the content is at the provider: 
 | Rule | Answer when broken |
 |---|---|
 | The body is `multipart/form-data` with one file in the field `file` | `400 invalid_request` |
-| No field comes after `file`: the service sends the content on as soon as it starts, so it must know the file by then | `400 invalid_request`, and the file is deleted |
+| The fields go in any order, before or after `file`. Only `media_type`, when sent, comes before `file`: it says how the content that follows is stored | `400 invalid_request`, and the file is deleted |
 | The fields follow the same rules as in step 1 | `400 invalid_request` |
 | The content is at most `PROXY_UPLOAD_MAX_BYTES` (5 GiB) | `413 payload_too_large`, and the file is deleted |
 

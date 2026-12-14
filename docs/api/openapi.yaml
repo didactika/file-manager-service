@@ -750,9 +750,12 @@ paths:
       description: >-
         Creates the file and receives its content in the same `multipart/form-data`
         request, with any provider: the content goes through the service, which passes it
-        on as it arrives and never stores it. The fields that describe the file come before
-        `file`, which is the last field of the form; a field after it is refused and leaves
-        nothing behind. The answer comes once the content is at the provider: `available`,
+        on as it arrives and never stores it. The fields that describe the file go in any
+        order, before or after `file`: the file is created with those read before the
+        content and the rest are applied once the content is in. Only `media_type` has to
+        come before `file`, because it says how the content that follows is stored; without
+        it, the type declared for the file is used. A form that is refused leaves nothing
+        behind. The answer comes once the content is at the provider: `available`,
         or `pending` while the provider still processes it (`file_available` follows then).
         `file_created` is published when the file is created.
       security: [{bearer: ['files:write']}]
@@ -828,12 +831,12 @@ paths:
                     status: 400
                     detail: The form has no file; send the content in a field named file.
                     code: invalid_request
-                fieldAfterFile:
+                mediaTypeAfterFile:
                   value:
                     type: 'https://files.example.org/problems/invalid-request'
                     title: Invalid request
                     status: 400
-                    detail: The field name comes after the file; send the file as the last field of the form.
+                    detail: 'media_type says how the content is stored, so it comes before the file in the form; without it, the type declared for the file is used.'
                     code: invalid_request
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -2580,7 +2583,7 @@ components:
         folder: { type: string }
         languages: { type: string, description: 'Languages of the content as BCP 47 tags, the main one first, separated by commas or sent as several fields.' }
         metadata: { type: string, description: 'Key and value pairs as a JSON object, such as {"unit":"01"}. At most 64 pairs and 4 KiB in total.' }
-        file: { type: string, format: binary, description: 'The content, as the last field of the form.' }
+        file: { type: string, format: binary, description: 'The content. The other fields go before or after it, in any order.' }
     FileUploaded:
       type: object
       required: [file]

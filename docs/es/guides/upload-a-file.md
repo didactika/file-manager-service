@@ -35,7 +35,7 @@ La respuesta es `201` con `{ "file": … }` cuando el contenido ya está en el p
 | Regla | Respuesta si no se cumple |
 |---|---|
 | El cuerpo es `multipart/form-data` con un archivo en el campo `file` | `400 invalid_request` |
-| Ningún campo va después de `file`: el servicio reenvía el contenido en cuanto empieza, así que debe conocer el archivo para entonces | `400 invalid_request`, y el archivo se borra |
+| Los campos van en cualquier orden, antes o después de `file`. Solo `media_type`, si se envía, va antes de `file`: indica cómo se guarda el contenido que viene detrás | `400 invalid_request`, y el archivo se borra |
 | Los campos siguen las mismas reglas que en el paso 1 | `400 invalid_request` |
 | El contenido es como mucho `PROXY_UPLOAD_MAX_BYTES` (5 GiB) | `413 payload_too_large`, y el archivo se borra |
 

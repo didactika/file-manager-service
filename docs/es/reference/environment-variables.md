@@ -122,6 +122,7 @@ El `worker` valida todas las variables de este grupo, pero solo usa las que nece
 | `EVENT_EXCHANGE` | `events` | `publisher`, `subscriber` | Letras minúsculas, dígitos, `.`, `_` y `-` | El exchange de tipo topic en el que se publican los eventos y del que se toman las órdenes |
 | `PUBLISH_INTERVAL_MS` | `2000` | `publisher` | Número entero, al menos 100 | Cada cuánto busca el `publisher` eventos en la bandeja de salida |
 | `PUBLISH_BATCH_SIZE` | `100` | `publisher` | De 1 a 10000 | Eventos enviados cada vez |
+| `OUTBOX_ORDER_RETRY_MS` | `60000` | `publisher` | 1000 o más | Espera antes de volver a enviar una orden cuyo receptor aún no tiene cola. Un hecho del servicio que nadie escucha no se vuelve a enviar: cuenta como publicado |
 | `RESILIENTMQ_METRICS_ENABLED` | `true` | `publisher`, `subscriber` | `true`, `false` | Si la biblioteca de mensajería registra sus métricas en `resilientmq.metric_events`, que lee el bloque `messaging` de `GET /v1/operations/metrics` |
 
 ## Seguridad de los mensajes

@@ -32,8 +32,9 @@ const ORDER_PRIORITY = 50;
  * that names its request, requester, file and attachment but whose attachment
  * does not validate: it is answered at once with `attachment_refused`
  * (`invalid_attachment`), so that the requester learns why. An order whose
- * storage fails goes to `<ORDER_QUEUE>.retry` and, after `ORDER_MAX_ATTEMPTS`,
- * to `<ORDER_QUEUE>.dead`.
+ * storage fails goes to `ORDER_RETRY_QUEUE` and, after `ORDER_MAX_ATTEMPTS`,
+ * to `ORDER_DEAD_LETTER_QUEUE`; unset, they are `<ORDER_QUEUE>.retry` and
+ * `<ORDER_QUEUE>.dead`.
  */
 @Injectable()
 export class OrderSubscriberService implements OnApplicationShutdown {
@@ -79,12 +80,12 @@ export class OrderSubscriberService implements OnApplicationShutdown {
                 exchanges: ORDER_NAMES.map((name) => ({ name: exchange, type: "topic" as const, routingKey: `${namespace}.${name}`, options: { durable: true } })),
             },
             retryQueue: {
-                queue: `${queue}.retry`,
+                queue: this.config.get<string>("ORDER_RETRY_QUEUE") ?? `${queue}.retry`,
                 options: { durable: true },
                 ttlMs: this.config.getOrThrow<number>("ORDER_RETRY_DELAY_MS"),
                 maxAttempts: this.config.getOrThrow<number>("ORDER_MAX_ATTEMPTS"),
             },
-            deadLetterQueue: { queue: `${queue}.dead`, options: { durable: true } },
+            deadLetterQueue: { queue: this.config.get<string>("ORDER_DEAD_LETTER_QUEUE") ?? `${queue}.dead`, options: { durable: true } },
             prefetch: this.config.getOrThrow<number>("ORDER_PREFETCH"),
             processingTimeoutMs: 60_000,
             shutdownTimeoutMs: 15_000,

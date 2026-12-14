@@ -134,10 +134,12 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 
 | Variable | Default | Read by | Values | What it does |
 |---|---|---|---|---|
-| `ORDER_QUEUE` | `file-manager.orders` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | The durable queue the subscriber reads orders from, bound to `EVENT_EXCHANGE` with the two routing keys of the orders. `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead` are created with it |
+| `ORDER_QUEUE` | `file-manager.orders` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | The durable queue the subscriber reads orders from, bound to `EVENT_EXCHANGE` with the two routing keys of the orders |
+| `ORDER_RETRY_QUEUE` | `<ORDER_QUEUE>.retry` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | Queue where a message that could not be stored waits `ORDER_RETRY_DELAY_MS` before it is tried again |
+| `ORDER_DEAD_LETTER_QUEUE` | `<ORDER_QUEUE>.dead` | `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | Queue of the messages that ran out of attempts. It can be one queue shared with other services |
 | `ORDER_PREFETCH` | `16` | `subscriber` | 1 to 1000 | Orders held at once |
-| `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | 1 to 100 | Deliveries of an order that could not be stored before it goes to `<ORDER_QUEUE>.dead` |
-| `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Whole number, at least 100 | How long an order that could not be stored waits in `<ORDER_QUEUE>.retry` |
+| `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | 1 to 100 | Deliveries of an order that could not be stored before it goes to `ORDER_DEAD_LETTER_QUEUE` |
+| `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Whole number, at least 100 | How long an order that could not be stored waits in `ORDER_RETRY_QUEUE` |
 
 ## Worker
 

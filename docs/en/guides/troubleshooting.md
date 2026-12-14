@@ -125,6 +125,6 @@ Three places answer most questions:
 | `… a sealed field could not be opened` | Sealed with a key this service does not hold | Give the requester the current public key of `file-manager` |
 | `grant.url` arrives in clear | `EVENT_RECIPIENT_KEYS_FILE` of the worker has no entry for the `requester` | Add the requester's public key, with its namespace, and restart the worker |
 | A requester cannot open `grant.url` | The entry holds an old or wrong key | Replace it with the requester's current public key |
-| Orders in `file-manager.orders.dead` | The database did not answer while they were stored | Fix the database, then move them back |
+| Orders in `ORDER_DEAD_LETTER_QUEUE` (`file-manager.orders.dead` by default) | The database did not answer while they were stored | Fix the database, then move them back |
 | An order answered `retries_exhausted` | Its job failed every attempt, usually a provider down | Fix the cause and send a new order |
 | `The event <type> takes <n> bytes, over EVENT_MAX_BYTES` | An event larger than the limit, such as a file with very large metadata | Raise `EVENT_MAX_BYTES`, or keep metadata small |

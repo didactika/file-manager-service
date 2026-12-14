@@ -60,7 +60,7 @@ A service that processes files, for example one that needs the audio of a video,
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
 | A1 | 1 | The signature is wrong, or missing when required, or the order does not follow its schema. | Acknowledges and logs it, never retries it, and answers nothing. | End |
-| A2 | 2 | Storing the order fails. | The order goes to `<ORDER_QUEUE>.retry` and, after `ORDER_MAX_ATTEMPTS`, to `<ORDER_QUEUE>.dead`. | End |
+| A2 | 2 | Storing the order fails. | The order goes to `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` by default) and, after `ORDER_MAX_ATTEMPTS`, to `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default). | End |
 | A3 | 2 | The same order arrives again, or its job runs again. | The inbox does nothing twice, the job is not queued twice, and a job that finds the answer stops. | End |
 | A4 | 3 | The file does not exist, or its content has not arrived. | Writes `read_grant_refused` with `file_not_found` (`retryable: false`) or `file_not_available` (`retryable: true`). | End |
 | A5 | 4 | No rendition has audio, or the rendition named does not exist. | Writes `read_grant_refused` with `no_audio` or `rendition_not_found`. | End |

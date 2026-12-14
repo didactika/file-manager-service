@@ -125,6 +125,6 @@ Tres lugares responden a la mayoría de las preguntas:
 | `… a sealed field could not be opened` | Se selló con una clave que este servicio no tiene | Entregue al solicitante la clave pública actual de `file-manager` |
 | `grant.url` llega en claro | El `EVENT_RECIPIENT_KEYS_FILE` del `worker` no tiene ninguna entrada para el `requester` | Añada la clave pública del solicitante, con su espacio de nombres, y reinicie el `worker` |
 | Un solicitante no puede abrir `grant.url` | La entrada contiene una clave antigua o incorrecta | Sustitúyala por la clave pública actual del solicitante |
-| Órdenes en `file-manager.orders.dead` | La base de datos no respondía mientras se guardaban | Corrija la base de datos y después devuélvalas a la cola |
+| Órdenes en `ORDER_DEAD_LETTER_QUEUE` (`file-manager.orders.dead` por defecto) | La base de datos no respondía mientras se guardaban | Corrija la base de datos y después devuélvalas a la cola |
 | Una orden respondida con `retries_exhausted` | Su trabajo falló en todos sus intentos, normalmente por un proveedor caído | Corrija la causa y envíe una orden nueva |
 | `The event <type> takes <n> bytes, over EVENT_MAX_BYTES` | Un evento mayor que el límite, como un archivo con metadatos muy grandes | Suba `EVENT_MAX_BYTES`, o mantenga pequeños los metadatos |

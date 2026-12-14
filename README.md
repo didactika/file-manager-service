@@ -149,7 +149,9 @@ with their defaults.
 | `EVENT_SIGNATURE_CHECK`, `EVENT_TRUSTED_KEYS_FILE` | `off` | Whether the subscriber checks the signature of the orders (`off`, `verify`, `require`) and the keys it trusts |
 | `EVENT_ENCRYPTION_KEY_FILE`, `EVENT_ENCRYPTION_CHECK` | `off` | X25519 keys that open fields sealed for the service, and whether a field expected sealed may come in clear |
 | `EVENT_RECIPIENT_KEYS_FILE` | none | X25519 keys of other services, by namespace: the address of `read_grant_issued` is sealed for its requester |
-| `ORDER_QUEUE` | `file-manager.orders` | Queue of the subscriber; `<ORDER_QUEUE>.retry` and `<ORDER_QUEUE>.dead` go with it |
+| `ORDER_QUEUE` | `file-manager.orders` | Queue of the subscriber |
+| `ORDER_RETRY_QUEUE` | `<ORDER_QUEUE>.retry` | Queue where an order waits before it is tried again |
+| `ORDER_DEAD_LETTER_QUEUE` | `<ORDER_QUEUE>.dead` | Queue of the orders that ran out of attempts; it can be shared with other services |
 | `ORDER_PREFETCH`, `ORDER_MAX_ATTEMPTS`, `ORDER_RETRY_DELAY_MS` | `16`, `5`, `10000` | Orders held at once, and how an order that could not be stored is retried |
 | `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
 | `RETENTION_*` | | Days each kind of record is kept: finished and failed jobs, provider calls, audit lines, messages (`RETENTION_MESSAGE_DAYS`: published ones and received ones already handled), metrics, marks of deleted files, tasks and grants |

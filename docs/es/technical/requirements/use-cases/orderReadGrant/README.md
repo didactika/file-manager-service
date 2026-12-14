@@ -60,7 +60,7 @@ Un servicio que procesa archivos, por ejemplo uno que necesita el audio de un v�
 | ID | Empieza en el paso | Condición | Comportamiento | Termina |
 | --- | --- | --- | --- | --- |
 | A1 | 1 | La firma es incorrecta, o falta cuando se exige, o la orden no sigue su esquema. | La confirma y la registra, nunca la reintenta y no responde nada. | Fin |
-| A2 | 2 | Guardar la orden falla. | La orden va a `<ORDER_QUEUE>.retry` y, tras `ORDER_MAX_ATTEMPTS`, a `<ORDER_QUEUE>.dead`. | Fin |
+| A2 | 2 | Guardar la orden falla. | La orden va a `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` por defecto) y, tras `ORDER_MAX_ATTEMPTS`, a `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto). | Fin |
 | A3 | 2 | La misma orden llega otra vez, o su trabajo se vuelve a ejecutar. | La bandeja de entrada no hace nada dos veces, el trabajo no se encola dos veces y un trabajo que encuentra la respuesta se detiene. | Fin |
 | A4 | 3 | El archivo no existe, o su contenido no ha llegado. | Escribe `read_grant_refused` con `file_not_found` (`retryable: false`) o `file_not_available` (`retryable: true`). | Fin |
 | A5 | 4 | Ninguna versión tiene audio, o la versión nombrada no existe. | Escribe `read_grant_refused` con `no_audio` o `rendition_not_found`. | Fin |

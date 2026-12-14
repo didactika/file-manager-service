@@ -145,7 +145,7 @@ Libraries, files, folders and attachments are kept until they are removed.
 | `oldest_pending_seconds` grows for `PROVIDER_NOTIFICATION`, `ISSUE_READ_GRANT` or `STORE_ATTACHMENT` | The queue | No worker runs, or the worker cannot keep up |
 | `failed` grows in `provider_calls` | Metrics | A provider refuses or does not answer |
 | Events pending in `resilientmq.outbox_events` | The database | The publisher does not run, or cannot reach RabbitMQ |
-| Messages in `<ORDER_QUEUE>.dead` | RabbitMQ | Orders that could not be stored after `ORDER_MAX_ATTEMPTS` |
+| Messages in `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default) | RabbitMQ | Orders that could not be stored after `ORDER_MAX_ATTEMPTS` |
 | `Rejected the message` or `Ignored the order` | Subscriber log | A requester sends orders that are unsigned, wrongly signed or not following the contract |
 | `401` and `403` rows in the audit log | The database | Wrong keys, or attempts to guess them |
 
@@ -159,4 +159,4 @@ Libraries, files, folders and attachments are kept until they are removed.
 
 ## The dead queue
 
-An order that could not be stored after `ORDER_MAX_ATTEMPTS` deliveries lands in `<ORDER_QUEUE>.dead` (`file-manager.orders.dead`). That happens when the database did not answer while the subscriber stored it. Once the cause is fixed, move the messages back to `ORDER_QUEUE` with the tools of RabbitMQ; the inbox makes a repeated order do nothing twice. Orders that do not follow their schema, or fail the checks of signatures, never go there: they are acknowledged and logged.
+An order that could not be stored after `ORDER_MAX_ATTEMPTS` deliveries lands in `ORDER_DEAD_LETTER_QUEUE` (`file-manager.orders.dead` by default). That happens when the database did not answer while the subscriber stored it. Once the cause is fixed, move the messages back to `ORDER_QUEUE` with the tools of RabbitMQ; the inbox makes a repeated order do nothing twice. Orders that do not follow their schema, or fail the checks of signatures, never go there: they are acknowledged and logged.

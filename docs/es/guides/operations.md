@@ -145,7 +145,7 @@ Las bibliotecas, los archivos, las carpetas y los adjuntos se conservan hasta qu
 | `oldest_pending_seconds` crece para `PROVIDER_NOTIFICATION`, `ISSUE_READ_GRANT` o `STORE_ATTACHMENT` | La cola | No hay ningún `worker` en marcha, o el `worker` no da abasto |
 | `failed` crece en `provider_calls` | Métricas | Un proveedor rechaza las llamadas o no responde |
 | Eventos pendientes en `resilientmq.outbox_events` | La base de datos | El `publisher` no está en marcha, o no llega a RabbitMQ |
-| Mensajes en `<ORDER_QUEUE>.dead` | RabbitMQ | Órdenes que no se pudieron guardar tras `ORDER_MAX_ATTEMPTS` |
+| Mensajes en `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto) | RabbitMQ | Órdenes que no se pudieron guardar tras `ORDER_MAX_ATTEMPTS` |
 | `Rejected the message` o `Ignored the order` | Registro del `subscriber` | Un solicitante envía órdenes sin firmar, mal firmadas o que no siguen el contrato |
 | Filas `401` y `403` en el registro de auditoría | La base de datos | Claves incorrectas, o intentos de adivinarlas |
 
@@ -159,4 +159,4 @@ Las bibliotecas, los archivos, las carpetas y los adjuntos se conservan hasta qu
 
 ## La cola de mensajes fallidos
 
-Una orden que no se pudo guardar tras `ORDER_MAX_ATTEMPTS` entregas acaba en `<ORDER_QUEUE>.dead` (`file-manager.orders.dead`). Ocurre cuando la base de datos no respondía mientras el `subscriber` la guardaba. Una vez corregida la causa, devuelva los mensajes a `ORDER_QUEUE` con las herramientas de RabbitMQ; la bandeja de entrada hace que una orden repetida no se ejecute dos veces. Las órdenes que no siguen su esquema, o que no superan las comprobaciones de las firmas, nunca van ahí: se confirman y se registran.
+Una orden que no se pudo guardar tras `ORDER_MAX_ATTEMPTS` entregas acaba en `ORDER_DEAD_LETTER_QUEUE` (`file-manager.orders.dead` por defecto). Ocurre cuando la base de datos no respondía mientras el `subscriber` la guardaba. Una vez corregida la causa, devuelva los mensajes a `ORDER_QUEUE` con las herramientas de RabbitMQ; la bandeja de entrada hace que una orden repetida no se ejecute dos veces. Las órdenes que no siguen su esquema, o que no superan las comprobaciones de las firmas, nunca van ahí: se confirman y se registran.

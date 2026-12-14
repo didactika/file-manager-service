@@ -257,7 +257,7 @@ Cuando no se guarda:
 | El mensaje no sigue su esquema | Se confirma y se registra como `Ignored the order <type> <id>: <problem>`; nunca se reintenta ni se responde |
 | Un `store_attachment` cuyo único fallo está en su `attachment` | Se responde en el acto con `attachment_refused` e `invalid_attachment`, para que usted sepa por qué |
 | Su firma o un campo sellado no pasan las comprobaciones | Se confirma y se registra como rechazado; nunca se reintenta y nada lo responde |
-| No se puede guardar, por ejemplo porque la base de datos no responde | Va a `<ORDER_QUEUE>.retry` y vuelve tras `ORDER_RETRY_DELAY_MS` (10 segundos). Tras `ORDER_MAX_ATTEMPTS` (5), va a `<ORDER_QUEUE>.dead` |
+| No se puede guardar, por ejemplo porque la base de datos no responde | Va a `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` por defecto) y vuelve tras `ORDER_RETRY_DELAY_MS` (10 segundos). Tras `ORDER_MAX_ATTEMPTS` (5), va a `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto) |
 | Su trabajo falla, por ejemplo porque el proveedor está caído | Se vuelve a intentar con esperas crecientes; cuando se agotan sus intentos, la respuesta es un rechazo con `retries_exhausted` |
 
 El `subscriber` lee de `ORDER_QUEUE` (`file-manager.orders` por defecto), vinculada al exchange con una clave de enrutamiento exacta por orden, y toma hasta `ORDER_PREFETCH` mensajes a la vez (16). Los mensajes de cualquier otro tipo en esa cola se ignoran. Los trabajos de las órdenes van antes que el resto del trabajo en segundo plano del `worker`.

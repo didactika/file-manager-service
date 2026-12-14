@@ -134,10 +134,12 @@ La `api`, el `worker` y el `subscriber` validan estas seis variables y cargan al
 
 | Variable | Valor predeterminado | Lo leen | Valores | Qué hace |
 |---|---|---|---|---|
-| `ORDER_QUEUE` | `file-manager.orders` | `subscriber` | Letras minúsculas, dígitos, `.`, `_` y `-` | La cola duradera de la que el `subscriber` lee las órdenes, vinculada a `EVENT_EXCHANGE` con las dos claves de enrutamiento de las órdenes. `<ORDER_QUEUE>.retry` y `<ORDER_QUEUE>.dead` se crean con ella |
+| `ORDER_QUEUE` | `file-manager.orders` | `subscriber` | Letras minúsculas, dígitos, `.`, `_` y `-` | La cola duradera de la que el `subscriber` lee las órdenes, vinculada a `EVENT_EXCHANGE` con las dos claves de enrutamiento de las órdenes |
+| `ORDER_RETRY_QUEUE` | `<ORDER_QUEUE>.retry` | `subscriber` | Letras minúsculas, dígitos, `.`, `_` y `-` | Cola en la que espera `ORDER_RETRY_DELAY_MS` un mensaje que no se pudo guardar antes de volver a intentarse |
+| `ORDER_DEAD_LETTER_QUEUE` | `<ORDER_QUEUE>.dead` | `subscriber` | Letras minúsculas, dígitos, `.`, `_` y `-` | Cola de los mensajes que agotaron sus intentos. Puede ser una sola cola compartida con otros servicios |
 | `ORDER_PREFETCH` | `16` | `subscriber` | De 1 a 1000 | Órdenes que se mantienen a la vez |
-| `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | De 1 a 100 | Entregas de una orden que no se pudo guardar antes de que vaya a `<ORDER_QUEUE>.dead` |
-| `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Número entero, al menos 100 | Cuánto espera en `<ORDER_QUEUE>.retry` una orden que no se pudo guardar |
+| `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | De 1 a 100 | Entregas de una orden que no se pudo guardar antes de que vaya a `ORDER_DEAD_LETTER_QUEUE` |
+| `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Número entero, al menos 100 | Cuánto espera en `ORDER_RETRY_QUEUE` una orden que no se pudo guardar |
 
 ## Worker
 

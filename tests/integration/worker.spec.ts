@@ -111,7 +111,7 @@ describe("the background work", () => {
         expect(second.body!.uuid).toBe(first.body!.uuid);
     });
 
-    it("checks an upload the provider did not announce", async () => {
+    it("checks an upload the provider did not announce, again within seconds while it is new", async () => {
         await request("POST", "/v1/libraries", { provider: "local", external_id: "media", name: "Media" });
 
         const created = await request("POST", "/v1/libraries/local:media/files", { name: "a.mp4", media_type: "video/mp4" });
@@ -119,6 +119,10 @@ describe("the background work", () => {
 
         expect(await drainQueue(app, [ProcessType.UPLOAD_VERIFICATION])).toEqual([expect.objectContaining({ result: "notYet" })]);
         expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ status: "pending" });
+
+        const waiting = await app.get(PrismaService).processQueue.findFirstOrThrow({ where: { type: ProcessType.UPLOAD_VERIFICATION } });
+
+        expect(waiting.availableAt.getTime() - Date.now()).toBeLessThanOrEqual(8000);
 
         writeOutside("media", `files/${uuid}/content`, "arrived by another way");
 

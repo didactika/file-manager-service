@@ -68,6 +68,12 @@ export interface ProcessOutcome {
      * its class.
      */
     reason?: string;
+    /**
+     * With `notYet`: when to look again, in milliseconds, instead of the growing
+     * backoff, and without counting the wait towards giving up. For work that
+     * knows its own rhythm.
+     */
+    retryAfterMs?: number;
 }
 
 /**

@@ -122,6 +122,7 @@ The worker validates every variable of this group but uses only those its jobs n
 | `EVENT_EXCHANGE` | `events` | `publisher`, `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | The topic exchange events are published on and orders are taken from |
 | `PUBLISH_INTERVAL_MS` | `2000` | `publisher` | Whole number, at least 100 | How often the publisher looks for events in the outbox |
 | `PUBLISH_BATCH_SIZE` | `100` | `publisher` | 1 to 10000 | Events sent each time |
+| `OUTBOX_ORDER_RETRY_MS` | `60000` | `publisher` | 1000 or more | Wait before an order is sent again when its receiver has no queue yet. A fact of the service that nobody listens to is not sent again: it counts as published |
 | `RESILIENTMQ_METRICS_ENABLED` | `true` | `publisher`, `subscriber` | `true`, `false` | Whether the messaging library records its metrics in `resilientmq.metric_events`, which the `messaging` block of `GET /v1/operations/metrics` reads |
 
 ## Message security

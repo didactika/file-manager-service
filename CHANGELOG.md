@@ -32,6 +32,14 @@ Every change that matters to whoever deploys or calls the service. The format fo
   one column, `webservice_name`, `<provider>.<operation>`) and the status type
   `ProviderCallStatus`. A migration renames them and keeps every row.
 
+### Fixed
+
+- A fact nobody listens to no longer holds the outbox back. The broker returns such a message
+  and the publisher tried it again every five seconds, for ever and ahead of the messages never
+  sent, so with enough of them nothing else left the service. It now counts as published. An
+  order whose receiver has no queue yet still waits in the outbox and is sent again every
+  `OUTBOX_ORDER_RETRY_MS` (one minute).
+
 ## [1.0.0] - 2026-12-12
 
 First version.

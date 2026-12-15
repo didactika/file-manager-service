@@ -61,17 +61,17 @@ La respuesta es una página con todos los módulos activados en `PROVIDERS`, ord
 ## 2. Registrar una biblioteca
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d '{
-  "key": "media", "provider": "local", "name": "Media",
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/local -d '{
+  "name": "Media",
   "local": { "directory": "media" }
 }'
 ```
 
 ```json
 {
-  "key": "media",
-  "name": "Media",
   "provider": "local",
+  "external_id": "media",
+  "name": "Media",
   "local": { "directory": "media" },
   "capabilities": ["attachments", "batch_delete", "listing"],
   "credentials": { "fields": [] },
@@ -80,12 +80,12 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d 
 }
 ```
 
-La respuesta es `201 Created`. `key` es el nombre de la biblioteca en todas las rutas a partir de ahora, y no cambia nunca; sin ella, la biblioteca recibe la que da su nombre. `local` es el bloque del proveedor: `directory` es un directorio `media` bajo `LOCAL_STORAGE_ROOT`, creado en el acto. Con los eventos activados, se publica `file-manager.library_registered`.
+La respuesta es `201 Created`. El proveedor va en la dirección, y `local` es su bloque: `directory` es un directorio `media` bajo `LOCAL_STORAGE_ROOT`, creado en el acto. Ese directorio es el `external_id` de la biblioteca, así que a partir de ahora la biblioteca es `/v1/libraries/local/media` en todas las rutas, y eso no cambia nunca. Con los eventos activados, se publica `file-manager.library_registered`.
 
 ## 3. Crear un archivo
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/media/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/local/media/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
   "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
@@ -95,7 +95,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/med
 {
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "key": "media", "provider": "local" },
+    "library": { "provider": "local", "external_id": "media" },
     "folder": "courses/2026",
     "name": "lesson-01.mp4",
     "media_type": "video/mp4",
@@ -146,7 +146,7 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "key": "media", "provider": "local" },
+  "library": { "provider": "local", "external_id": "media" },
   "folder": "courses/2026",
   "name": "lesson-01.mp4",
   "media_type": "video/mp4",
@@ -198,7 +198,7 @@ El módulo local no puede firmar una dirección, así que el propio servicio tra
 |---|---|---|
 | `401 unauthorized` | La clave es incorrecta, o se rechazó el archivo de claves | Compruebe la clave y que cada entrada del archivo de claves tiene `libraries` |
 | `403 insufficient_scope` | A la clave le falta el ámbito de la ruta; `detail` lo nombra | Use una clave con ese ámbito |
-| `404 not_found` en la biblioteca | La biblioteca no está registrada, o la clave no puede verla | Compruebe la `key` de la biblioteca con `GET /v1/libraries`, y las `libraries` de la clave de servicio |
+| `404 not_found` en la biblioteca | La biblioteca no está registrada, o la clave no puede verla | Compruebe el `provider` y el `external_id` de la biblioteca con `GET /v1/libraries`, y las `libraries` de la clave de servicio |
 | `409 library_exists` | La biblioteca ya estaba registrada | Úsela tal como está |
 | `422 provider_not_available` | El módulo no está en `PROVIDERS` | Actívelo y reinicie la API y el `worker` |
 | `404 not_found` en la subida | El token ya se usó, o el permiso de subida caducó | Vuelva a crear el archivo |

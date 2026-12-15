@@ -20,7 +20,7 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "key": "example-library", "provider": "bunny-stream" },
+  "library": { "provider": "bunny-stream", "external_id": "100001" },
   "folder": "courses/2026",
   "name": "Lesson 01",
   "media_type": "video/mp4",
@@ -121,7 +121,7 @@ Un servicio que trabaja a través del bus puede pedir un permiso con la orden `i
 | `410` | `grant_expired` | Ha pasado `expires_at` | Pida un permiso nuevo |
 | `410` | `grant_revoked` | Se revocó | Pida un permiso nuevo, si todavía se debe leer |
 | `410` | `grant_exhausted` | Se leyó `max_uses` veces | Pida un permiso nuevo con más usos, o sin límite |
-| `422` | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` | Fije `cdn_hostname` en su bloque `bunny_stream`, con `PATCH /v1/libraries/{library}` |
+| `422` | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` | Fije `cdn_hostname` en su bloque `bunny_stream`, con `PATCH /v1/libraries/{provider}/{external_id}` |
 | `502` | `provider_error` | El proveedor no respondió mientras se firmaba o se transmitía | Vuelva a intentarlo |
 | `429` | `rate_limited` | Demasiadas peticiones desde esta dirección | Espere y vuelva a intentarlo |
 

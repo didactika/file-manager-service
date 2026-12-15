@@ -23,7 +23,7 @@ describe("local disk", () => {
     objectStoreContract({
         setup: async () => ({
             provider: new LocalProvider(testConfig(), testCalls().calls),
-            library: { key: `contract-${run}`, externalId: `contract-${run}`, settings: {}, credentials: {} },
+            library: { externalId: `contract-${run}`, settings: {}, credentials: {} },
         }),
     });
 });
@@ -45,7 +45,7 @@ describe("S3", () => {
 
             return {
                 provider: new S3Provider(testCalls().calls),
-                library: { key: `${bucket}`, externalId: bucket, settings: { region: "us-east-1", endpoint: S3_ENDPOINT, force_path_style: true, prefix: "media" }, credentials },
+                library: { externalId: bucket, settings: { region: "us-east-1", endpoint: S3_ENDPOINT, force_path_style: true, prefix: "media" }, credentials },
             };
         },
     });
@@ -67,7 +67,6 @@ describe("Google Cloud Storage", () => {
             return {
                 provider: new GcsProvider(testCalls().calls),
                 library: {
-                    key: `${bucket}`,
                     externalId: bucket,
                     settings: { project_id: "test-project", api_endpoint: GCS_ENDPOINT, emulator: true },
                     credentials: { service_account_json: JSON.stringify({ client_email: "tests@test-project.iam.example.org", private_key: privateKey, project_id: "test-project" }) },
@@ -92,7 +91,7 @@ describe("Azure Blob Storage", () => {
 
             return {
                 provider: new AzureBlobProvider(testCalls().calls),
-                library: { key: `${container}`, externalId: container, settings: { endpoint: AZURE_ENDPOINT }, credentials: { account_name: "devstoreaccount1", account_key: AZURITE_KEY } },
+                library: { externalId: container, settings: { endpoint: AZURE_ENDPOINT }, credentials: { account_name: "devstoreaccount1", account_key: AZURITE_KEY } },
             };
         },
     });
@@ -102,7 +101,7 @@ describe("WebDAV", () => {
     objectStoreContract({
         setup: async () => ({
             provider: new WebdavProvider(testCalls().calls),
-            library: { key: `contract-${run}`, externalId: `contract-${run}`, settings: { base_url: WEBDAV_URL }, credentials: { username: "test-user", password: "test-password" } },
+            library: { externalId: `contract-${run}`, settings: { base_url: WEBDAV_URL }, credentials: { username: "test-user", password: "test-password" } },
         }),
     });
 });

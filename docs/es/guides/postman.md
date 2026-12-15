@@ -51,7 +51,7 @@ La colección ya usa la autorización **Bearer Token** con `{{key}}` como token,
 | `contracts` | Los documentos OpenAPI y AsyncAPI del servicio, cada uno en JSON y en YAML | `files:read` |
 | `operations` | La cola, las métricas y las dos rutas de estado de salud | `operations:read`; ninguno para el estado de salud |
 
-Las variables de ruta de cada petición, como `library`, `uuid` o `token`, están en su pestaña **Params** y contienen los valores de los ejemplos del contrato, como la biblioteca `example-library`. Sustitúyalos por los suyos antes de enviar. Para no copiar valores en cada petición, añada variables de colección como `library` y `file` y escriba `{{library}}` y `{{file}}` como valores de las variables de ruta.
+Las variables de ruta de cada petición, como `provider`, `external_id`, `uuid` o `token`, están en su pestaña **Params** y contienen los valores de los ejemplos del contrato, como la biblioteca `bunny-stream` / `100001`. Sustitúyalos por los suyos antes de enviar. Para no copiar valores en cada petición, añada variables de colección como `provider`, `external_id` y `file` y escriba `{{provider}}`, `{{external_id}}` y `{{file}}` como valores de las variables de ruta.
 
 Las respuestas de ejemplo del contrato están guardadas bajo cada petición, como `201 directUpload` o `501 notSupported`: ábralas para ver cómo es una respuesta antes de enviar nada.
 
@@ -67,15 +67,15 @@ Después envíe **Provider modules turned on and what each one takes**. Un `200`
 
 ## 5. Registrar una biblioteca y guardar un archivo
 
-1. **Register a library**: sustituya el cuerpo por una biblioteca de un módulo de su despliegue, por ejemplo:
+1. **Register a library**: fije la variable de ruta `provider` a un módulo de su despliegue y sustituya el cuerpo por una biblioteca suya, por ejemplo, con `provider` fijada a `local`:
 
    ```json
-   { "key": "media", "provider": "local", "name": "Media", "local": { "directory": "media" } }
+   { "name": "Media", "local": { "directory": "media" } }
    ```
 
-   La respuesta es `201`. Para un módulo con credenciales, envíe a continuación **Set or rotate the credentials of a library**, con la variable de ruta `library` fijada a su `key`.
+   La respuesta es `201`, con el `provider` y el `external_id` de la biblioteca. Para un módulo con credenciales, envíe a continuación **Set or rotate the credentials of a library**, con las variables de ruta `provider` y `external_id` fijadas a ellos.
 
-2. **Create a file and get its upload grant…**: fije `library` a `media` y envíe un cuerpo como:
+2. **Create a file and get its upload grant…**: fije `provider` a `local` y `external_id` a `media`, y envíe un cuerpo como:
 
    ```json
    { "name": "lesson-01.mp4", "media_type": "video/mp4", "folder": "courses/2026" }
@@ -88,7 +88,7 @@ Después envíe **Provider modules turned on and what each one takes**. Un `200`
    - con S3, Google Cloud Storage o Azure, cree una petición nueva `PUT` a la propia `upload.url`, con las cabeceras de `upload.headers`, el archivo como cuerpo **binary** y **No Auth**;
    - con Bunny Stream, use un cliente TUS: Postman no reanuda subidas TUS.
 
-   O sáltese los pasos 2 y 3 con **Create a file and send its content in one form**: fije `library`, elija el archivo en la fila `file` de **Body**, **form-data**, deje `file` como última fila y envíe. La respuesta es `201` con el archivo, con cualquier módulo.
+   O sáltese los pasos 2 y 3 con **Create a file and send its content in one form**: fije `provider` y `external_id`, elija el archivo en la fila `file` de **Body**, **form-data**, deje `file` como última fila y envíe. La respuesta es `201` con el archivo, con cualquier módulo.
 
 4. **Read a file** con `uuid` fijado al archivo: `status` es `available` en cuanto ha llegado el contenido. Active el parámetro de consulta `include` para ver `renditions` y `attachments`.
 
@@ -105,7 +105,7 @@ Los parámetros de consulta de las peticiones de listado están todos desactivad
 | Petición | Parámetros |
 |---|---|
 | **List the files of a library** | `folder`, `status`, `media_type`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (nunca `page` junto con `cursor`) |
-| **List the libraries** | `page`, `limit` |
+| **List the libraries of every provider…** and **List the libraries of a provider…** | `page`, `limit` |
 | **List the folders of a library** | `parent`: solo las carpetas que están directamente dentro de ella; `page`, `limit` |
 | **List the attachments of a file** | `kind`: solo los adjuntos de ese tipo; `page`, `limit` |
 | **Read a file** | `include` |

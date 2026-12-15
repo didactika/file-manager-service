@@ -10,16 +10,16 @@ El servicio guarda los archivos en *proveedores*, los servicios de almacenamient
 
 Una *biblioteca* es un contenedor de archivos en un proveedor: un bucket de S3 o de Google Cloud Storage, un contenedor de Azure, una zona de almacenamiento de Bunny Storage, una biblioteca de vídeos de Bunny Stream, una carpeta de un servidor WebDAV o un directorio del disco local. Primero existe en el proveedor; después el servicio la *registra*.
 
-Una biblioteca se conoce en todas partes por su `key`: un nombre corto de 2 a 63 letras minúsculas, cifras y guiones, con una letra o una cifra en los dos extremos. Se elige cuando se registra la biblioteca y no cambia nunca; una biblioteca registrada sin ella recibe la que da su nombre, de modo que «Course videos» pasa a ser `course-videos`. Las rutas, los eventos y las listas de bibliotecas de las claves y los tokens nombran una biblioteca por su `key`, sea cual sea su proveedor.
+Una biblioteca se nombra en todas partes con dos cosas: su `provider`, el nombre del módulo que llega a ella, y su `external_id`, lo que la identifica en ese proveedor, como el nombre de un bucket o el id de una biblioteca de vídeos. Las dos juntas son una biblioteca y ninguna otra, y no cambian nunca. Las rutas las escriben como `/v1/libraries/{provider}/{external_id}`, los eventos y los archivos como `"library": { "provider": …, "external_id": … }`, y las listas de bibliotecas de las claves y los tokens como `<provider>/<external id>`. El `external_id` no tiene espacios ni barras y no es `.` ni `..`; cualquier otro carácter que una dirección no admite tal cual va codificado con porcentaje.
 
 Una biblioteca tiene dos clases de campos:
 
 | Campos | Significado | Ejemplo |
 |---|---|---|
-| `key`, `name`, `provider` | Lo que comparten todos los proveedores: la `key`, un nombre para las personas y el nombre del módulo | `media`, `Media`, `s3` |
+| `provider`, `external_id`, `name` | Lo que comparten todos los proveedores: el nombre del módulo, lo que identifica la biblioteca allí y un nombre para las personas | `s3`, `media-example`, `Media` |
 | El bloque del proveedor | Lo que es propio del proveedor, bajo el nombre del proveedor y con sus palabras: dónde está la biblioteca allí y los *ajustes* de su módulo | `"s3": { "bucket": "media-example", "region": "eu-west-1" }` |
 
-Así, la biblioteca `media` puede ser el bucket `media-example` al que se llega a través del módulo de S3, y `course-videos` la biblioteca de vídeos `100001` de Bunny Stream, que lo dice en `"bunny_stream": { "library_id": "100001" }`. Cada módulo tiene su bloque y su palabra para el lugar donde está una biblioteca:
+Así, la biblioteca `s3/media-example` es el bucket `media-example` al que se llega a través del módulo de S3, y `bunny-stream/100001` la biblioteca de vídeos `100001` de Bunny Stream, que lo dice en `"bunny_stream": { "library_id": "100001" }`. Cada módulo tiene su bloque y su palabra para el lugar donde está una biblioteca, y ese campo del bloque es el `external_id` de la biblioteca:
 
 | Módulo | Bloque | Dónde está la biblioteca |
 |---|---|---|
@@ -31,9 +31,9 @@ Así, la biblioteca `media` puede ser el bucket `media-example` al que se llega 
 | `bunny-storage` | `bunny_storage` | `storage_zone` |
 | `bunny-stream` | `bunny_stream` | `library_id` |
 
-El resto del bloque son los ajustes del módulo, como la región de un bucket o un prefijo bajo el que se escribe cada clave. Se comprueban contra el módulo cuando se escriben; un ajuste desconocido se rechaza. El lugar donde está una biblioteca en su proveedor no cambia nunca: otro lugar es otra biblioteca. Un cliente que solo gestiona archivos puede ignorar el bloque; pasar a otro proveedor es registrar otra biblioteca, y las rutas siguen siendo las mismas.
+El resto del bloque son los ajustes del módulo, como la región de un bucket o un prefijo bajo el que se escribe cada clave. Se comprueban contra el módulo cuando se escriben; un ajuste desconocido se rechaza. El lugar donde está una biblioteca en su proveedor no cambia nunca: otro lugar es otra biblioteca, con otra dirección. Un cliente que solo gestiona archivos puede ignorar el bloque; pasar a otro proveedor es registrar otra biblioteca, y las rutas solo cambian en las dos piezas que la nombran.
 
-Eliminar una biblioteca (`DELETE /v1/libraries/{library}`) elimina del servicio la biblioteca, sus credenciales y los registros de sus archivos, adjuntos y permisos. El contenido del proveedor no se toca.
+Eliminar una biblioteca (`DELETE /v1/libraries/{provider}/{external_id}`) elimina del servicio la biblioteca, sus credenciales y los registros de sus archivos, adjuntos y permisos. El contenido del proveedor no se toca.
 
 ## Módulos de proveedor
 
@@ -99,7 +99,7 @@ Los archivos creados en el proveedor fuera del servicio conservan sus propias cl
 
 ## Credenciales
 
-Una biblioteca de cualquier módulo salvo `local` necesita credenciales, que se escriben con `PUT /v1/libraries/{library}/credentials` y nunca se devuelven. Antes de guardarlas, el servicio comprueba que abren la biblioteca: una llamada al proveedor que debe tener éxito. La respuesta, y cada lectura de la biblioteca, solo indica el nombre de cada credencial, de dónde viene, cuándo se fijó y, para un valor de al menos 12 caracteres, sus cuatro últimos caracteres.
+Una biblioteca de cualquier módulo salvo `local` necesita credenciales, que se escriben con `PUT /v1/libraries/{provider}/{external_id}/credentials` y nunca se devuelven. Antes de guardarlas, el servicio comprueba que abren la biblioteca: una llamada al proveedor que debe tener éxito. La respuesta, y cada lectura de la biblioteca, solo indica el nombre de cada credencial, de dónde viene, cuándo se fijó y, para un valor de al menos 12 caracteres, sus cuatro últimos caracteres.
 
 Una credencial se da de una de estas dos formas:
 

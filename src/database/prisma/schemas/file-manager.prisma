@@ -1,11 +1,10 @@
 /// A container of files at a provider: a bucket, a video library, a folder of a disk.
-/// It is named outside by its key, chosen when it is registered and never changed;
-/// the identifier the provider gives it is the provider's own business.
+/// It is named outside by its provider and by what identifies it there, which
+/// routes, events and access lists write as two pieces.
 model Library {
   id         BigInt   @id @default(autoincrement())
-  /// Lower-case letters, digits and hyphens. What routes, events and access lists name it by.
-  key        String   @unique @db.VarChar(63)
   provider   String   @db.VarChar(40)
+  /// What identifies it at the provider: a bucket, a container, a library id. Without spaces or slashes.
   externalId String   @map("external_id") @db.VarChar(255)
   name       String   @db.VarChar(255)
   /// Settings of the provider module for this library. Never a credential.

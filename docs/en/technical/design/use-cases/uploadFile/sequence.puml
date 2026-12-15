@@ -12,7 +12,7 @@ participant "UploadsService" as uploads
 participant "UploadVerificationRunner" as runner
 participant "FileStateService" as state
 
-actor -> controller : POST /v1/libraries/{library}/files
+actor -> controller : POST /v1/libraries/{provider}/{external_id}/files
 controller -> service : create(identity, library, body)
 opt source_url
   service -> service : AddressGuard.check(source_url)

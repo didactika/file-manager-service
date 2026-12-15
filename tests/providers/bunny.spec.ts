@@ -33,14 +33,13 @@ describe("Bunny Storage", () => {
     it("refuses a library whose password is wrong", async () => {
         const provider = new BunnyStorageProvider(testCalls().calls);
 
-        await expect(provider.verifyLibrary({ key: "x", externalId: FAKE_BUNNY.zone, settings: { storage_endpoint: `${fake.base}/storage` }, credentials: { password: "wrong" } })).rejects.toMatchObject({ code: "provider_error" });
+        await expect(provider.verifyLibrary({ externalId: FAKE_BUNNY.zone, settings: { storage_endpoint: `${fake.base}/storage` }, credentials: { password: "wrong" } })).rejects.toMatchObject({ code: "provider_error" });
     });
 });
 
 describe("Bunny Stream", () => {
     const provider = (): BunnyStreamProvider => new BunnyStreamProvider(testCalls().calls);
     const library = (): LibraryContext => ({
-        key: `${FAKE_BUNNY.libraryId}`,
         externalId: FAKE_BUNNY.libraryId,
         settings: { api_url: `${fake.base}/stream-api`, tus_url: `${fake.base}/tusupload`, cdn_hostname: fake.base.replace("http://", ""), cdn_scheme: "http" },
         credentials: { api_key: FAKE_BUNNY.streamApiKey, token_key: FAKE_BUNNY.tokenKey, webhook_secret: "webhook-secret-example" },
@@ -78,6 +77,34 @@ describe("Bunny Stream", () => {
         expect(url).toContain("token=");
         expect(Buffer.from(await response.arrayBuffer()).equals(content)).toBe(true);
         await expect(provider().signedReadUrl(library(), reserved.providerRef, "audio", new Date())).rejects.toMatchObject({ status: 404 });
+    });
+
+    it("reads from a library that refuses whoever comes from nowhere", async () => {
+        const reserved = await provider().reserve(library(), { uuid: "x", name: "Lesson 04", mediaType: "video/mp4" });
+        const content = Buffer.from("video of a guarded library");
+        const caption = Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n");
+
+        await provider().write(library(), reserved.providerRef, Readable.from([content]), content.length, "video/mp4");
+
+        const ref = await provider().putAttachment(library(), reserved.providerRef, { kind: "caption", key: "en", content: caption, mediaType: "text/vtt", language: "en", label: "English" });
+
+        fake.blocksDirectAccess = true;
+
+        try {
+            const address = await provider().signedReadUrl(library(), reserved.providerRef, "original", new Date(Date.now() + 60_000));
+
+            expect((await fetch(address!)).status).toBe(403);
+
+            const read = await provider().read(library(), reserved.providerRef, "original");
+            const chunks: Buffer[] = [];
+
+            for await (const chunk of read.stream) chunks.push(Buffer.from(chunk as Uint8Array));
+
+            expect(Buffer.concat(chunks).equals(content)).toBe(true);
+            expect((await provider().readAttachment(library(), reserved.providerRef, ref)).equals(caption)).toBe(true);
+        } finally {
+            fake.blocksDirectAccess = false;
+        }
     });
 
     it("keeps captions as attachments and refuses other kinds", async () => {

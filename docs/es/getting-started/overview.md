@@ -12,7 +12,7 @@ El servicio guarda un registro de cada archivo: su `uuid`, nombre, carpeta, meta
 
 | Usted da | Usted obtiene |
 |---|---|
-| Una *biblioteca*: un contenedor de archivos en un proveedor, como un bucket o una biblioteca de vídeos, y sus credenciales | Una biblioteca conocida por su propia `key`, como `media` o `course-videos`, que se puede usar en todas las rutas sea cual sea su proveedor. Las credenciales se guardan cifradas y nunca se devuelven |
+| Una *biblioteca*: un contenedor de archivos en un proveedor, como un bucket o una biblioteca de vídeos, y sus credenciales | Una biblioteca nombrada por su proveedor y por lo que la identifica allí, como `s3/media-example` o `bunny-stream/100001`, que se usa con las mismas rutas sea cual sea su proveedor. Las credenciales se guardan cifradas y nunca se devuelven |
 | El nombre y el tipo de medio de un archivo nuevo | El registro del archivo, en el estado `pending`, y un *permiso de subida*: adónde y cómo enviar el contenido, válido durante `UPLOAD_GRANT_SECONDS` |
 | El contenido, enviado como indica el permiso de subida | El archivo pasa a `available` y se publica el evento `file_available` |
 | O una dirección HTTPS desde la que copiar el contenido | El propio proveedor copia el contenido, en el caso de los proveedores que pueden hacerlo |
@@ -74,7 +74,7 @@ El servicio está escrito en TypeScript con NestJS. Es una sola imagen de conten
 | Proveedor | Un servicio de almacenamiento que guarda el contenido: un disco, un almacén de objetos, un servidor WebDAV, un servicio de vídeo |
 | Módulo de proveedor | La parte del servicio que habla con un proveedor. Cada módulo declara sus *capacidades* |
 | Capacidad | Algo que un módulo de proveedor puede hacer, como `direct_upload` o `signed_urls`. Una operación que el módulo de una biblioteca no puede hacer responde `501` |
-| Biblioteca | Un contenedor de archivos en un proveedor, registrado en el servicio y conocido por su `key`, un nombre corto que se elige al registrarlo y no cambia nunca |
+| Biblioteca | Un contenedor de archivos en un proveedor, registrado en el servicio y nombrado por su `provider` y su `external_id`, lo que lo identifica en el proveedor |
 | Bloque del proveedor | Lo que es del proveedor en una biblioteca y en un archivo, con el nombre del proveedor y con sus palabras: `s3` con `bucket` y `key`, `bunny_stream` con `library_id` y `video_id`. Dice dónde está la biblioteca o el archivo en el proveedor, y los ajustes del módulo |
 | Credencial | Un secreto que pide un proveedor, como una clave de acceso. Se escribe a través de la API y nunca se devuelve |
 | Clave maestra | 32 bytes aleatorios, guardados en un archivo fuera de la base de datos, que cifran las credenciales |

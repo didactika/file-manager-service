@@ -13,7 +13,7 @@ Hay trabajo que no cabe dentro de una llamada HTTP: comprobar durante horas si h
 
 | `kind` | La inicia | La hace |
 |---|---|---|
-| `library_sync` | `POST /v1/libraries/{library}/sync` | Un trabajo `LIBRARY_SYNC` y después un trabajo `LIBRARY_SYNC_PAGE` por cada página del proveedor |
+| `library_sync` | `POST /v1/libraries/{provider}/{external_id}/sync` | Un trabajo `LIBRARY_SYNC` y después un trabajo `LIBRARY_SYNC_PAGE` por cada página del proveedor |
 | `batch_update` | `POST /v1/files/batch/update` con más de 100 archivos | Un trabajo `BATCH_UPDATE`, en bloques de 100 |
 | `batch_delete` | `POST /v1/files/batch/delete` con más de 100 uuids | Un trabajo `BATCH_DELETE`, en bloques de 100 |
 

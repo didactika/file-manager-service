@@ -48,7 +48,7 @@ A library may already hold files when it is registered, and files can be added o
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Asks for a synchronisation of a library (`POST /v1/libraries/{library}/sync`). | Requires the capability `listing`; creates a `library_sync` task and queues `LIBRARY_SYNC` in one transaction, and answers `202` with the task. |
+| 1 | Asks for a synchronisation of a library (`POST /v1/libraries/{provider}/{external_id}/sync`). | Requires the capability `listing`; creates a `library_sync` task and queues `LIBRARY_SYNC` in one transaction, and answers `202` with the task. |
 | 2 |  | The worker marks the task `running` and queues the first page, with the time the synchronisation started. |
 | 3 |  | For each page, of the largest size the provider lists, brings known files in line through the file state keeper and records the attachments it did not know. |
 | 4 |  | Adopts the files it did not know, in one transaction per page with one `file_imported` each; moves the counters and queues the next page. |

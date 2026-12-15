@@ -144,7 +144,7 @@ export class GcsProvider extends ObjectStoreProvider {
     private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (bucket: Bucket) => Promise<T>, retry = true): Promise<T> {
         const bucket = this.bucketOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.key, subject, retry }, () => task(bucket));
+        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, retry }, () => task(bucket));
     }
 
     /**

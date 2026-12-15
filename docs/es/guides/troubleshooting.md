@@ -39,7 +39,7 @@ Tres lugares responden a la mayoría de las preguntas:
 | Una clave responde `401` | Está mal escrita, es desconocida, ha caducado o está desactivada, o el archivo aún no se ha leído | Compruebe la entrada; espere `AUTH_KEYS_RELOAD_SECONDS` tras un cambio |
 | Un token responde `401` | Emisor o audiencia incorrectos, caducado, firmado con un algoritmo que no está en `AUTH_JWT_ALGORITHMS`, o sin `sub` o `exp` | Compare el token con los ajustes |
 | `403 insufficient_scope` | A la credencial le falta el ámbito que nombra `detail` | Concédale el ámbito |
-| `404` en una biblioteca que existe | La credencial no puede verla | Añada la biblioteca a `libraries`, o use `"*"` |
+| `404` en una biblioteca que existe | La credencial no puede verla | Añada la biblioteca a `libraries` como `<provider>/<external id>`, o use `"*"` |
 | Un token no ve ninguna biblioteca | No tiene un claim de bibliotecas | Pida al emisor que añada `libraries`, o fije `AUTH_JWT_LIBRARIES_CLAIM` al claim que usa |
 | `429 rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en una ruta | Reduzca el ritmo, o suba el límite |
 | Todos los clientes quedan limitados a la vez | La API está detrás de un proxy y cuenta la dirección del proxy | Fije `TRUST_PROXY=true`, solo detrás de un proxy que usted controle |
@@ -107,7 +107,7 @@ Tres lugares responden a la mayoría de las preguntas:
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
 | Los avisos responden `401 invalid_signature` | No hay `webhook_secret`, Bunny tiene otro distinto, llega otra cabecera, o un proxy cambió el cuerpo | Véase [Recibir avisos de los proveedores](page:guides/receive-provider-notices) |
-| Los avisos responden `404` | La dirección no termina en la `key` de una biblioteca de Bunny Stream | Use `/v1/providers/bunny-stream/webhooks/<key>` |
+| Los avisos responden `404` | La dirección no termina en el id de una biblioteca de vídeos de Bunny Stream registrada | Use `/v1/providers/bunny-stream/webhooks/<id de la biblioteca>`, o vuelva a fijarla con `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook` |
 | Los avisos llegan pero nada cambia | El vídeo no es un archivo que el servicio conozca, o el archivo se borró | Una sincronización adopta los vídeos desconocidos |
 
 ## Mensajes

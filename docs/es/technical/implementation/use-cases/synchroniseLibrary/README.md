@@ -19,7 +19,7 @@ Diseño: [README](../../../design/use-cases/synchroniseLibrary/README.md)
 
 | Elemento | Tipo | Ubicación | Verificado |
 | --- | --- | --- | --- |
-| `LibrariesService.synchronise` | servicio | `src/modules/libraries/libraries.service.ts:244` | sí |
+| `LibrariesService.synchronise` | servicio | `src/modules/libraries/libraries.service.ts:247` | sí |
 | `LibrarySyncRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/library-sync.runner.ts:29` | sí |
 | `LibrarySyncPageRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:44` | sí |
 | `LibrarySyncPageRunner.applyPage` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:78` | sí |
@@ -34,4 +34,4 @@ Diseño: [README](../../../design/use-cases/synchroniseLibrary/README.md)
 | "keeps a pending file that the synchronisation does not find, because its content is still arriving" | A4, RN-013 | `tests/integration/worker.spec.ts:88` |
 | "answers with the running synchronisation instead of starting a second one" | A1, RN-014 | `tests/integration/worker.spec.ts:105` |
 | "publishes notification_generated when a job ends in FAILED, and closes its task" | A6 | `tests/integration/worker.spec.ts:210` |
-| "lists videos page by page with their captions" | paso 3 | `tests/providers/bunny.spec.ts:99` |
+| "lists videos page by page with their captions" | paso 3 | `tests/providers/bunny.spec.ts:98` |

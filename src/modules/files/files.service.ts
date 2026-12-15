@@ -13,6 +13,7 @@ import { Semaphore } from "../../shared/utils/semaphore";
 import { AuditService } from "../audit/audit.service";
 import LibraryAccess from "../auth/library-access";
 import { EventOutbox } from "../events/event-outbox";
+import LibraryNames from "../libraries/library-names";
 import { LibraryResolver } from "../libraries/library.resolver";
 import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 import { ProviderRegistry } from "../providers/core/provider-registry";
@@ -25,6 +26,7 @@ import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSc
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewObject, Rendition, ReservedObject, UploadGrant } from "../../types/providers/provider.types";
 import type { PageSlice } from "../../types/http/hal.types";
+import type { LibraryName } from "../../types/libraries/libraries.types";
 import type { CreatedForUpload } from "../../types/uploads/uploads.types";
 
 /** Batches up to this size are done inside the call; larger ones become a task. */
@@ -57,12 +59,12 @@ export class FilesService {
      * the provider to copy it from an address.
      *
      * @param identity - The caller.
-     * @param libraryKey - The key of the library.
+     * @param libraryName - The library.
      * @param body - The file.
      * @returns The file and its upload grant.
      */
-    public async create(identity: Identity, libraryKey: string, body: z.infer<typeof FileCreateSchema>): Promise<Record<string, unknown>> {
-        const library = await this.resolver.open(identity, libraryKey);
+    public async create(identity: Identity, libraryName: LibraryName, body: z.infer<typeof FileCreateSchema>): Promise<Record<string, unknown>> {
+        const library = await this.resolver.open(identity, libraryName);
         const uuid = randomUUID();
         const object: NewObject = { uuid, name: body.name, mediaType: body.media_type, sizeBytes: body.size_bytes, folder: body.folder ?? null };
 
@@ -91,7 +93,7 @@ export class FilesService {
 
         const file = await this.record(library, uuid, body, reserved, upload?.protocol ?? "copy", proxyToken, expiresAt);
 
-        this.audit.record({ subject: identity.subject, action: "create_file", target: libraryKey, targetUuid: uuid, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "create_file", target: LibraryNames.path(libraryName), targetUuid: uuid, result: "ok" });
 
         return {
             file: this.view(file),
@@ -105,18 +107,18 @@ export class FilesService {
      * grant is handed out, whatever the provider can sign.
      *
      * @param identity - The caller.
-     * @param libraryKey - The key of the library.
+     * @param libraryName - The library.
      * @param fields - The file, as the form described it.
      * @returns The open library and the file, pending its content.
      */
-    public async createForUpload(identity: Identity, libraryKey: string, fields: NewFileFields): Promise<CreatedForUpload> {
-        const library = await this.resolver.open(identity, libraryKey);
+    public async createForUpload(identity: Identity, libraryName: LibraryName, fields: NewFileFields): Promise<CreatedForUpload> {
+        const library = await this.resolver.open(identity, libraryName);
         const uuid = randomUUID();
         const reserved = await library.provider.reserve(library.context, { uuid, name: fields.name, mediaType: fields.media_type, folder: fields.folder ?? null });
         const expiresAt = new Date(Date.now() + this.config.getOrThrow<number>("UPLOAD_GRANT_SECONDS") * 1000);
         const file = await this.record(library, uuid, fields, reserved, "multipart", null, expiresAt);
 
-        this.audit.record({ subject: identity.subject, action: "create_file", target: libraryKey, targetUuid: uuid, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "create_file", target: LibraryNames.path(libraryName), targetUuid: uuid, result: "ok" });
 
         return { library, file };
     }
@@ -168,14 +170,14 @@ export class FilesService {
      * it, whatever the case) and the last change.
      *
      * @param identity - The caller.
-     * @param libraryKey - The key of the library.
+     * @param libraryName - The library.
      * @param query - Filters, extras and the page.
      * @returns The page.
      */
-    public async list(identity: Identity, libraryKey: string, query: z.infer<typeof FileListQuerySchema>): Promise<PageSlice<Record<string, unknown>>> {
+    public async list(identity: Identity, libraryName: LibraryName, query: z.infer<typeof FileListQuerySchema>): Promise<PageSlice<Record<string, unknown>>> {
         if (query.page !== undefined && query.cursor !== undefined) throw ProblemError.invalid("Send page or cursor, not both.");
 
-        const library = await this.resolver.open(identity, libraryKey);
+        const library = await this.resolver.open(identity, libraryName);
         const include = FilesService.include(query.include);
         const where: Prisma.FileWhereInput = { libraryId: library.row.id };
 
@@ -240,7 +242,7 @@ export class FilesService {
         const file = await this.find(identity, uuid);
         const saved = await this.applyChanges(file, body);
 
-        this.audit.record({ subject: identity.subject, action: "update_file", target: file.library.key, targetUuid: uuid, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "update_file", target: LibraryNames.path(file.library), targetUuid: uuid, result: "ok" });
 
         return this.view(saved);
     }
@@ -258,7 +260,7 @@ export class FilesService {
         await library.provider.remove(library.context, file.providerRef);
         await this.state.forget(file);
 
-        this.audit.record({ subject: identity.subject, action: "delete_file", target: file.library.key, targetUuid: uuid, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "delete_file", target: LibraryNames.path(file.library), targetUuid: uuid, result: "ok" });
     }
 
     /**
@@ -288,7 +290,7 @@ export class FilesService {
     public async batchGet(identity: Identity, body: z.infer<typeof BatchGetSchema>): Promise<Record<string, unknown>> {
         const include = new Set<Include>(body.include ?? []);
         const rows = (await this.prisma.file.findMany({ where: { uuid: { in: body.uuids } }, include: { library: true, ...(include.has("attachments") ? { attachments: true } : {}) } }))
-            .filter((file) => LibraryAccess.allows(identity, file.library.key));
+            .filter((file) => LibraryAccess.allows(identity, file.library));
         const libraries = new Map<bigint, OpenLibrary>();
 
         if (include.has("renditions")) {
@@ -364,7 +366,7 @@ export class FilesService {
         for (const item of items) {
             const file = byUuid.get(item.uuid);
 
-            if (!file || !LibraryAccess.allows(identity, file.library.key)) {
+            if (!file || !LibraryAccess.allows(identity, file.library)) {
                 results.push({ uuid: item.uuid, status: "not_found" });
                 continue;
             }
@@ -387,7 +389,7 @@ export class FilesService {
      */
     public async deleteMany(identity: Identity, uuids: readonly string[]): Promise<{ uuid: string; status: string; code?: string }[]> {
         const rows = (await this.prisma.file.findMany({ where: { uuid: { in: [...uuids] } }, include: { library: true } }))
-            .filter((file) => LibraryAccess.allows(identity, file.library.key));
+            .filter((file) => LibraryAccess.allows(identity, file.library));
         const byLibrary = new Map<bigint, FileWithLibrary[]>();
         const results = new Map<string, { uuid: string; status: string; code?: string }>(uuids.map((uuid) => [uuid, { uuid, status: "not_found" }]));
 
@@ -423,7 +425,7 @@ export class FilesService {
     public async find(identity: Identity, uuid: string): Promise<FileWithLibrary> {
         const file = await activeClient().file.findUnique({ where: { uuid }, include: { library: true } });
 
-        if (!file || !LibraryAccess.allows(identity, file.library.key)) throw ProblemError.notFound("File");
+        if (!file || !LibraryAccess.allows(identity, file.library)) throw ProblemError.notFound("File");
 
         return file;
     }

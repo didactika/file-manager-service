@@ -4,7 +4,7 @@ summary: How to register a bucket, container, zone, folder or video library as a
 order: 20
 ---
 
-A library must exist at its provider before it is registered: create the bucket, container, storage zone, folder or video library there first. This guide registers it in the service and gives it its credentials. The calls need a credential with `libraries:admin` that sees the library (its `key` in `libraries`, or `"*"`).
+A library must exist at its provider before it is registered: create the bucket, container, storage zone, folder or video library there first. This guide registers it in the service and gives it its credentials. The calls need a credential with `libraries:admin` that sees the library (`<provider>/<external id>` or its provider in `libraries`, or `"*"`).
 
 ```bash
 export FM=https://files.example.org
@@ -22,9 +22,7 @@ The answer lists the modules turned on in this deployment. Each one says the nam
 ## 2. Register the library
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d '{
-  "key": "course-videos",
-  "provider": "s3",
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3 -d '{
   "name": "Course videos",
   "s3": { "bucket": "media-example", "region": "eu-west-1", "prefix": "videos" }
 }'
@@ -32,12 +30,11 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d 
 
 | Field | Meaning |
 |---|---|
-| `key` | The name the service knows the library by, in every route and event: lower-case letters, digits and hyphens, from 2 to 63 characters. It never changes. Optional: without it, the service makes one from `name`, and adds a number when that one is taken |
-| `provider` | The module |
+| `s3`, in the address | The module of the provider |
 | `name` | A name for people, at most 255 characters. It may change |
-| `s3` | The block of the provider, named after it and written in its words. It says where the library is at the provider, here `bucket` (no spaces or slashes, at most 255 characters), and the settings of the module, which are optional and have defaults |
+| `s3` | The block of the provider, named after it and written in its words. It says where the library is at the provider, here `bucket` (no spaces or slashes, not `.` or `..`, at most 255 characters), which becomes the `external_id` of the library, and the settings of the module, which are optional and have defaults |
 
-The answer is `201` with the library, without credentials yet, and `library_registered` is published. From now on the library is `course-videos` in every route, whatever its provider. A body with a field that is not one of these, such as the block of another provider, answers `400 invalid_request`.
+The answer is `201` with the library, without credentials yet, and `library_registered` is published. From now on the library is `/v1/libraries/s3/media-example` in every route: its provider and its `external_id`, which never change. A character of the `external_id` that an address does not take as it is goes percent-encoded. A body with a field that is not one of these, such as the block of another provider, answers `400 invalid_request`.
 
 Only a library of the local module, which has no credentials, is checked at this point: its directory is created. The others are checked when their credentials are set.
 
@@ -58,7 +55,7 @@ An unknown setting, or a value of the wrong type, answers `400 invalid_request` 
 ## 3. Set the credentials
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/course-videos/credentials -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/s3/media-example/credentials -d '{
   "credentials": { "access_key_id": "AKIAEXAMPLE0000001", "secret_access_key": "secret:s3-media-example" }
 }'
 ```
@@ -102,7 +99,7 @@ The credentials of each module:
 A Bunny Stream library, with every credential by reference:
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/example-library/credentials -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/bunny-stream/100001/credentials -d '{
   "credentials": {
     "api_key": "secret:bunny-stream-100001",
     "token_key": "secret:bunny-stream-100001-token",
@@ -114,10 +111,10 @@ curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/exam
 ## 4. Check
 
 ```bash
-curl -H "$AUTH" $FM/v1/libraries/course-videos
+curl -H "$AUTH" $FM/v1/libraries/s3/media-example
 ```
 
-The library shows its `key`, the block of its provider with every setting and its default, its capabilities and the state of its credentials. [Upload a file](page:guides/upload-a-file) stores a first file in it. If the bucket already holds files, [Synchronise a library](page:guides/synchronise-a-library) adopts them.
+The library shows its `provider` and its `external_id`, the block of its provider with every setting and its default, its capabilities and the state of its credentials. [Upload a file](page:guides/upload-a-file) stores a first file in it. If the bucket already holds files, [Synchronise a library](page:guides/synchronise-a-library) adopts them.
 
 ## Bunny: create or find libraries with the account key
 
@@ -127,8 +124,8 @@ With `BUNNY_ACCOUNT_KEY` set, Bunny libraries need no keys copied by hand:
 # The video libraries of the account, and which are registered here
 curl -H "$AUTH" $FM/v1/providers/bunny-stream/video-libraries
 
-# Register one that exists, with its name and its own key
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/providers/bunny-stream/video-libraries/100002/registration -d '{"key": "example-talks"}'
+# Register one that exists, with its name and its API key
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/providers/bunny-stream/video-libraries/100002/registration -d '{}'
 
 # Create a new video library at Bunny and register it
 curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/providers/bunny-stream/video-libraries -d '{"name": "Example courses"}'
@@ -137,7 +134,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/providers/bun
 curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/providers/bunny-storage/storage-zones -d '{"name": "example-documents", "region": "DE"}'
 ```
 
-Each answer is the library, already with its credentials. Its `key` comes from the name at Bunny unless the body gives one. `cdn_hostname` comes from the pull zone of the video library; give `bunny_stream.cdn_hostname` in the body to serve it from your own host, and any other setting in the same block (`bunny_storage` for a storage zone). The account key is used only by these routes.
+Each answer is the library, already with its credentials. Its address comes from Bunny: `/v1/libraries/bunny-stream/<id of the video library>` or `/v1/libraries/bunny-storage/<name of the zone>`. `cdn_hostname` comes from the pull zone of the video library; give `bunny_stream.cdn_hostname` in the body to serve it from your own host, and any other setting in the same block (`bunny_storage` for a storage zone). The account key is used only by these routes.
 
 ## Rotate credentials
 
@@ -150,17 +147,17 @@ A credential cannot be removed through the API; it can only be replaced.
 ## Change a library
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/libraries/course-videos -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/libraries/s3/media-example -d '{
   "name": "Course videos 2026"
 }'
 ```
 
-`name` and the block of the provider may be changed. The block replaces the settings whole and is checked against the module; it may leave out where the library is, and naming another bucket answers `422 library_place_fixed`: register another library instead. The `key` cannot be changed. A new name publishes `library_updated`; new settings publish nothing. Changing `prefix` does not move files already stored: they stay where they were.
+`name` and the block of the provider may be changed. The block replaces the settings whole and is checked against the module; it may leave out where the library is, and naming another bucket answers `422 library_place_fixed`: register another library instead. The address of the library does not change. A new name publishes `library_updated`; new settings publish nothing. Changing `prefix` does not move files already stored: they stay where they were.
 
 ## Remove a library
 
 ```bash
-curl -H "$AUTH" -X DELETE $FM/v1/libraries/course-videos
+curl -H "$AUTH" -X DELETE $FM/v1/libraries/s3/media-example
 ```
 
 The answer is `204`. The library, its credentials and the records of its files, folders, attachments, uploads and grants are removed from the service, and `library_removed` is published; no `file_deleted` is published for its files. The content at the provider is not touched: registering the library again and synchronising it adopts its files, with new `uuid`s.
@@ -170,13 +167,12 @@ The answer is `204`. The library, its credentials and the records of its files, 
 | Answer | Cause | What to do |
 |---|---|---|
 | `400 invalid_request` with the name of the block, such as `s3.…` | A setting is unknown or of the wrong type | Use the settings of [Providers](page:reference/providers), or the schema of `GET /v1/providers/{provider}` |
-| `400 invalid_request` with `unknown fields` | A field the body does not have, such as `external_id`, `settings` or the block of another provider | Write what is of the provider in its own block |
+| `400 invalid_request` with `unknown fields` | A field the body does not have, such as `provider`, `external_id`, `settings` or the block of another provider | Write what is of the provider in its own block |
 | `400 invalid_request` with `unknown credentials` or `missing credentials` | A credential name the module does not have, or a required one never set | Use the names of the table above |
-| `404 not_found` | The library is not registered, or the credential may not see it | Check the `key` and the `libraries` of the credential |
+| `404 not_found` | The library is not registered, or the credential may not see it | Check the provider and the `external_id` in the address, and the `libraries` of the credential |
 | `409 library_exists` | That bucket, container, zone or folder of the provider is already registered | Change it with `PATCH` instead |
-| `409 library_key_taken` | Another library has the `key` given, or every key the name gives is taken | Choose another `key` |
 | `422 library_place_fixed` | A `PATCH` names another bucket, container, zone or folder | Register another library |
-| `422 provider_not_available` | The module is not in `PROVIDERS` | Turn it on |
+| `422 provider_not_available` | The module named in the address is not in `PROVIDERS` | Turn it on |
 | `422 secret_store_not_configured` | A reference was given and `SECRETS_DIR` is not set | Set `SECRETS_DIR` in the API and the worker |
 | `422 secret_not_found` | No file with that name in `SECRETS_DIR` | Create it, readable by the processes |
 | `422 library_not_found_at_provider` | Google Cloud Storage or Azure: the bucket or container does not exist, or the credentials cannot see it | Check the name and the rights of the account |

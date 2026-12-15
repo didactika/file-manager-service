@@ -8,10 +8,11 @@ info:
     storage provider. Whoever uses it creates, organises, reads, shares and deletes files
     without knowing where they are, and the bytes never go through the server.
 
-    **Language.** A *library* is a container of files at a provider. It is known by its
-    `key`, a short name chosen when it is registered and never changed, which is what the
-    routes, the events and the access lists use. A *file* is a video, an audio, an image or a
-    document. A
+    **Language.** A *library* is a container of files at a provider. It is named by its
+    `provider` and by its `external_id`, what identifies it there (a bucket, a container, a
+    library id): the two together are what the routes
+    (`/v1/libraries/{provider}/{external_id}`), the events and the access lists use, and no
+    two libraries share both. A *file* is a video, an audio, an image or a document. A
     *rendition* is a version of the content the provider offers (the original, a quality). An
     *attachment* is a small file attached to another one (a caption, a
     thumbnail). A *read grant* is an address of file manager that expires and redirects to the
@@ -175,8 +176,8 @@ paths:
     get:
       tags: [libraries]
       operationId: listLibraries
-      summary: List the libraries the identity may see
-      description: 'One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.'
+      summary: List the libraries of every provider the identity may see
+      description: 'By provider and, inside each, by `external_id`; `GET /v1/libraries/{provider}` lists those of one provider alone. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.'
       security: [{bearer: ['files:read']}]
       parameters:
         - { $ref: '#/components/parameters/PageNumber' }
@@ -198,9 +199,9 @@ paths:
                 page:
                   value:
                     data:
-                      - key: example-library
+                      - provider: bunny-stream
+                        external_id: '100001'
                         name: Example library
-                        provider: bunny-stream
                         bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                         capabilities:
                           - direct_upload
@@ -225,16 +226,76 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
+  '/v1/libraries/{provider}':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}]
+    get:
+      tags: [libraries]
+      operationId: listLibrariesOfProvider
+      summary: List the libraries of a provider the identity may see
+      description: >-
+        The libraries of one provider alone, as `GET /v1/libraries` lists those of all. One page
+        in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask
+        for a page with `page` and `limit`. A provider that is not turned on and has no library
+        answers `404`.
+      security: [{bearer: ['files:read']}]
+      parameters:
+        - { $ref: '#/components/parameters/PageNumber' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: One page of the libraries of the provider the identity may see.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination, _links]
+                description: One page of libraries in HAL, as @didactika/prisma-autoread writes it.
+                properties:
+                  data: { type: array, items: {$ref: '#/components/schemas/Library'} }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+                  _links: { $ref: '#/components/schemas/HalLinks' }
+              examples:
+                page:
+                  value:
+                    data:
+                      - provider: bunny-stream
+                        external_id: '100001'
+                        name: Example library
+                        bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                        capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
+                        credentials:
+                          fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
+                        created_at: '2026-12-11T08:00:00.000Z'
+                        updated_at: '2026-12-11T08:00:30.000Z'
+                      - provider: bunny-stream
+                        external_id: '100002'
+                        name: Example talks
+                        bunny_stream: { library_id: '100002', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: talks.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
+                        capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
+                        credentials:
+                          fields: [{name: api_key, source: value, set_at: '2026-12-11T09:00:00.000Z', last4: mple}]
+                        created_at: '2026-12-11T09:00:00.000Z'
+                        updated_at: '2026-12-11T09:00:00.000Z'
+                    pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false }
+                    _links:
+                      self: { href: 'https://files.example.org/v1/libraries/bunny-stream?page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/libraries/bunny-stream?page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/libraries/bunny-stream?page=1&limit=50' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
     post:
       tags: [libraries]
       operationId: registerLibrary
       summary: Register a library
       description: >-
-        Registers a library that exists at the provider. The body carries what every provider
-        shares (`key`, `name`, `provider`) and one block named after the provider, which says
-        where the library is there and its settings; `GET /v1/providers/{provider}` gives the
-        JSON Schema of that block. Without a `key` the library gets the one its name gives,
-        numbered when it is taken. Its credentials are set afterwards with
+        Registers a library that exists at the provider named in the address. The body carries
+        its `name` and one block named after the provider, which says where the library is
+        there and its settings; `GET /v1/providers/{provider}` gives the JSON Schema of that
+        block. What identifies the library at the provider becomes its `external_id`, the
+        second piece of its address. Its credentials are set afterwards with
         `PUT .../credentials`; no response ever returns them. `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
@@ -245,9 +306,7 @@ paths:
             examples:
               bunnyStream:
                 value:
-                  key: example-library
                   name: Example library
-                  provider: bunny-stream
                   bunny_stream: { library_id: '100001', cdn_hostname: media.example.org }
       responses:
         '201':
@@ -258,9 +317,9 @@ paths:
               examples:
                 registered:
                   value:
-                    key: example-library
-                    name: Example library
                     provider: bunny-stream
+                    external_id: '100001'
+                    name: Example library
                     bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials: { fields: [] }
@@ -269,10 +328,24 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: The provider named in the address is not turned on in this deployment.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                providerNotAvailable:
+                  value:
+                    type: 'https://files.example.org/problems/provider-not-available'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The provider gcs is not available in this deployment.
+                    code: provider_not_available
         '429': { $ref: '#/components/responses/RateLimited' }
-  '/v1/libraries/{library}':
-    parameters: [{$ref: '#/components/parameters/Library'}]
+  '/v1/libraries/{provider}/{external_id}':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     get:
       tags: [libraries]
       operationId: getLibrary
@@ -287,9 +360,9 @@ paths:
               examples:
                 library:
                   value:
-                    key: example-library
-                    name: Example library
                     provider: bunny-stream
+                    external_id: '100001'
+                    name: Example library
                     bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
@@ -306,8 +379,8 @@ paths:
       summary: Change the name or the settings of a library
       description: >-
         The settings are those of the block of its provider, which replaces the ones kept.
-        Neither the `key` nor where the library is at the provider can change: that is another
-        library. `library_updated` is published when the name changes.
+        Where the library is at the provider cannot change, and so neither does its address:
+        that is another library. `library_updated` is published when the name changes.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: true
@@ -326,9 +399,9 @@ paths:
               examples:
                 renamed:
                   value:
-                    key: example-library-2026
-                    name: Example library 2026
                     provider: bunny-stream
+                    external_id: '100001'
+                    name: Example library 2026
                     bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
@@ -354,8 +427,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
-  '/v1/libraries/{library}/credentials':
-    parameters: [{$ref: '#/components/parameters/Library'}]
+  '/v1/libraries/{provider}/{external_id}/credentials':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     put:
       tags: [libraries]
       operationId: setLibraryCredentials
@@ -392,8 +465,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
-  '/v1/libraries/{library}/sync':
-    parameters: [{$ref: '#/components/parameters/Library'}]
+  '/v1/libraries/{provider}/{external_id}/sync':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     post:
       tags: [libraries]
       operationId: syncLibrary
@@ -432,8 +505,8 @@ paths:
       operationId: listBunnyVideoLibraries
       summary: List the video libraries of the Bunny account
       description: >-
-        The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library
-        of this service that holds it, or null when none does yet. One page in HAL, as
+        The video libraries of the account of `BUNNY_ACCOUNT_KEY`, each with the library of this
+        service that holds it, or null when none does yet. One page in HAL, as
         @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page
         with `page` and `limit`.
       security: [{bearer: ['libraries:admin']}]
@@ -457,7 +530,7 @@ paths:
                 account:
                   value:
                     data:
-                      - { id: '100001', name: Example courses, library: example-courses }
+                      - { id: '100001', name: Example courses, library: { provider: bunny-stream, external_id: '100001' } }
                       - { id: '100002', name: Example talks, library: null }
                     pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false }
                     _links:
@@ -486,8 +559,8 @@ paths:
       summary: Create a video library at Bunny and register it
       description: >-
         Creates the video library in the account and registers it with its own API key, and
-        `cdn_hostname` taken from its pull zone unless `bunny_stream` gives one. Its `key` is
-        the one sent, or the one its name gives.
+        `cdn_hostname` taken from its pull zone unless `bunny_stream` gives one. Its address
+        is `/v1/libraries/bunny-stream/{id}`, with the id Bunny gives it.
         Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service.
         `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
@@ -507,9 +580,9 @@ paths:
               examples:
                 created:
                   value:
-                    key: example-courses
-                    name: Example courses
                     provider: bunny-stream
+                    external_id: '100001'
+                    name: Example courses
                     bunny_stream: { library_id: '100001', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: vz-example.b-cdn.net, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
@@ -555,8 +628,8 @@ paths:
       description: >-
         Reads the video library from the account and registers it with its name, its own API
         key, and `cdn_hostname` taken from its pull zone unless `bunny_stream` gives one. Its
-        `key` is the one sent, or the one its name gives. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this
-        service. `library_registered` is published.
+        address is `/v1/libraries/bunny-stream/{id}`. Unless `webhook` is `false`, its webhook
+        is set at Bunny to the address of this service. `library_registered` is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: false
@@ -564,7 +637,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/BunnyVideoLibraryRegistration' }
             examples:
-              ownHost: { value: { key: example-talks, bunny_stream: { cdn_hostname: media.example.org } } }
+              ownHost: { value: { bunny_stream: { cdn_hostname: media.example.org } } }
       responses:
         '201':
           description: Registered.
@@ -574,9 +647,9 @@ paths:
               examples:
                 registered:
                   value:
-                    key: example-talks
-                    name: Example talks
                     provider: bunny-stream
+                    external_id: '100002'
+                    name: Example talks
                     bunny_stream: { library_id: '100002', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                     capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                     credentials:
@@ -617,7 +690,7 @@ paths:
       description: >-
         For a video library registered without its webhook. Keeps the read-only key of the
         library, which Bunny signs its notices with, and then sets the webhook of the library at
-        Bunny to `/v1/providers/bunny-stream/webhooks/<key>` of this service. From then on a
+        Bunny to `/v1/providers/bunny-stream/webhooks/<library id>` of this service. From then on a
         video becomes `available` the moment Bunny finishes it. Calling it again sets the same
         address.
       security: [{bearer: ['libraries:admin']}]
@@ -630,11 +703,11 @@ paths:
               examples:
                 set:
                   value:
-                    webhook_url: 'https://files.example.org/v1/providers/bunny-stream/webhooks/example-talks'
+                    webhook_url: 'https://files.example.org/v1/providers/bunny-stream/webhooks/100002'
                     library:
-                      key: example-talks
-                      name: Example talks
                       provider: bunny-stream
+                      external_id: '100002'
+                      name: Example talks
                       bunny_stream: { library_id: '100002', api_url: 'https://video.bunnycdn.com', tus_url: 'https://video.bunnycdn.com/tusupload', cdn_hostname: media.example.org, cdn_scheme: https, webhook_signature_header: x-bunnystream-signature }
                       capabilities: [direct_upload, resumable_upload, signed_urls, renditions, attachments, webhooks, copy_from_url, listing]
                       credentials:
@@ -673,7 +746,8 @@ paths:
       summary: Create a storage zone at Bunny and register it
       description: >-
         Creates the storage zone in the account and registers it with its password and its
-        storage endpoint. Its `key` is the one sent, or the name of the zone. `library_registered` is published.
+        storage endpoint. Its address is `/v1/libraries/bunny-storage/{name}`. `library_registered`
+        is published.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: true
@@ -691,9 +765,9 @@ paths:
               examples:
                 created:
                   value:
-                    key: example-documents
-                    name: example-documents
                     provider: bunny-storage
+                    external_id: example-documents
+                    name: example-documents
                     bunny_storage: { storage_zone: example-documents, storage_endpoint: 'https://storage.bunnycdn.com' }
                     capabilities: [signed_urls, attachments, listing]
                     credentials:
@@ -724,8 +798,8 @@ paths:
                     status: 422
                     detail: Bunny refused the name; it may be taken.
                     code: bunny_name_rejected
-  '/v1/libraries/{library}/files':
-    parameters: [{$ref: '#/components/parameters/Library'}]
+  '/v1/libraries/{provider}/{external_id}/files':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     post:
       tags: [files]
       operationId: createFile
@@ -766,7 +840,7 @@ paths:
                   value:
                     file:
                       uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                      library: { key: example-library, provider: bunny-stream }
+                      library: { provider: bunny-stream, external_id: '100001' }
                       folder: courses/2026
                       name: Lesson 01
                       media_type: video/mp4
@@ -790,7 +864,7 @@ paths:
                   value:
                     file:
                       uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f
-                      library: { key: example-library, provider: bunny-stream }
+                      library: { provider: bunny-stream, external_id: '100001' }
                       folder: courses/2026
                       name: Lesson 02
                       media_type: video/mp4
@@ -864,7 +938,7 @@ paths:
                   value:
                     data:
                       - uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                        library: { key: example-library, provider: bunny-stream }
+                        library: { provider: bunny-stream, external_id: '100001' }
                         folder: courses/2026
                         name: Lesson 01
                         media_type: video/mp4
@@ -878,16 +952,16 @@ paths:
                         updated_at: '2026-12-11T09:00:00.000Z'
                     pagination: { page: 1, limit: 50, total: 1, totalPages: 1, hasNext: false, hasPrev: false }
                     _links:
-                      self: { href: 'https://files.example.org/v1/libraries/example-library/files?folder=courses/2026&page=1&limit=50' }
-                      first: { href: 'https://files.example.org/v1/libraries/example-library/files?folder=courses/2026&page=1&limit=50' }
-                      last: { href: 'https://files.example.org/v1/libraries/example-library/files?folder=courses/2026&page=1&limit=50' }
+                      self: { href: 'https://files.example.org/v1/libraries/bunny-stream/100001/files?folder=courses/2026&page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/libraries/bunny-stream/100001/files?folder=courses/2026&page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/libraries/bunny-stream/100001/files?folder=courses/2026&page=1&limit=50' }
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
-  '/v1/libraries/{library}/files/upload':
-    parameters: [{$ref: '#/components/parameters/Library'}]
+  '/v1/libraries/{provider}/{external_id}/files/upload':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     post:
       tags: [files]
       operationId: uploadFile
@@ -932,7 +1006,7 @@ paths:
                   value:
                     file:
                       uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                      library: { key: example-library, provider: bunny-stream }
+                      library: { provider: bunny-stream, external_id: '100001' }
                       folder: courses/2026
                       name: Lesson 01
                       media_type: video/mp4
@@ -947,7 +1021,7 @@ paths:
                   value:
                     file:
                       uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f
-                      library: { key: media-example, provider: s3 }
+                      library: { provider: s3, external_id: media-example }
                       folder: null
                       name: lesson-02.mp4
                       media_type: video/mp4
@@ -1013,7 +1087,7 @@ paths:
                 plain:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { key: example-library, provider: bunny-stream }
+                    library: { provider: bunny-stream, external_id: '100001' }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
@@ -1028,7 +1102,7 @@ paths:
                 withExtras:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { key: example-library, provider: bunny-stream }
+                    library: { provider: bunny-stream, external_id: '100001' }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
@@ -1106,7 +1180,7 @@ paths:
                 language:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { key: example-library, provider: bunny-stream }
+                    library: { provider: bunny-stream, external_id: '100001' }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
@@ -1159,7 +1233,7 @@ paths:
                 refreshed:
                   value:
                     uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                    library: { key: example-library, provider: bunny-stream }
+                    library: { provider: bunny-stream, external_id: '100001' }
                     folder: courses/2026
                     name: Lesson 01
                     media_type: video/mp4
@@ -1212,7 +1286,7 @@ paths:
                   value:
                     items:
                       - uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-                        library: { key: example-library, provider: bunny-stream }
+                        library: { provider: bunny-stream, external_id: '100001' }
                         folder: courses/2026
                         name: Lesson 01
                         media_type: video/mp4
@@ -1365,8 +1439,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
-  '/v1/libraries/{library}/folders':
-    parameters: [{$ref: '#/components/parameters/Library'}]
+  '/v1/libraries/{provider}/{external_id}/folders':
+    parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     get:
       tags: [folders]
       operationId: listFolders
@@ -1400,9 +1474,9 @@ paths:
                     data: [{path: courses/2026, files: 42}, {path: courses/2027, files: 0}]
                     pagination: { page: 1, limit: 50, total: 2, totalPages: 1, hasNext: false, hasPrev: false }
                     _links:
-                      self: { href: 'https://files.example.org/v1/libraries/example-library/folders?parent=courses&page=1&limit=50' }
-                      first: { href: 'https://files.example.org/v1/libraries/example-library/folders?parent=courses&page=1&limit=50' }
-                      last: { href: 'https://files.example.org/v1/libraries/example-library/folders?parent=courses&page=1&limit=50' }
+                      self: { href: 'https://files.example.org/v1/libraries/bunny-stream/100001/folders?parent=courses&page=1&limit=50' }
+                      first: { href: 'https://files.example.org/v1/libraries/bunny-stream/100001/folders?parent=courses&page=1&limit=50' }
+                      last: { href: 'https://files.example.org/v1/libraries/bunny-stream/100001/folders?parent=courses&page=1&limit=50' }
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1876,7 +1950,7 @@ paths:
                     detail: The read grant has no uses left.
                     code: grant_exhausted
         '429': { $ref: '#/components/responses/RateLimited' }
-  '/v1/providers/{provider}/webhooks/{library}':
+  '/v1/providers/{provider}/webhooks/{external_id}':
     post:
       tags: [webhooks]
       operationId: receiveProviderWebhook
@@ -1894,12 +1968,12 @@ paths:
           description: Name of the provider module.
           schema: { type: string }
           example: bunny-stream
-        - name: library
+        - name: external_id
           in: path
           required: true
-          description: The key of the library.
-          schema: { type: string }
-          example: example-library
+          description: 'What identifies the library at the provider, as in `/v1/libraries/{provider}/{external_id}`.'
+          schema: { $ref: '#/components/schemas/LibraryExternalId' }
+          example: '100001'
       requestBody:
         required: true
         content:
@@ -2334,13 +2408,23 @@ components:
       description: 'The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.'
       schema: { type: string }
       example: eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9
-    Library:
-      name: library
+    LibraryProvider:
+      name: provider
       in: path
       required: true
-      description: The key of the library.
-      schema: { $ref: '#/components/schemas/LibraryKey' }
-      example: example-library
+      description: 'The provider of the library: the name of a provider module, as `GET /v1/providers` lists them.'
+      schema: { type: string, minLength: 1, maxLength: 40 }
+      example: bunny-stream
+    LibraryExternalId:
+      name: external_id
+      in: path
+      required: true
+      description: >-
+        What identifies the library at its provider: `bunny_stream.library_id`, `s3.bucket`,
+        `azure_blob.container`… It has no spaces or slashes; any other character an address
+        does not take as it is goes percent-encoded.
+      schema: { $ref: '#/components/schemas/LibraryExternalId' }
+      example: '100001'
     FileUuid:
       name: uuid
       in: path
@@ -2494,8 +2578,7 @@ components:
     Conflict:
       description: >-
         The state of the object does not allow the operation. The code tells which case:
-        `library_exists` (registering a library already registered), `library_key_taken`
-        (registering a library with the key of another one), `folder_not_empty`
+        `library_exists` (registering a library already registered), `folder_not_empty`
         (deleting a folder that holds files), `file_not_available` (a read grant for a file
         whose content has not arrived) and `file_already_available` (sending the content of
         a file twice).
@@ -2510,13 +2593,6 @@ components:
                 status: 409
                 detail: This library is already registered.
                 code: library_exists
-            libraryKeyTaken:
-              value:
-                type: 'https://files.example.org/problems/library-key-taken'
-                title: Conflict
-                status: 409
-                detail: Another library has this key.
-                code: library_key_taken
             folderNotEmpty:
               value:
                 type: 'https://files.example.org/problems/folder-not-empty'
@@ -2610,20 +2686,22 @@ components:
         retried: { type: integer }
         dead_lettered: { type: integer }
         reconnections: { type: integer }
-    LibraryKey:
+    LibraryExternalId:
       type: string
-      pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$'
+      minLength: 1
+      maxLength: 255
+      pattern: '^[^\s/\\]+$'
       description: >-
-        The short name a library is known by: 2 to 63 lower-case letters, digits and hyphens,
-        with a letter or a digit at both ends. Chosen when the library is registered and never
-        changed.
+        What identifies a library at its provider, in the provider's words: a bucket, a
+        container, a library id. Without spaces or slashes. It is set when the library is
+        registered and never changes.
     LibraryReference:
       type: object
-      required: [key, provider]
-      description: A library is named by its key; the provider that holds it comes along.
+      required: [provider, external_id]
+      description: 'A library is named by its provider and by what identifies it there; its address is `/v1/libraries/{provider}/{external_id}`.'
       properties:
-        key: { $ref: '#/components/schemas/LibraryKey' }
         provider: { type: string, description: Name of the provider module. }
+        external_id: { $ref: '#/components/schemas/LibraryExternalId' }
     Media:
       type: object
       required: [duration_seconds]
@@ -2834,14 +2912,15 @@ components:
               last4: { type: [string, 'null'], description: Last four characters of a value; null for a reference. }
     Library:
       type: object
-      required: [key, name, provider, capabilities, credentials]
+      required: [provider, external_id, name, capabilities, credentials]
       description: >-
-        A library: what every provider shares and, under the name of its provider, where it is
-        there and its settings. Only the block of its own provider is present; never a credential.
+        A library: its provider and what identifies it there, which name it in every address,
+        what every provider shares and, under the name of its provider, where it is there and
+        its settings. Only the block of its own provider is present; never a credential.
       properties:
-        key: { $ref: '#/components/schemas/LibraryKey' }
-        name: { type: string, description: Its name for people. }
         provider: { type: string, description: Name of the provider module. }
+        external_id: { $ref: '#/components/schemas/LibraryExternalId' }
+        name: { type: string, description: Its name for people. }
         bunny_stream: { $ref: '#/components/schemas/BunnyStreamLibrary' }
         bunny_storage: { $ref: '#/components/schemas/BunnyStorageLibrary' }
         s3: { $ref: '#/components/schemas/S3Library' }
@@ -2855,14 +2934,12 @@ components:
         updated_at: { type: string, format: date-time }
     LibraryRegistration:
       type: object
-      required: [provider, name]
+      required: [name]
       additionalProperties: false
-      minProperties: 3
-      maxProperties: 4
-      description: What every provider shares, and the block of the provider named in `provider`, which is required.
+      minProperties: 2
+      maxProperties: 2
+      description: The name of the library and the block of the provider named in the address, which is required and says where the library is there.
       properties:
-        key: { $ref: '#/components/schemas/LibraryKey' }
-        provider: { type: string }
         name: { type: string, minLength: 1, maxLength: 255 }
         bunny_stream: { $ref: '#/components/schemas/BunnyStreamLibrary' }
         bunny_storage: { $ref: '#/components/schemas/BunnyStorageLibrary' }
@@ -2877,21 +2954,21 @@ components:
       properties:
         id: { type: string, description: The id Bunny gives the video library. }
         name: { type: string }
-        library: { type: [string, 'null'], description: 'The key of the library of this service that holds it, or null.' }
+        library:
+          description: 'The library of this service that holds it, as every file names its library, or null.'
+          oneOf: [{ $ref: '#/components/schemas/LibraryReference' }, { type: 'null' }]
     BunnyVideoLibraryCreate:
       type: object
       required: [name]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 255, description: Name of the video library at Bunny and in this service. }
-        key: { $ref: '#/components/schemas/LibraryKey' }
         bunny_stream: { type: object, additionalProperties: true, description: 'Settings of the library, as in `BunnyStreamLibrary` without `library_id`.' }
         webhook: { type: boolean, default: true, description: 'Whether to set, at Bunny, the webhook of the library to the address of this service, so that Bunny tells it the moment a video is ready. The service keeps the read-only key of the library to check the signature of each notice.' }
     BunnyVideoLibraryRegistration:
       type: object
       additionalProperties: false
       properties:
-        key: { $ref: '#/components/schemas/LibraryKey' }
         bunny_stream: { type: object, additionalProperties: true, description: 'Settings of the library, as in `BunnyStreamLibrary` without `library_id`.' }
         webhook: { type: boolean, default: true, description: 'Whether to set, at Bunny, the webhook of the library to the address of this service, so that Bunny tells it the moment a video is ready. The service keeps the read-only key of the library to check the signature of each notice.' }
     BunnyVideoLibraryWebhook:
@@ -2907,7 +2984,6 @@ components:
       properties:
         name: { type: string, pattern: '^[a-z0-9-]{1,64}$', description: Name of the storage zone; lower-case letters, digits and hyphens. }
         region: { type: string, pattern: '^[A-Z]{2,3}$', default: DE, description: 'Main region of the zone, such as DE or NY.' }
-        key: { $ref: '#/components/schemas/LibraryKey' }
         bunny_storage: { type: object, additionalProperties: true, description: 'Settings of the library, as in `BunnyStorageLibrary` without `storage_zone`.' }
     LibraryUpdate:
       type: object

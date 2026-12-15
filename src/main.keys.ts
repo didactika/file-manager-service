@@ -10,7 +10,10 @@ import EventCrypto from "./modules/events/security/event-crypto";
  * and the entry to add to `AUTH_KEYS_FILE`, which holds only its Argon2id
  * fingerprint. Nothing is written anywhere.
  *
- *     node dist/main.keys.js --id ingest --scopes files:read,files:write --libraries media [--expires 2027-12-31T00:00:00Z]
+ *     node dist/main.keys.js --id ingest --scopes files:read,files:write --libraries s3/media,bunny-stream [--expires 2027-12-31T00:00:00Z]
+ *
+ * `--libraries` lists what the key may see: `<provider>/<external id>` for one
+ * library, `<provider>` for every library of a provider; without it, all.
  *
  * With `--event-keys`, creates instead the keys of the messages of the
  * service: an Ed25519 key to sign what it publishes and an X25519 key to open
@@ -69,12 +72,17 @@ async function main(): Promise<void> {
     if (scopes.length === 0 || unknown.length > 0) throw new Error(`--scopes takes a comma-separated list of: ${SCOPES.join(", ")}`);
     if (values.expires && Number.isNaN(Date.parse(values.expires))) throw new Error("--expires must be an ISO 8601 date");
 
+    const libraries = values.libraries === "*" ? "*" as const : (values.libraries ?? "").split(",").map((one) => one.trim()).filter(Boolean);
+    const misnamed = libraries === "*" ? [] : libraries.filter((one) => !/^[a-z0-9-]+(\/[^\s/\\]+)?$/.test(one));
+
+    if (libraries !== "*" && (libraries.length === 0 || misnamed.length > 0)) throw new Error("--libraries takes * or a comma-separated list of <provider>/<external id> or <provider>");
+
     const secret = randomBytes(32).toString("base64url");
     const entry = {
         id: values.id,
         hash: await hash(secret, { algorithm: 2, memoryCost: 19_456, timeCost: 2, parallelism: 1 }),
         scopes,
-        libraries: values.libraries === "*" ? "*" : (values.libraries ?? "").split(",").map((one) => one.trim()).filter(Boolean),
+        libraries,
         ...(values.expires ? { expires_at: new Date(values.expires).toISOString() } : {}),
     };
 

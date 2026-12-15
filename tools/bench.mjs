@@ -4,7 +4,7 @@
  *
  *     BENCH_BASE_URL=http://127.0.0.1:3000 BENCH_KEY=fmk_… node tools/bench.mjs
  *
- * It registers its own library on the local disk provider, with the key `bench-<time>`, and
+ * It registers its own library on the local disk provider, in the directory `bench-<time>`, and
  * leaves it behind, so run it against a test deployment.
  */
 import { performance } from "node:perf_hooks";
@@ -55,12 +55,12 @@ const timed = async (count, limit, task) => {
 
 const results = {};
 
-await call("POST", "/v1/libraries", { key: library, provider: "local", name: "Benchmark", local: { directory: library } });
+await call("POST", "/v1/libraries/local", { name: "Benchmark", local: { directory: library } });
 
 const uuids = [];
 
 results.createFile = await timed(files, concurrency, async (index) => {
-    const created = await call("POST", `/v1/libraries/${library}/files`, { name: `f${index}.mp4`, media_type: "video/mp4", folder: `folder-${index % 10}`, metadata: { index: String(index) } });
+    const created = await call("POST", `/v1/libraries/local/${library}/files`, { name: `f${index}.mp4`, media_type: "video/mp4", folder: `folder-${index % 10}`, metadata: { index: String(index) } });
 
     uuids.push({ uuid: created.file.uuid, upload: created.upload.url });
 });
@@ -70,7 +70,7 @@ results.uploadSmall = await timed(files, concurrency, async (index) => {
 });
 
 results.listPage50 = await timed(200, concurrency, async () => {
-    await call("GET", `/v1/libraries/${library}/files?limit=50`);
+    await call("GET", `/v1/libraries/local/${library}/files?limit=50`);
 });
 
 results.getFile = await timed(1000, concurrency, async (index) => {
@@ -81,7 +81,7 @@ results.batchGet100 = await timed(100, concurrency, async (index) => {
     await call("POST", "/v1/files/batch/get", { uuids: uuids.slice((index % 4) * 100, (index % 4) * 100 + 100).map((one) => one.uuid) });
 });
 
-const big = await call("POST", `/v1/libraries/${library}/files`, { name: "big.mp4", media_type: "video/mp4" });
+const big = await call("POST", `/v1/libraries/local/${library}/files`, { name: "big.mp4", media_type: "video/mp4" });
 const chunk = new Uint8Array(1024 * 1024);
 let sent = 0;
 const stream = new ReadableStream({

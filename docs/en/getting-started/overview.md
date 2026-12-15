@@ -12,7 +12,7 @@ The service keeps a record of every file: its `uuid`, name, folder, metadata and
 
 | You give | You get |
 |---|---|
-| A *library*: a container of files at a provider, such as a bucket or a video library, and its credentials | A library known by its own `key`, such as `media` or `course-videos`, usable by every route whatever its provider. The credentials are kept encrypted and never returned |
+| A *library*: a container of files at a provider, such as a bucket or a video library, and its credentials | A library named by its provider and by what identifies it there, such as `s3/media-example` or `bunny-stream/100001`, and used through the same routes whatever its provider. The credentials are kept encrypted and never returned |
 | The name and media type of a new file | The record of the file, in the state `pending`, and an *upload grant*: where and how to send the content, valid for `UPLOAD_GRANT_SECONDS` |
 | The content, sent as the upload grant says | The file becomes `available`, and the event `file_available` is published |
 | Or an HTTPS address to copy the content from | The provider copies the content itself, for the providers that can |
@@ -74,7 +74,7 @@ The service is written in TypeScript with NestJS. It is one container image that
 | Provider | A storage service that keeps the content: a disk, an object store, a WebDAV server, a video service |
 | Provider module | The part of the service that speaks to one provider. Each module declares its *capabilities* |
 | Capability | Something a provider module can do, such as `direct_upload` or `signed_urls`. An operation the module of a library cannot do answers `501` |
-| Library | A container of files at a provider, registered in the service and known by its `key`, a short name chosen when it is registered and never changed |
+| Library | A container of files at a provider, registered in the service and named by its `provider` and its `external_id`, what identifies it at the provider |
 | Block of the provider | What is the provider's own in a library and in a file, under the name of the provider and in its words: `s3` with `bucket` and `key`, `bunny_stream` with `library_id` and `video_id`. It says where the library or the file is at the provider, and the settings of the module |
 | Credential | A secret a provider asks for, such as an access key. Written through the API, never returned |
 | Master key | 32 random bytes, kept in a file outside the database, that encrypt the credentials |

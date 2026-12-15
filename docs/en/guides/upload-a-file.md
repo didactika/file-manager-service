@@ -13,10 +13,10 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 
 ## In one request
 
-`POST /v1/libraries/{library}/files/upload` creates the file and takes its content in the same `multipart/form-data` request, with any module: the content goes through the service, which passes it on as it arrives and never stores it. It is the simplest way when the client is a form, Postman or a script that does not speak TUS.
+`POST /v1/libraries/{provider}/{external_id}/files/upload` creates the file and takes its content in the same `multipart/form-data` request, with any module: the content goes through the service, which passes it on as it arrives and never stores it. It is the simplest way when the client is a form, Postman or a script that does not speak TUS.
 
 ```bash
-curl -H "$AUTH" -X POST $FM/v1/libraries/example-library/files/upload \
+curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream/100001/files/upload \
   -F name="Lesson 01" -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
   -F file=@lesson-01.mp4
 ```
@@ -43,7 +43,7 @@ The other ways below send the content straight to the provider and resume a cut 
 ## 1. Ask for the file
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/course-videos/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3/media-example/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
   "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
@@ -155,7 +155,7 @@ If the upload is cut before it ends, the file stays `pending` and the same addre
 When the content is already on the web, give `source_url` instead of uploading:
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/example-library/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/bunny-stream/100001/files -d '{
   "name": "Lesson 02", "media_type": "video/mp4", "folder": "courses/2026",
   "source_url": "https://archive.example.org/media/lesson-02.mp4"
 }'
@@ -187,7 +187,7 @@ The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hour
 | Answer | Cause | What to do |
 |---|---|---|
 | `400 invalid_request` | A field does not follow the contract: a media type, a folder with `..`, too much metadata, or a field the body does not have, such as `languages` | `detail` names the field |
-| `404 not_found` | The library is not registered, or the credential may not see it | Check the `key` and the libraries of the credential |
+| `404 not_found` | The library is not registered, or the credential may not see it | Check the provider and the `external_id` in the address, and the libraries of the credential |
 | `422 upload_too_large` | `size_bytes` is over the limit of the provider or of `PROXY_UPLOAD_MAX_BYTES` | Split the content, or raise the limit for uploads through the service |
 | `422 provider_not_available` | The module of the library is not turned on | Turn it on in `PROVIDERS` |
 | `501 not_supported` | `source_url` with a module that cannot copy | Upload the content instead |

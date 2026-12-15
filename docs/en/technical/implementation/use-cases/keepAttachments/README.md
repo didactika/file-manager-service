@@ -31,8 +31,8 @@ Design: [README](../../../design/use-cases/keepAttachments/README.md)
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "stores attachments with conditions and serves their sheet or their content" | main flow, A1, RN-011 | `tests/integration/api-flow.spec.ts:320` |
-| "stores a batch of attachments and reports the items whose condition fails" | A2 | `tests/integration/api-flow.spec.ts:340` |
-| "lists the attachments of one kind in a HAL page" | step 5 | `tests/integration/api-flow.spec.ts:351` |
-| "keeps captions as attachments and refuses other kinds" | A4 | `tests/providers/bunny.spec.ts:83` |
+| "stores attachments with conditions and serves their sheet or their content" | main flow, A1, RN-011 | `tests/integration/api-flow.spec.ts:375` |
+| "stores a batch of attachments and reports the items whose condition fails" | A2 | `tests/integration/api-flow.spec.ts:395` |
+| "lists the attachments of one kind in a HAL page" | step 5 | `tests/integration/api-flow.spec.ts:406` |
+| "keeps captions as attachments and refuses other kinds" | A4 | `tests/providers/bunny.spec.ts:82` |
 | "writes, reads, describes and deletes a file with its attachments" | steps 2, 5, 6 | `tests/support/provider-harness.ts:55` |

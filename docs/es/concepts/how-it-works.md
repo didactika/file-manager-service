@@ -9,7 +9,7 @@ Esta página sigue un archivo desde que se pide hasta que se borra, desde el pun
 ## El recorrido de un archivo
 
 ```text
-client ──(1) POST /v1/libraries/{library}/files ──► api ──► provider: reserve, sign
+client ──(1) POST /v1/libraries/{provider}/{external_id}/files ──► api ──► provider: reserve, sign
        ◄─(2) file (pending) + upload grant ─────── api      file_created, UPLOAD_VERIFICATION queued
 client ══(3) content ═════════════════════════════► provider   (or PUT /v1/uploads/{token} ──► api ══► provider)
                                    api ◄─(4) signed notice ── provider   ──► PROVIDER_NOTIFICATION queued
@@ -20,7 +20,7 @@ other system ──(7) GET /v1/content/{token} ──► api ──302──► 
 
 ### 1. Creación
 
-Un cliente con `files:write` envía `POST /v1/libraries/{library}/files` con el nombre y el tipo de medio del archivo y, opcionalmente, su tamaño, carpeta y metadatos. La `api`:
+Un cliente con `files:write` envía `POST /v1/libraries/{provider}/{external_id}/files` con el nombre y el tipo de medio del archivo y, opcionalmente, su tamaño, carpeta y metadatos. La `api`:
 
 1. abre la biblioteca: lee su fila, elige su módulo de proveedor y descifra sus credenciales, solo para esta llamada;
 2. pide al proveedor que *reserve* el archivo: un almacén de objetos calcula la clave `files/<uuid>/content` bajo el prefijo de la biblioteca; Bunny Stream crea un vídeo vacío;
@@ -85,7 +85,7 @@ Un archivo no tiene un estado «borrado»: un archivo borrado no tiene registro,
 |---|---|---|
 | `UPLOAD_VERIFICATION` | Cada creación de un archivo | Lee el estado del archivo en el proveedor hasta que llega el contenido, se borra el archivo o pasan `UPLOAD_VERIFICATION_MAX_HOURS` |
 | `PROVIDER_NOTIFICATION` | Un aviso firmado de un proveedor | Lee el estado del archivo que nombra el aviso y lo aplica |
-| `LIBRARY_SYNC` | `POST /v1/libraries/{library}/sync` | Inicia una sincronización y pone en cola su primera página |
+| `LIBRARY_SYNC` | `POST /v1/libraries/{provider}/{external_id}/sync` | Inicia una sincronización y pone en cola su primera página |
 | `LIBRARY_SYNC_PAGE` | `LIBRARY_SYNC`, y cada página para la siguiente | Adopta, actualiza y, al final, elimina archivos, una página del proveedor cada vez |
 | `BATCH_UPDATE`, `BATCH_DELETE` | Un lote de más de 100 archivos | Cambia o borra los archivos en bloques de 100 y va moviendo los contadores de la tarea |
 | `ISSUE_READ_GRANT` | La orden `issue_read_grant` | Emite el permiso y publica la respuesta |

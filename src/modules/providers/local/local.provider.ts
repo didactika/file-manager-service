@@ -52,7 +52,7 @@ export class LocalProvider extends ObjectStoreProvider {
         const target = this.pathOf(library, key);
         const partial = `${target}.partial-${process.pid}-${Date.now()}`;
 
-        await this.calls.run({ provider: this.name, operation: "put_object", library: library.key, subject: key, retry: false }, async () => {
+        await this.calls.run({ provider: this.name, operation: "put_object", library: library.externalId, subject: key, retry: false }, async () => {
             await mkdir(path.dirname(target), { recursive: true });
 
             try {

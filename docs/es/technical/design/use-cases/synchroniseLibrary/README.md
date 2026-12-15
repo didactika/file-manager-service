@@ -34,7 +34,7 @@ Análisis: [README](../../../analysis/use-cases/synchroniseLibrary/README.md)
 
 | Operación | Entrada | Salida | Errores |
 | --- | --- | --- | --- |
-| `POST /v1/libraries/{library}/sync` | nada | `202` con la tarea | `404`, `501 not_supported` |
+| `POST /v1/libraries/{provider}/{external_id}/sync` | nada | `202` con la tarea | `404`, `501 not_supported` |
 | `GET /v1/tasks/{uuid}` | nada | `200` con `status`, `total`, `done`, `failed`, `result` | `404` |
 | Evento `library_synchronised` | la biblioteca, la tarea, los recuentos | una fila en la bandeja de salida | ninguno |
 

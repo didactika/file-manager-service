@@ -12,17 +12,14 @@ participant "SecretStore" as secrets
 database "file_manager" as db
 participant "EventOutbox" as outbox
 
-actor -> controller : POST /v1/libraries
-controller -> service : register(identity, body)
+actor -> controller : POST /v1/libraries/{provider}
+controller -> service : register(identity, provider, body)
 service -> registry : get(provider)
 service -> service : read the block of the provider: place and settings
 service -> service : validate settings with the module
 alt the place is already registered
   service --> controller : 409 library_exists
-else another library has the key given
-  service --> controller : 409 library_key_taken
 else new
-  service -> service : take the key given, or the first free one the name gives
   opt the module needs no credentials
     service -> provider : verifyLibrary(context)
   end
@@ -34,8 +31,8 @@ else new
 end
 controller --> actor : 201
 
-actor -> controller : PUT /v1/libraries/{library}/credentials
-controller -> service : setCredentials(identity, key, body)
+actor -> controller : PUT /v1/libraries/{provider}/{external_id}/credentials
+controller -> service : setCredentials(identity, library, body)
 service -> service : check names, resolve secret references
 service -> provider : verifyLibrary(context with the credentials)
 alt the provider refuses

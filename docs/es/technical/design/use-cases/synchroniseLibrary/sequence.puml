@@ -11,7 +11,7 @@ participant "LibrarySyncPageRunner" as page
 participant "StorageProvider" as provider
 participant "FileStateService" as state
 
-actor -> service : POST /v1/libraries/{library}/sync
+actor -> service : POST /v1/libraries/{provider}/{external_id}/sync
 service -> provider : require listing
 alt a task is queued or running
   service --> actor : 202 that task

@@ -39,7 +39,7 @@ Three places answer most questions:
 | One key answers `401` | It is mistyped, unknown, expired or disabled, or the file was not read yet | Check the entry; wait `AUTH_KEYS_RELOAD_SECONDS` after a change |
 | A token answers `401` | Wrong issuer or audience, expired, signed with an algorithm not in `AUTH_JWT_ALGORITHMS`, or without `sub` or `exp` | Compare the token with the settings |
 | `403 insufficient_scope` | The credential lacks the scope named in `detail` | Give it the scope |
-| `404` on a library that exists | The credential may not see it | Add the library to `libraries`, or use `"*"` |
+| `404` on a library that exists | The credential may not see it | Add the library to `libraries` as `<provider>/<external id>`, or use `"*"` |
 | A token sees no library | It has no claim of libraries | Have the issuer add `libraries`, or set `AUTH_JWT_LIBRARIES_CLAIM` to the claim it uses |
 | `429 rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on a route | Slow down, or raise the limit |
 | Every client is limited together | The API is behind a proxy and counts the proxy's address | Set `TRUST_PROXY=true`, only behind a proxy you control |
@@ -107,7 +107,7 @@ Three places answer most questions:
 | Symptom | Cause | What to do |
 |---|---|---|
 | Notices answer `401 invalid_signature` | No `webhook_secret`, a different one at Bunny, another header, or a body changed by a proxy | See [Receive provider notices](page:guides/receive-provider-notices) |
-| Notices answer `404` | The address does not end in the `key` of a Bunny Stream library | Use `/v1/providers/bunny-stream/webhooks/<key>` |
+| Notices answer `404` | The address does not end in the id of a registered Bunny Stream video library | Use `/v1/providers/bunny-stream/webhooks/<library id>`, or set it again with `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook` |
 | Notices arrive but nothing changes | The video is not a file the service knows, or the file was deleted | A synchronisation adopts unknown videos |
 
 ## Messages

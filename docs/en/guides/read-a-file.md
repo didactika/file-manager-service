@@ -20,7 +20,7 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "key": "example-library", "provider": "bunny-stream" },
+  "library": { "provider": "bunny-stream", "external_id": "100001" },
   "folder": "courses/2026",
   "name": "Lesson 01",
   "media_type": "video/mp4",
@@ -121,7 +121,7 @@ A service that works through the bus can ask for a grant with the order `issue_r
 | `410` | `grant_expired` | `expires_at` has passed | Ask for a new grant |
 | `410` | `grant_revoked` | It was revoked | Ask for a new grant, if it should still be read |
 | `410` | `grant_exhausted` | It was read `max_uses` times | Ask for a new grant with more uses, or none |
-| `422` | `library_setting_missing` | A Bunny Stream library without `cdn_hostname` | Set `cdn_hostname` in its `bunny_stream` block, with `PATCH /v1/libraries/{library}` |
+| `422` | `library_setting_missing` | A Bunny Stream library without `cdn_hostname` | Set `cdn_hostname` in its `bunny_stream` block, with `PATCH /v1/libraries/{provider}/{external_id}` |
 | `502` | `provider_error` | The provider did not answer while signing or streaming | Try again |
 | `429` | `rate_limited` | Too many requests from this address | Wait and try again |
 

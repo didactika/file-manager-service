@@ -10,7 +10,7 @@ database "PostgreSQL" as db
 participant "ProviderNotificationRunner" as runner
 participant "FileStateService" as state
 
-actor -> service : POST /v1/providers/{provider}/webhooks/{library}
+actor -> service : POST /v1/providers/{provider}/webhooks/{external_id}
 service -> service : open the library, require webhooks
 service -> provider : verifyNotice(headers, raw body)
 alt no valid signature

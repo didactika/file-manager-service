@@ -17,7 +17,7 @@ A *service key* is a random credential created by the operator with the `keys` c
 | Property | Detail |
 |---|---|
 | Storage | The keys file (`AUTH_KEYS_FILE`) holds only an Argon2id fingerprint of each secret, never the key |
-| Entry | `id`, `hash`, `scopes`, `libraries` (`"*"` or a list of the `key`s of libraries), and optionally `expires_at` and `disabled: true` |
+| Entry | `id`, `hash`, `scopes`, `libraries` (`"*"`, or a list of `<provider>/<external id>` for one library and `<provider>` for every library of a provider), and optionally `expires_at` and `disabled: true` |
 | Checking | The `id` says which entry to check, so a key costs one check, not one per entry. Checking an Argon2id fingerprint takes tens of milliseconds on purpose, which makes guessing slow |
 | Memory | A key that passed is remembered for one minute by the SHA-256 of the whole key, so that a busy client does not pay the check on every call |
 | Changes | The file is read again when it changes, at most once every `AUTH_KEYS_RELOAD_SECONDS` (30 seconds); reading it again also forgets the keys remembered. Keys are added, rotated and revoked without a restart |
@@ -52,11 +52,11 @@ A credential without the scope of a route gets `403 insufficient_scope`, and `de
 
 ## Who sees what
 
-Every identity has a list of libraries: `"*"` for all of them, or the keys of some, such as `media` and `course-videos`.
+Every identity has a list of libraries: `"*"` for all of them, or some of them, each written as `<provider>/<external id>`, such as `s3/media-example`. An entry that is only a provider, such as `bunny-stream`, stands for every library of that provider.
 
 - A library outside the list answers `404`, as if it did not exist, so that nobody learns which libraries exist by asking. So do its files, attachments, folders and grants.
 - Lists of libraries show only the libraries of the list; batches report the files of other libraries as `not_found`.
-- Registering a library needs its name in the list of the identity, or `"*"`.
+- Registering a library needs it, or its provider, in the list of the identity, or `"*"`.
 - A task is seen by the identity that started it, and by any identity with `"*"`.
 
 The orders taken from the bus act as the identity `order:<requester>`, or `order:<name of the key>` when their signature was checked, with `files:read`, `grants:create` and `attachments:write` on every library. The bus is the boundary that is checked: who may publish the orders is decided by the permissions of the broker and, with signatures, by the trusted keys.
@@ -68,7 +68,7 @@ The orders taken from the bus act as the identity `order:<requester>`, or `order
 | `GET /health/live`, `GET /health/ready` | None; they say nothing but whether the process and its database answer |
 | `GET /v1/content/{token}` | The token of the read grant |
 | `PUT /v1/uploads/{token}` | The token of the upload grant, which works once |
-| `POST /v1/providers/{provider}/webhooks/{library}` | The signature of the provider: an HMAC-SHA256 of the body exactly as it arrived, with the `webhook_secret` of the library, compared in constant time. A notice that does not match answers `401 invalid_signature` and is audited. Even a valid notice is only a hint: the state is read from the provider before anything is published |
+| `POST /v1/providers/{provider}/webhooks/{external_id}` | The signature of the provider: an HMAC-SHA256 of the body exactly as it arrived, with the `webhook_secret` of the library, compared in constant time. A notice that does not match answers `401 invalid_signature` and is audited. Even a valid notice is only a hint: the state is read from the provider before anything is published |
 
 Tokens of grants and uploads are 256 random bits, and only their SHA-256 is kept, so a copy of the database does not give them away.
 
@@ -86,7 +86,7 @@ Every call refused for lack of a credential or a scope is written to the audit l
 |---|---|
 | Every body and query is validated against its schema; fields that are not in the contract are refused | `400 invalid_request`, with the first problem in `detail` |
 | Every `uuid` in a path is a uuid | `400 invalid_request` |
-| The key of a library has 2 to 63 lower-case letters, digits and hyphens; where the library is at its provider has no spaces or slashes | `400 invalid_request` |
+| Where the library is at its provider, which is its `external_id`, has no spaces or slashes and is not `.` or `..` | `400 invalid_request` |
 | The block of the provider of a library follows the schema of its module; unknown settings, and the block of another provider, are refused | `400 invalid_request` |
 | Folders are relative paths without empty, `.` or `..` parts and without control characters | `400 invalid_request` |
 | Metadata are at most 64 pairs and 4 KiB; the language of an attachment is a BCP 47 tag | `400 invalid_request` |

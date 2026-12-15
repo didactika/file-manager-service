@@ -11,7 +11,7 @@ Un *archivo* es el registro que guarda el servicio de un contenido en un proveed
 | Campo | Significado |
 |---|---|
 | `uuid` | El identificador del archivo, asignado por el servicio |
-| `library` | La biblioteca, como su `key` y su `provider` |
+| `library` | La biblioteca, como su `provider` y su `external_id` |
 | `folder` | Su carpeta dentro de la biblioteca, como `courses/2026`, o `null` |
 | `name` | Su nombre para las personas, como máximo 1024 caracteres |
 | `media_type` | El tipo de medio del contenido, como `video/mp4` |

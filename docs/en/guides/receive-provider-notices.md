@@ -18,11 +18,11 @@ curl -H "$AUTH" -X PUT $FM/v1/providers/bunny-stream/video-libraries/100001/webh
 
 ```json
 {
-  "webhook_url": "https://files.example.org/v1/providers/bunny-stream/webhooks/example-library",
+  "webhook_url": "https://files.example.org/v1/providers/bunny-stream/webhooks/100001",
   "library": {
-    "key": "example-library",
-    "name": "Example library",
     "provider": "bunny-stream",
+    "external_id": "100001",
+    "name": "Example library",
     "bunny_stream": { "library_id": "100001", "api_url": "https://video.bunnycdn.com", "tus_url": "https://video.bunnycdn.com/tusupload", "cdn_hostname": "vz-example-100.b-cdn.example.org", "cdn_scheme": "https", "webhook_signature_header": "x-bunnystream-signature" },
     "capabilities": ["direct_upload", "resumable_upload", "signed_urls", "renditions", "attachments", "webhooks", "copy_from_url", "listing"],
     "credentials": {
@@ -50,7 +50,7 @@ The call needs `libraries:admin`. Choose a long random secret and set it as the 
 
 ```bash
 openssl rand -hex 32 > etc/compose/secrets/providers/bunny-stream-100001-webhook
-curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/example-library/credentials -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X PUT $FM/v1/libraries/bunny-stream/100001/credentials -d '{
   "credentials": { "webhook_secret": "secret:bunny-stream-100001-webhook" }
 }'
 ```
@@ -62,14 +62,14 @@ The other credentials of the library stay as they were.
 In the settings of the video library at Bunny, set the address of notices to:
 
 ```text
-https://files.example.org/v1/providers/bunny-stream/webhooks/example-library
+https://files.example.org/v1/providers/bunny-stream/webhooks/100001
 ```
 
 | Part | Meaning |
 |---|---|
 | `https://files.example.org` | `PUBLIC_BASE_URL`: the API must be reachable from the internet at this address |
 | `bunny-stream` | The module |
-| `example-library` | The `key` of the library in the service, not the number of the video library at Bunny |
+| `100001` | The `external_id` of the library in the service: the id of the video library at Bunny, `bunny_stream.library_id` |
 
 Use the same secret as the signing secret of the notices at Bunny.
 
@@ -77,7 +77,7 @@ Use the same secret as the signing secret of the notices at Bunny.
 
 | Check | When it fails |
 |---|---|
-| The library `example-library` is registered and is a library of the module of the address | `404 not_found` |
+| The module of the address has a registered library with that `external_id` | `404 not_found` |
 | The module is turned on and has `webhooks` | `422 provider_not_available` or `501 not_supported` |
 | The header named by the setting `webhook_signature_header` (`x-bunnystream-signature` by default) holds the HMAC-SHA256 of the body, exactly as it arrived, with `webhook_secret`, in hexadecimal, with or without a leading `sha256=`; compared in constant time | `401 invalid_signature`, written to the audit log |
 | The body is JSON, its `VideoLibraryId` is the `library_id` of the library and it names a video in `VideoGuid` | `401 invalid_signature` |
@@ -108,6 +108,6 @@ The worker reads the video from Bunny and applies its state, as for any check:
 | Symptom | Cause | What to do |
 |---|---|---|
 | Every notice answers `401` | No `webhook_secret`, a different secret at Bunny, another header name, or a proxy that changes the body | Set the same secret on both sides; set `webhook_signature_header` to the header Bunny sends; let the body through unchanged |
-| Notices answer `404` | The address does not end in the `key` of a library of the module | Use `/webhooks/<key>`, with the `key` the library has in the service |
+| Notices answer `404` | The address does not end in the `external_id` of a library of the module, or still ends in a name the library had in an earlier version | Use `/webhooks/<external id>`: for Bunny Stream, the id of the video library. `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook` sets it again at Bunny |
 | No notice ever arrives | Bunny cannot reach `PUBLIC_BASE_URL` | Open the route to the API from the internet. Files still become available through the checks of the worker |
 | Too many requests | Notices count towards `RATE_LIMIT_PER_MINUTE` per address | Raise the limit if Bunny sends more than it allows |

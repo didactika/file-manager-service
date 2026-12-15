@@ -11,7 +11,7 @@ A *file* is the record the service keeps of one piece of content at a provider: 
 | Field | Meaning |
 |---|---|
 | `uuid` | The identifier of the file, given by the service |
-| `library` | The library, as its `key` and its `provider` |
+| `library` | The library, as its `provider` and its `external_id` |
 | `folder` | Its folder inside the library, such as `courses/2026`, or `null` |
 | `name` | Its name for people, at most 1024 characters |
 | `media_type` | The media type of the content, such as `video/mp4` |

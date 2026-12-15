@@ -16,21 +16,22 @@ sourceOfTruth: code
 | Variables per runtime | folder | `src/config/schemas/` | yes |
 | Access guard | class | `src/modules/auth/auth.guard.ts:20` | yes |
 | Service keys | class | `src/modules/auth/service-key.store.ts:35` | yes |
-| Libraries an identity may see | class | `src/modules/auth/library-access.ts:8` | yes |
+| Libraries an identity may see | class | `src/modules/auth/library-access.ts:12` | yes |
 | Audit entries | class | `src/modules/audit/audit.service.ts:18` | yes |
 | Encrypted credentials | class | `src/modules/secrets/secret-store.service.ts:23` | yes |
 | Library manager | class | `src/modules/libraries/libraries.service.ts:25` | yes |
-| Opening a library for a call | class | `src/modules/libraries/library.resolver.ts:17` | yes |
-| File manager | class | `src/modules/files/files.service.ts:35` | yes |
+| Opening a library for a call | class | `src/modules/libraries/library.resolver.ts:18` | yes |
+| The name of a library: provider and external id | class | `src/modules/libraries/library-names.ts:7` | yes |
+| File manager | class | `src/modules/files/files.service.ts:37` | yes |
 | File state keeper | class | `src/modules/files/file-state.service.ts:22` | yes |
 | Deletion mark | method | `src/modules/files/file-state.service.ts:129` | yes |
-| Folders | class | `src/modules/folders/folders.service.ts:13` | yes |
+| Folders | class | `src/modules/folders/folders.service.ts:15` | yes |
 | Grant manager | class | `src/modules/grants/grants.service.ts:28` | yes |
 | Use of a grant, counted in one update | method | `src/modules/grants/grants.service.ts:135` | yes |
 | Attachment manager | class | `src/modules/attachments/attachments.service.ts:32` | yes |
 | Replace policy | method | `src/modules/attachments/attachment-replace-policy.ts:24` | yes |
 | Upload through the service | class | `src/modules/uploads/uploads.service.ts:17` | yes |
-| Notice intake | class | `src/modules/webhooks/webhooks.service.ts:15` | yes |
+| Notice intake | class | `src/modules/webhooks/webhooks.service.ts:17` | yes |
 | Tasks | class | `src/modules/tasks/tasks.service.ts:16` | yes |
 | Provider core | class | `src/modules/providers/core/storage-provider.ts:26` | yes |
 | Object store core | class | `src/modules/providers/core/object-store.provider.ts:35` | yes |

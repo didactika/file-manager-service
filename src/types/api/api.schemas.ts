@@ -21,30 +21,26 @@ export const FolderPath = z
 /** A media type. */
 export const MediaType = z.string().min(3).max(255).regex(/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+(\s*;.*)?$/i, "must be a media type");
 
-/** The key of a library: 2 to 63 lower-case letters, digits and hyphens, with a letter or a digit at both ends. */
-export const LibraryKeySchema = z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])$/, "key has 2 to 63 lower-case letters, digits and hyphens, and starts and ends with a letter or a digit");
-
 /**
- * Body of `POST /v1/libraries`: what every provider shares. What is of the
- * provider comes in its block, named after it, which the provider module reads.
+ * Body of `POST /v1/libraries/{provider}`: what every provider shares. What is
+ * of the provider comes in its block, named after it, which the provider module
+ * reads: it says where the library is there.
  */
 export const LibraryRegistrationSchema = z.looseObject({
-    key: LibraryKeySchema.optional(),
-    provider: z.string().min(1).max(40),
     name: z.string().min(1).max(255),
 });
 
-/** Body of `PATCH /v1/libraries/{library}`: the name, the block of the provider, or both. */
+/** Body of `PATCH /v1/libraries/{provider}/{external_id}`: the name, the block of the provider, or both. */
 export const LibraryUpdateSchema = z.looseObject({
     name: z.string().min(1).max(255).optional(),
 });
 
-/** Body of `PUT /v1/libraries/{library}/credentials`. */
+/** Body of `PUT /v1/libraries/{provider}/{external_id}/credentials`. */
 export const CredentialsWriteSchema = z.object({
     credentials: z.record(z.string().min(1).max(80), z.string().min(1).max(16_384)),
 }).strict();
 
-/** Body of `POST /v1/libraries/{library}/files`. */
+/** Body of `POST /v1/libraries/{provider}/{external_id}/files`. */
 export const FileCreateSchema = z.object({
     name: z.string().min(1).max(1024),
     media_type: MediaType,
@@ -55,7 +51,7 @@ export const FileCreateSchema = z.object({
 }).strict();
 
 /**
- * The fields of `POST /v1/libraries/{library}/files/upload` that come before the
+ * The fields of `POST /v1/libraries/{provider}/{external_id}/files/upload` that come before the
  * file, once read from the form: `metadata` as an object.
  */
 export const FileUploadFormSchema = z.object({
@@ -72,7 +68,7 @@ export const FileUpdateSchema = z.object({
     metadata: Metadata.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "nothing to change");
 
-/** Query of `GET /v1/libraries/{library}/files`. */
+/** Query of `GET /v1/libraries/{provider}/{external_id}/files`. */
 export const FileListQuerySchema = z.object({
     folder: z.string().max(1024).optional(),
     status: z.enum(["pending", "available"]).optional(),
@@ -99,10 +95,10 @@ const PageOnly = {
 /** Query of `GET /v1/providers`: the page. */
 export const ProviderListQuerySchema = z.object(PageOnly).strict();
 
-/** Query of `GET /v1/libraries`: the page. */
+/** Query of `GET /v1/libraries` and of `GET /v1/libraries/{provider}`: the page. */
 export const LibraryListQuerySchema = z.object(PageOnly).strict();
 
-/** Query of `GET /v1/libraries/{library}/folders`: `parent` and the page. */
+/** Query of `GET /v1/libraries/{provider}/{external_id}/folders`: `parent` and the page. */
 export const FolderListQuerySchema = z.object({
     parent: FolderPath.optional(),
     ...PageOnly,
@@ -131,10 +127,10 @@ export const BatchDeleteSchema = z.object({
     uuids: z.array(z.uuid()).min(1).max(10_000),
 }).strict();
 
-/** Body of `POST /v1/libraries/{library}/folders`. */
+/** Body of `POST /v1/libraries/{provider}/{external_id}/folders`. */
 export const FolderCreateSchema = z.object({ path: FolderPath }).strict();
 
-/** Query of `DELETE /v1/libraries/{library}/folders`. */
+/** Query of `DELETE /v1/libraries/{provider}/{external_id}/folders`. */
 export const FolderDeleteQuerySchema = z.object({ path: FolderPath }).strict();
 
 /** Body of an attachment. */

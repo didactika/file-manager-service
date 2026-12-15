@@ -16,21 +16,22 @@ sourceOfTruth: code
 | Variables por entorno de ejecución | carpeta | `src/config/schemas/` | sí |
 | Guardián de acceso | clase | `src/modules/auth/auth.guard.ts:20` | sí |
 | Claves de servicio | clase | `src/modules/auth/service-key.store.ts:35` | sí |
-| Bibliotecas que una identidad puede ver | clase | `src/modules/auth/library-access.ts:8` | sí |
+| Bibliotecas que una identidad puede ver | clase | `src/modules/auth/library-access.ts:12` | sí |
 | Entradas de auditoría | clase | `src/modules/audit/audit.service.ts:18` | sí |
 | Credenciales cifradas | clase | `src/modules/secrets/secret-store.service.ts:23` | sí |
 | Gestor de bibliotecas | clase | `src/modules/libraries/libraries.service.ts:25` | sí |
-| Apertura de una biblioteca para una llamada | clase | `src/modules/libraries/library.resolver.ts:17` | sí |
-| Gestor de archivos | clase | `src/modules/files/files.service.ts:35` | sí |
+| Apertura de una biblioteca para una llamada | clase | `src/modules/libraries/library.resolver.ts:18` | sí |
+| El nombre de una biblioteca: proveedor e id externo | clase | `src/modules/libraries/library-names.ts:7` | sí |
+| Gestor de archivos | clase | `src/modules/files/files.service.ts:37` | sí |
 | Guardián del estado del archivo | clase | `src/modules/files/file-state.service.ts:22` | sí |
 | Marca de borrado | método | `src/modules/files/file-state.service.ts:129` | sí |
-| Carpetas | clase | `src/modules/folders/folders.service.ts:13` | sí |
+| Carpetas | clase | `src/modules/folders/folders.service.ts:15` | sí |
 | Gestor de permisos | clase | `src/modules/grants/grants.service.ts:28` | sí |
 | Uso de un permiso, contado en una sola actualización | método | `src/modules/grants/grants.service.ts:135` | sí |
 | Gestor de adjuntos | clase | `src/modules/attachments/attachments.service.ts:32` | sí |
 | Política de sustitución | método | `src/modules/attachments/attachment-replace-policy.ts:24` | sí |
 | Subida a través del servicio | clase | `src/modules/uploads/uploads.service.ts:17` | sí |
-| Entrada de avisos | clase | `src/modules/webhooks/webhooks.service.ts:15` | sí |
+| Entrada de avisos | clase | `src/modules/webhooks/webhooks.service.ts:17` | sí |
 | Tareas | clase | `src/modules/tasks/tasks.service.ts:16` | sí |
 | Núcleo de proveedores | clase | `src/modules/providers/core/storage-provider.ts:26` | sí |
 | Núcleo de almacenes de objetos | clase | `src/modules/providers/core/object-store.provider.ts:35` | sí |

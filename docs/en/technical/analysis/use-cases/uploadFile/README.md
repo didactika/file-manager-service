@@ -24,7 +24,7 @@ Requirements: [README](../../../requirements/use-cases/uploadFile/README.md)
 | File manager | control | Validates the request, reserves the file and writes it with its upload and first check. |
 | Provider gateway | control | Reserves the file, signs the grant or writes the content, reads the state. |
 | File state keeper | control | Applies the state of the provider and writes `file_available` once. |
-| Worker | control | Runs the check job with growing waits. |
+| Worker | control | Runs the check job, every few seconds while the file is new. |
 | File, Upload, Job, Event | entity | The record, the pending upload, the check and the facts. |
 
 ## Collaboration

@@ -2426,7 +2426,7 @@
                 "video-libraries"
               ]
             },
-            "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+            "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2459,7 +2459,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2479,7 +2479,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"provider\": \"bunny-stream\",\n  \"external_id\": \"100001\",\n  \"name\": \"Example courses\",\n  \"settings\": {\n    \"api_url\": \"https://video.bunnycdn.com\",\n    \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n    \"cdn_hostname\": \"vz-example.b-cdn.net\",\n    \"cdn_scheme\": \"https\",\n    \"webhook_signature_header\": \"x-bunnystream-signature\"\n  },\n  \"capabilities\": [\n    \"direct_upload\",\n    \"resumable_upload\",\n    \"signed_urls\",\n    \"renditions\",\n    \"attachments\",\n    \"webhooks\",\n    \"copy_from_url\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"api_key\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
+              "body": "{\n  \"provider\": \"bunny-stream\",\n  \"external_id\": \"100001\",\n  \"name\": \"Example courses\",\n  \"settings\": {\n    \"api_url\": \"https://video.bunnycdn.com\",\n    \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n    \"cdn_hostname\": \"vz-example.b-cdn.net\",\n    \"cdn_scheme\": \"https\",\n    \"webhook_signature_header\": \"x-bunnystream-signature\"\n  },\n  \"capabilities\": [\n    \"direct_upload\",\n    \"resumable_upload\",\n    \"signed_urls\",\n    \"renditions\",\n    \"attachments\",\n    \"webhooks\",\n    \"copy_from_url\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"api_key\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      },\n      {\n        \"name\": \"webhook_secret\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"nly0\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
             },
             {
               "name": "400 invalid",
@@ -2502,7 +2502,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2545,7 +2545,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2588,7 +2588,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2631,7 +2631,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2674,7 +2674,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2717,7 +2717,7 @@
                     "video-libraries"
                   ]
                 },
-                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Example courses\"\n}",
@@ -2771,7 +2771,7 @@
                 }
               ]
             },
-            "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+            "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -2813,7 +2813,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -2833,7 +2833,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"provider\": \"bunny-stream\",\n  \"external_id\": \"100002\",\n  \"name\": \"Example talks\",\n  \"settings\": {\n    \"api_url\": \"https://video.bunnycdn.com\",\n    \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n    \"cdn_hostname\": \"media.example.org\",\n    \"cdn_scheme\": \"https\",\n    \"webhook_signature_header\": \"x-bunnystream-signature\"\n  },\n  \"capabilities\": [\n    \"direct_upload\",\n    \"resumable_upload\",\n    \"signed_urls\",\n    \"renditions\",\n    \"attachments\",\n    \"webhooks\",\n    \"copy_from_url\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"api_key\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
+              "body": "{\n  \"provider\": \"bunny-stream\",\n  \"external_id\": \"100002\",\n  \"name\": \"Example talks\",\n  \"settings\": {\n    \"api_url\": \"https://video.bunnycdn.com\",\n    \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n    \"cdn_hostname\": \"media.example.org\",\n    \"cdn_scheme\": \"https\",\n    \"webhook_signature_header\": \"x-bunnystream-signature\"\n  },\n  \"capabilities\": [\n    \"direct_upload\",\n    \"resumable_upload\",\n    \"signed_urls\",\n    \"renditions\",\n    \"attachments\",\n    \"webhooks\",\n    \"copy_from_url\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"api_key\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      },\n      {\n        \"name\": \"webhook_secret\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"nly0\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
             },
             {
               "name": "400 invalid",
@@ -2865,7 +2865,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -2917,7 +2917,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -2969,7 +2969,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3021,7 +3021,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3073,7 +3073,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3125,7 +3125,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3177,7 +3177,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3229,7 +3229,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3281,7 +3281,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3333,7 +3333,7 @@
                     }
                   ]
                 },
-                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
@@ -3343,6 +3343,340 @@
                     }
                   }
                 }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Have Bunny notify the service about a registered video library",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "bunny",
+                "video-libraries",
+                ":id",
+                "webhook"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "100002",
+                  "description": "The id Bunny gives the video library."
+                }
+              ]
+            },
+            "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+          },
+          "response": [
+            {
+              "name": "200 set",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"webhook_url\": \"https://files.example.org/v1/providers/bunny-stream/webhooks/100002\",\n  \"library\": {\n    \"provider\": \"bunny-stream\",\n    \"external_id\": \"100002\",\n    \"name\": \"Example talks\",\n    \"settings\": {\n      \"api_url\": \"https://video.bunnycdn.com\",\n      \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n      \"cdn_hostname\": \"media.example.org\",\n      \"cdn_scheme\": \"https\",\n      \"webhook_signature_header\": \"x-bunnystream-signature\"\n    },\n    \"capabilities\": [\n      \"direct_upload\",\n      \"resumable_upload\",\n      \"signed_urls\",\n      \"renditions\",\n      \"attachments\",\n      \"webhooks\",\n      \"copy_from_url\",\n      \"listing\"\n    ],\n    \"credentials\": {\n      \"fields\": [\n        {\n          \"name\": \"api_key\",\n          \"source\": \"value\",\n          \"set_at\": \"2026-12-11T08:00:00.000Z\",\n          \"last4\": \"mple\"\n        },\n        {\n          \"name\": \"webhook_secret\",\n          \"source\": \"value\",\n          \"set_at\": \"2026-12-11T08:05:00.000Z\",\n          \"last4\": \"nly0\"\n        }\n      ]\n    },\n    \"created_at\": \"2026-12-11T08:00:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:05:00.000Z\"\n  }\n}"
+            },
+            {
+              "name": "400 invalid",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"name: Invalid input: expected string, received undefined\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "404 notFound",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "422 notConfigured",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-account-not-configured\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"The Bunny account routes need BUNNY_ACCOUNT_KEY.\",\n  \"code\": \"bunny_account_not_configured\"\n}"
+            },
+            {
+              "name": "422 noKey",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-webhook-unavailable\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"Bunny gave no read-only key for the library, so its notices could not be checked.\",\n  \"code\": \"bunny_webhook_unavailable\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/webhook",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "webhook"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "For a video library registered without its webhook. Keeps the read-only key of the library, which Bunny signs its notices with, and then sets the webhook of the library at Bunny to `/v1/providers/bunny-stream/webhooks/<id>` of this service. From then on a video becomes `available` the moment Bunny finishes it. Calling it again sets the same address.\n\nScope: libraries:admin."
               },
               "status": "Too Many Requests",
               "code": 429,

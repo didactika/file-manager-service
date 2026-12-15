@@ -7,6 +7,7 @@ import type { FakeVideo } from "./types/fake-bunny.types";
 export const FAKE_BUNNY = {
     storagePassword: "storage-password-example",
     streamApiKey: "stream-api-key-example",
+    streamReadOnlyKey: "stream-read-only-key-example",
     tokenKey: "token-key-example",
     libraryId: "100001",
     zone: "example-zone",

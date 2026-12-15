@@ -93,7 +93,7 @@ curl -X PUT -H "content-type: video/mp4" --upload-file lesson-01.mp4 \
 | `gcs` | `content-type` | As the store allows |
 | `azure-blob` | `x-ms-blob-type: BlockBlob`, `content-type` | 5000 MiB; a larger `size_bytes` answers `422 upload_too_large` |
 
-The store answers the `PUT` itself; the service is not involved. It learns that the content arrived from its own check, a first time 15 seconds after the creation and then with growing waits.
+The store answers the `PUT` itself; the service is not involved. It learns that the content arrived from its own check, every `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds) for the first two minutes, then every 15 seconds until a quarter of an hour, every minute until an hour and every five minutes after that.
 
 ### Straight to Bunny Stream with TUS
 

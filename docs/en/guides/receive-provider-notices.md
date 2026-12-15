@@ -4,9 +4,23 @@ summary: How to have Bunny Stream tell the service when a video is ready, throug
 order: 80
 ---
 
-A *provider notice* (a webhook) is a message a provider sends to the service when something happens to a file, such as a video that finished encoding. Without notices, the service still learns that the content arrived, by checking the provider with growing waits; with them, it learns at once. In this version only Bunny Stream sends notices, the only module with the capability `webhooks`.
+A *provider notice* (a webhook) is a message a provider sends to the service when something happens to a file, such as a video that finished encoding. Without notices, the service still learns that the content arrived, by checking the provider every few seconds while the file is new; with them, it learns at once and spends no calls on checking. In this version only Bunny Stream sends notices, the only module with the capability `webhooks`.
 
 A notice is only a hint. The service checks its signature, queues a job, and the job reads the real state of the file from the provider before anything is published. A forged or repeated notice costs, at most, one call to the provider.
+
+## The short way: let the service set it
+
+When the service has the key of the Bunny account (`BUNNY_ACCOUNT_KEY`), nothing below is needed. A video library registered through `POST /v1/bunny/video-libraries` or `POST /v1/bunny/video-libraries/{id}/registration` gets its webhook set at Bunny to the address of this service, and the service keeps the read-only key of the library, which is the key Bunny signs its notices with. For a library registered before, or registered with `"webhook": false`:
+
+```bash
+curl -H "$AUTH" -X PUT $FM/v1/bunny/video-libraries/100001/webhook
+```
+
+```json
+{ "webhook_url": "https://files.example.org/v1/providers/bunny-stream/webhooks/100001", "library": { "provider": "bunny-stream", "external_id": "100001" } }
+```
+
+The rest of this guide does the same by hand, for a service without the account key.
 
 ## 1. Give the library a signing secret
 

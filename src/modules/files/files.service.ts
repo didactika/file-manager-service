@@ -154,7 +154,7 @@ export class FilesService {
 
             await tx.upload.create({ data: { fileId: created.id, protocol, tokenHash: proxyToken ? HashUtils.sha256(proxyToken) : null, expiresAt } });
             await tx.deletedRecord.deleteMany({ where: { modelName: "file", key: FileStateService.markKey(library.row.id, reserved.providerRef) } });
-            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: new Date().toISOString() }, { availableAt: new Date(Date.now() + 15_000) });
+            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: new Date().toISOString() }, { availableAt: new Date(Date.now() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS")) });
             await this.outbox.record([{ name: "file_created", body: { file: FileMapper.sheet(created) } }]);
 
             return created;

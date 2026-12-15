@@ -13,11 +13,13 @@ export const BunnyVideoLibraryListQuerySchema = z.object({
 export const BunnyVideoLibraryCreateSchema = z.object({
     name: z.string().trim().min(1).max(255),
     settings: Settings,
+    webhook: z.boolean().default(true),
 }).strict();
 
 /** Body of `POST /v1/bunny/video-libraries/{id}/registration`. */
 export const BunnyVideoLibraryRegistrationSchema = z.object({
     settings: Settings,
+    webhook: z.boolean().default(true),
 }).strict();
 
 /** Body of `POST /v1/bunny/storage-zones`. */

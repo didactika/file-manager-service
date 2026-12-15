@@ -41,7 +41,7 @@ alt the grant is an address of the service
   uploads --> actor : 200 available
 else the content goes to the provider
   actor -> provider : content, with the signed grant
-  runner -> provider : stat(ref), with growing waits
+  runner -> provider : stat(ref), every few seconds at first
   runner -> state : apply(state)
 end
 state -> db : update file to available, outbox file_available (one transaction)

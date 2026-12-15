@@ -50,7 +50,7 @@ Una aplicación tiene un vídeo, un audio o un documento que guardar. Pide al se
 | --- | --- | --- |
 | 1 | Pide un archivo en una biblioteca con su nombre y su tipo de medio y, si quiere, su tamaño, carpeta, idiomas y metadatos (`POST /v1/libraries/{library}/files`). | Abre la biblioteca con sus credenciales y valida la petición. |
 | 2 |  | Reserva el archivo en el proveedor y firma un permiso de subida; si el módulo no puede firmar, el permiso es `PUT /v1/uploads/{token}` del servicio, con un token que solo se guarda como SHA-256. |
-| 3 |  | En una transacción escribe el archivo como `pending`, su subida, su carpeta si es nueva, el primer trabajo `UPLOAD_VERIFICATION` para dentro de 15 segundos y `file_created`, y quita la marca de borrado que hubiera en el mismo lugar del proveedor. |
+| 3 |  | En una transacción escribe el archivo como `pending`, su subida, su carpeta si es nueva, el primer trabajo `UPLOAD_VERIFICATION` para dentro de `UPLOAD_VERIFICATION_INTERVAL_MS` y `file_created`, y quita la marca de borrado que hubiera en el mismo lugar del proveedor. |
 | 4 |  | Responde `201` con el archivo y el permiso: protocolo, dirección, cabeceras y caducidad. |
 | 5 | Envía el contenido como dice el permiso. |  |
 | 6 |  | Se entera de que llegó el contenido, por el final de una subida a través de él, por un aviso del proveedor o por el trabajo de comprobación; lee el estado en el proveedor, pasa el archivo a `available` y escribe `file_available`. |

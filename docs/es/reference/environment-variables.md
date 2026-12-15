@@ -157,6 +157,7 @@ La `api`, el `worker` y el `subscriber` validan estas seis variables y cargan al
 | `WORKER_MAX_ATTEMPTS` | `10` | `worker` | De 1 a 50 | Intentos de un trabajo antes de que termine en `FAILED`. Con 10, las esperas entre ellos llegan hasta 2, 4, 8 … 512 segundos |
 | `WORKER_POLL_MIN_MS` | `500` | `worker` | Número entero, al menos 50 | Primera espera, en milisegundos, después de encontrar la cola vacía |
 | `WORKER_POLL_MAX_MS` | `5000` | `worker` | Número entero, al menos 100 | Espera máxima entre consultas cuando la cola sigue vacía. También fija la reserva de un trabajo: diez veces este valor, y al menos cinco minutos |
+| `UPLOAD_VERIFICATION_INTERVAL_MS` | `5000` | `api`, `worker` | Número entero, al menos 500 | Cada cuánto busca el `worker` el contenido de un archivo nuevo durante sus dos primeros minutos. Después busca cada 3 intervalos hasta el cuarto de hora, cada 12 hasta la hora y cada 60 a partir de ahí |
 | `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `worker` | Número entero, al menos 1 | Cuánto tiempo sigue el `worker` comprobando el contenido de un archivo nuevo antes de rendirse; el archivo se queda en `pending` |
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Número entero, al menos 1000 | Cada cuánto pone en cola el `worker` el borrado de los registros antiguos |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Días, al menos 1 | Trabajos completados, cancelados u omitidos, desde su último cambio |

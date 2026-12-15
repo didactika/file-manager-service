@@ -21,6 +21,7 @@ export const ProvidersEnvironmentSchema: EnvironmentSection = {
         READ_GRANT_MAX_SECONDS: EnvironmentValues.integer(24 * 3600, 60, 30 * 24 * 3600),
         READ_URL_SECONDS: EnvironmentValues.integer(300, 30, 7 * 24 * 3600),
         PROXY_UPLOAD_MAX_BYTES: EnvironmentValues.integer(5 * 1024 ** 3, 1024),
+        UPLOAD_VERIFICATION_INTERVAL_MS: EnvironmentValues.integer(5000, 500),
         SOURCE_URL_ALLOWED_HOSTS: EnvironmentValues.list(),
         ALLOW_PRIVATE_NETWORKS: EnvironmentValues.flag(false),
     },

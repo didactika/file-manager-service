@@ -8,6 +8,13 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- A video library registered from the Bunny account gets its webhook set at Bunny to the
+  address of this service, and the service keeps the read-only key of the library to check the
+  signature of each notice: a video becomes `available` the moment Bunny finishes it. `"webhook":
+  false` leaves Bunny alone, and `PUT /v1/bunny/video-libraries/{id}/webhook` sets it later for
+  a library already registered.
+- `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds): how often the worker looks for the content of a
+  new file during its first two minutes.
 - With `BUNNY_ACCOUNT_KEY`, the routes under `/v1/bunny` list the video libraries of a Bunny
   account, register one of them, or create a video library or a storage zone at Bunny and
   register it, each with its own key. Only these routes read the account key.
@@ -21,6 +28,11 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- A file without a notice of its provider is found available within seconds, not minutes. The
+  check ran 15 seconds after the creation and then with waits that grew up to a quarter of an
+  hour; in production a five-minute video was seen available 22 minutes after its upload. It
+  now runs every 5 seconds for two minutes, every 15 seconds until a quarter of an hour, every
+  minute until an hour and every five minutes after that.
 - **Breaking:** a synchronisation announces each file it finds at the provider with the new
   fact `file_imported` (the sheet with its `status`, and the renditions and attachments when it
   is `available`), no longer with `file_created` and `file_available`. Whoever acts on new files

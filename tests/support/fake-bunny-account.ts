@@ -60,11 +60,21 @@ export class FakeBunnyAccount {
      * @returns The library.
      */
     public addVideoLibrary(name: string): SimulatedVideoLibrary {
-        const created = { Id: Number(FAKE_BUNNY.libraryId) + this.videoLibraries.length, Name: name, ApiKey: FAKE_BUNNY.streamApiKey, PullZoneId: 7, StorageZoneId: 9 };
+        const created = { Id: Number(FAKE_BUNNY.libraryId) + this.videoLibraries.length, Name: name, ApiKey: FAKE_BUNNY.streamApiKey, ReadOnlyApiKey: FAKE_BUNNY.streamReadOnlyKey, WebhookUrl: null, PullZoneId: 7, StorageZoneId: 9 };
 
         this.videoLibraries.push(created);
 
         return created;
+    }
+
+    /**
+     * The address Bunny would send the notices of a video library to.
+     *
+     * @param id - The id of the library.
+     * @returns The address, or null when none was set.
+     */
+    public webhookOf(id: string): string | null {
+        return this.videoLibraries.find((library) => String(library.Id) === id)?.WebhookUrl ?? null;
     }
 
     /**
@@ -102,6 +112,16 @@ export class FakeBunnyAccount {
             const found = this.videoLibraries.find((library) => String(library.Id) === one[1]);
 
             return found ? FakeBunnyAccount.send(response, 200, found) : FakeBunnyAccount.send(response, 404, { Message: "Not found" });
+        }
+
+        if (one && request.method === "POST") {
+            const found = this.videoLibraries.find((library) => String(library.Id) === one[1]);
+
+            if (!found) return FakeBunnyAccount.send(response, 404, { Message: "Not found" });
+
+            found.WebhookUrl = (JSON.parse(body.toString()) as { WebhookUrl?: string | null }).WebhookUrl ?? null;
+
+            return FakeBunnyAccount.send(response, 200, found);
         }
 
         if (path === "/storagezone" && request.method === "POST") {

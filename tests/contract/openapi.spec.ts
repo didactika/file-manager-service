@@ -74,6 +74,9 @@ describe("the OpenAPI contract", () => {
         await call("POST", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin, { name: "Example courses" });
         await call("POST", "/v1/bunny/video-libraries", "/v1/bunny/video-libraries", admin, {});
         await call("POST", "/v1/bunny/video-libraries/100002/registration", "/v1/bunny/video-libraries/{id}/registration", admin, {});
+        await call("PUT", "/v1/bunny/video-libraries/100002/webhook", "/v1/bunny/video-libraries/{id}/webhook", admin);
+        await call("PUT", "/v1/bunny/video-libraries/999999/webhook", "/v1/bunny/video-libraries/{id}/webhook", admin);
+        await call("PUT", "/v1/bunny/video-libraries/100002/webhook", "/v1/bunny/video-libraries/{id}/webhook", reader);
         await call("POST", "/v1/bunny/storage-zones", "/v1/bunny/storage-zones", admin, { name: "example-documents" });
 
         const created = await call("POST", "/v1/libraries/local:media/files", "/v1/libraries/{library}/files", admin, { name: "lesson.mp4", media_type: "video/mp4", folder: "courses/2026", languages: ["es"], metadata: { unit: "01" } });

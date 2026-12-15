@@ -1,4 +1,5 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { createHmac } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BunnyAccountClient } from "../../src/modules/providers/bunny/account/bunny-account.client";
 import type { BunnyAccountSettings } from "../../src/modules/providers/bunny/account/bunny-account.settings";
@@ -36,7 +37,7 @@ describe("the Bunny account routes", () => {
         bunny.storage.clear();
     });
 
-    const request = async (method: "GET" | "POST", url: string, key: TestKey, body?: unknown) => {
+    const request = async (method: "GET" | "POST" | "PUT", url: string, key: TestKey, body?: unknown) => {
         const response = await app.inject({
             method,
             url,
@@ -58,9 +59,11 @@ describe("the Bunny account routes", () => {
             external_id: FAKE_BUNNY.libraryId,
             name: "Example courses",
             settings: { cdn_hostname: "vz-example.b-cdn.net", api_url: `${bunny.base}/stream-api` },
-            credentials: { fields: [{ name: "api_key", source: "value", last4: "mple" }] },
+            credentials: { fields: expect.arrayContaining([expect.objectContaining({ name: "api_key", source: "value", last4: "mple" }), expect.objectContaining({ name: "webhook_secret", source: "value" })]) },
         });
         expect(JSON.stringify(created.body)).not.toContain(FAKE_BUNNY.streamApiKey);
+        expect(JSON.stringify(created.body)).not.toContain(FAKE_BUNNY.streamReadOnlyKey);
+        expect(account.webhookOf(FAKE_BUNNY.libraryId)).toBe(`http://files.test/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`);
         expect((await outboxEvents(app)).map((event) => event.name)).toContain("library_registered");
 
         const listed = await request("GET", "/v1/bunny/video-libraries", keys.admin!);
@@ -84,6 +87,42 @@ describe("the Bunny account routes", () => {
         expect(again.status).toBe(409);
         expect(again.body).toMatchObject({ code: "library_exists" });
         expect((await request("POST", "/v1/bunny/video-libraries/999999/registration", keys.admin!, {})).status).toBe(404);
+    });
+
+    const notify = async (guid: string, key: string) => {
+        const body = JSON.stringify({ VideoLibraryId: Number(FAKE_BUNNY.libraryId), VideoGuid: guid, Status: 3 });
+
+        return (await app.inject({ method: "POST", url: `/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`, headers: { "content-type": "application/json", "x-bunnystream-signature": createHmac("sha256", key).update(body).digest("hex") }, payload: body })).statusCode;
+    };
+
+    it("has Bunny notify the service when it registers a video library, and trusts only the signature of that library", async () => {
+        account.addVideoLibrary("Example talks");
+
+        const registered = await request("POST", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/registration`, keys.admin!, { settings: videoSettings() });
+
+        expect(registered.status).toBe(201);
+        expect(registered.body).toMatchObject({ credentials: { fields: expect.arrayContaining([expect.objectContaining({ name: "api_key" }), expect.objectContaining({ name: "webhook_secret" })]) } });
+        expect(JSON.stringify(registered.body)).not.toContain(FAKE_BUNNY.streamReadOnlyKey);
+        expect(account.webhookOf(FAKE_BUNNY.libraryId)).toBe(`http://files.test/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`);
+        expect(await notify("2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091", FAKE_BUNNY.streamReadOnlyKey)).toBe(202);
+        expect(await notify("2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091", "another-key-example")).toBe(401);
+    });
+
+    it("leaves the webhook of Bunny alone when asked to, and sets it later for a library already registered", async () => {
+        account.addVideoLibrary("Example talks");
+
+        expect((await request("POST", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/registration`, keys.admin!, { settings: videoSettings(), webhook: false })).status).toBe(201);
+        expect(account.webhookOf(FAKE_BUNNY.libraryId)).toBeNull();
+        expect(await notify("2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091", FAKE_BUNNY.streamReadOnlyKey)).toBe(401);
+
+        const set = await request("PUT", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/webhook`, keys.admin!);
+
+        expect(set.status).toBe(200);
+        expect(set.body).toMatchObject({ webhook_url: `http://files.test/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`, library: { provider: "bunny-stream", external_id: FAKE_BUNNY.libraryId } });
+        expect(account.webhookOf(FAKE_BUNNY.libraryId)).toBe(`http://files.test/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`);
+        expect(await notify("2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091", FAKE_BUNNY.streamReadOnlyKey)).toBe(202);
+        expect((await request("PUT", "/v1/bunny/video-libraries/999999/webhook", keys.admin!)).status).toBe(404);
+        expect((await request("PUT", `/v1/bunny/video-libraries/${FAKE_BUNNY.libraryId}/webhook`, keys.reader!)).status).toBe(403);
     });
 
     it("creates a storage zone at Bunny and registers it by its name", async () => {

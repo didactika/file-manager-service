@@ -46,7 +46,7 @@ Cada proveedor es un *módulo de proveedor* del servicio. Un despliegue activa l
 
 1. Un cliente pide un archivo nuevo en una biblioteca. El servicio lo reserva en el proveedor, escribe su registro como `pending`, pone en cola una primera comprobación y publica `file_created`, todo a la vez.
 2. El cliente envía el contenido como indica el permiso de subida: directamente al proveedor, o al servicio, que lo reenvía a medida que llega.
-3. El servicio se entera de que el contenido ha llegado: por la respuesta de la subida a través del servicio, por un aviso firmado del proveedor o comprobando el propio proveedor con esperas crecientes. El archivo pasa a `available` y se publica `file_available`.
+3. El servicio se entera de que el contenido ha llegado: por la respuesta de la subida a través del servicio, por un aviso firmado del proveedor o comprobando el propio proveedor, cada pocos segundos mientras el archivo es nuevo. El archivo pasa a `available` y se publica `file_available`.
 4. Quien necesite leerlo pide un permiso de lectura. Cada uso del permiso redirige a una dirección que el proveedor ha firmado para `READ_URL_SECONDS`, o transmite el contenido cuando el proveedor no puede firmar.
 5. Los cambios publican `file_updated` solo con lo que ha cambiado; un borrado elimina también el archivo en el proveedor y publica `file_deleted`.
 

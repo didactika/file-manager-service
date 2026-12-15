@@ -476,6 +476,12 @@ export abstract class BaseWorker {
         details: ProcessDetails & { waits?: number },
         outcome: ProcessOutcome,
     ): ProcessUpdate {
+        if (outcome.retryAfterMs !== undefined) {
+            delete details.waits;
+
+            return { ...update, details, availableAt: new Date(Date.now() + Math.round(outcome.retryAfterMs * (1 + Math.random() / 2))) };
+        }
+
         const waits = details.waits ?? 1;
 
         if (waits > this.maxWaits) {

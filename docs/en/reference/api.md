@@ -36,6 +36,7 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | `GET /v1/bunny/video-libraries` | `libraries:admin` | The video libraries of the Bunny account |
 | `POST /v1/bunny/video-libraries` | `libraries:admin` | Create a video library at Bunny and register it |
 | `POST /v1/bunny/video-libraries/{id}/registration` | `libraries:admin` | Register a video library of the Bunny account |
+| `PUT /v1/bunny/video-libraries/{id}/webhook` | `libraries:admin` | Have Bunny notify the service about a registered video library |
 | `POST /v1/bunny/storage-zones` | `libraries:admin` | Create a storage zone at Bunny and register it |
 | `POST /v1/libraries/{library}/files` | `files:write` | Create a file and get its upload grant, or copy it from an address |
 | `POST /v1/libraries/{library}/files/upload` | `files:write` | Create a file and send its content in one form |
@@ -133,7 +134,11 @@ Body `{ "name", "settings"? }`. Creates the video library at Bunny and registers
 
 ### `POST /v1/bunny/video-libraries/{id}/registration`
 
-Body `{ "settings"? }`, or none. Registers a video library that already exists in the account, with its name and its key. `201` with the library. Errors: `404` when the account has no such library, `409 library_exists` when it is already registered.
+Body `{ "settings"?, "webhook"? }`, or none. Registers a video library that already exists in the account, with its name and its key, and, unless `webhook` is `false`, sets its webhook at Bunny to the address of this service. `201` with the library. Errors: `404` when the account has no such library, `409 library_exists` when it is already registered.
+
+### `PUT /v1/bunny/video-libraries/{id}/webhook`
+
+No body. For a video library registered without its webhook: keeps the read-only key of the library, which Bunny signs its notices with, and sets its webhook at Bunny to `/v1/providers/bunny-stream/webhooks/{id}` of this service. `200` with `{ "webhook_url", "library" }`. Errors: `404` when the library is not registered or the account does not have it, `422 bunny_webhook_unavailable` when Bunny gives no key to check the notices with.
 
 ### `POST /v1/bunny/storage-zones`
 

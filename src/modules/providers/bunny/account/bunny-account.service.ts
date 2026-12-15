@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { z } from "zod";
 import { PrismaService } from "../../../../database/prisma.service";
 import { ProblemError } from "../../../../shared/http/problem.error";
@@ -14,7 +15,10 @@ import type { BunnyAccountVideoLibrary, BunnyVideoLibrarySummary } from "../../.
  * storage zone at Bunny and register it here with its own key, or register a
  * video library that already exists in the account. The libraries are
  * registered as through `POST /v1/libraries` and `PUT .../credentials`, with
- * the same checks, events and audit; no answer carries a key.
+ * the same checks, events and audit; no answer carries a key. A video library
+ * is registered with its webhook set at Bunny, unless asked not to: Bunny then
+ * tells the service the moment a video is ready, and signs each notice with
+ * the read-only key of the library, which the service keeps to check it.
  */
 @Injectable()
 export class BunnyAccountService {
@@ -22,6 +26,7 @@ export class BunnyAccountService {
         private readonly prisma: PrismaService,
         private readonly libraries: LibrariesService,
         private readonly account: BunnyAccountClient,
+        private readonly config: ConfigService,
     ) {}
 
     /**
@@ -47,7 +52,7 @@ export class BunnyAccountService {
     public async createVideoLibrary(identity: Identity, body: z.infer<typeof BunnyVideoLibraryCreateSchema>): Promise<Record<string, unknown>> {
         const created = await BunnyAccountService.named(this.account.createVideoLibrary(body.name));
 
-        return await this.registerVideo(identity, created, body.settings);
+        return await this.registerVideo(identity, created, body.settings, body.webhook);
     }
 
     /**
@@ -59,13 +64,32 @@ export class BunnyAccountService {
      * @returns The registered library.
      */
     public async registerVideoLibrary(identity: Identity, id: string, body: z.infer<typeof BunnyVideoLibraryRegistrationSchema>): Promise<Record<string, unknown>> {
-        const library = await this.account.videoLibrary(id).catch((error: unknown) => {
-            if (error instanceof ProviderError && error.providerStatus === 404) throw ProblemError.notFound("Bunny video library");
+        const library = await this.found(id);
 
-            throw error;
-        });
+        return await this.registerVideo(identity, library, body.settings, body.webhook);
+    }
 
-        return await this.registerVideo(identity, library, body.settings);
+    /**
+     * Sets, at Bunny, the webhook of a video library registered here, and
+     * keeps the key Bunny signs its notices with.
+     *
+     * @param identity - The caller.
+     * @param id - Its Bunny id.
+     * @returns The address set and the library.
+     * @throws ProblemError 404 when Bunny or the service does not have the library, 422 `bunny_webhook_unavailable` when Bunny gives no key to check its notices with.
+     */
+    public async setVideoLibraryWebhook(identity: Identity, id: string): Promise<Record<string, unknown>> {
+        const name = `bunny-stream:${id}`;
+
+        await this.libraries.get(identity, name);
+
+        const library = await this.found(id);
+
+        if (!library.ReadOnlyApiKey) throw ProblemError.unprocessable("bunny_webhook_unavailable", "Bunny gave no read-only key for the library, so its notices could not be checked.");
+
+        const url = await this.notify(identity, library);
+
+        return { webhook_url: url, library: await this.libraries.get(identity, name) };
     }
 
     /**
@@ -96,9 +120,10 @@ export class BunnyAccountService {
      * @param identity - The caller.
      * @param library - The library, as the account API describes it.
      * @param settings - Settings given by the caller, which win over the found ones.
+     * @param webhook - Whether to have Bunny notify the service.
      * @returns The registered library.
      */
-    private async registerVideo(identity: Identity, library: BunnyAccountVideoLibrary, settings: Record<string, unknown>): Promise<Record<string, unknown>> {
+    private async registerVideo(identity: Identity, library: BunnyAccountVideoLibrary, settings: Record<string, unknown>, webhook: boolean): Promise<Record<string, unknown>> {
         const name = `bunny-stream:${library.Id}`;
         const host = settings.cdn_hostname === undefined ? await this.account.pullZoneHost(library).catch(() => null) : null;
 
@@ -110,7 +135,42 @@ export class BunnyAccountService {
         });
         await this.libraries.setCredentials(identity, name, { credentials: { api_key: library.ApiKey ?? "" } });
 
+        if (webhook && library.ReadOnlyApiKey) await this.notify(identity, library);
+
         return await this.libraries.get(identity, name);
+    }
+
+    /**
+     * Keeps the key Bunny signs the notices of a library with and sets its
+     * webhook to the address of this service, in that order: a notice never
+     * arrives before the service can check it.
+     *
+     * @param identity - The caller.
+     * @param library - The library, as the account API describes it.
+     * @returns The address set.
+     */
+    private async notify(identity: Identity, library: BunnyAccountVideoLibrary): Promise<string> {
+        const url = `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/providers/bunny-stream/webhooks/${library.Id}`;
+
+        await this.libraries.setCredentials(identity, `bunny-stream:${library.Id}`, { credentials: { webhook_secret: library.ReadOnlyApiKey ?? "" } });
+        await this.account.setVideoLibraryWebhook(String(library.Id), url);
+
+        return url;
+    }
+
+    /**
+     * Reads a video library of the account.
+     *
+     * @param id - Its Bunny id.
+     * @returns The library.
+     * @throws ProblemError 404 when the account does not have it.
+     */
+    private async found(id: string): Promise<BunnyAccountVideoLibrary> {
+        return await this.account.videoLibrary(id).catch((error: unknown) => {
+            if (error instanceof ProviderError && error.providerStatus === 404) throw ProblemError.notFound("Bunny video library");
+
+            throw error;
+        });
     }
 
     /**

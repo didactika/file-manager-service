@@ -48,7 +48,7 @@ An address to copy from must be HTTPS, carry no user or password, resolve to pub
 |---|---|
 | The end of the upload through the service | Local disk, WebDAV, Bunny Storage: the `api` reads the state at once and the answer of the upload already says `available` |
 | A signed notice of the provider | Bunny Stream, when the library has a `webhook_secret` and Bunny is told to send notices to the service |
-| The check of the `worker` | Every file: an `UPLOAD_VERIFICATION` job, first 15 seconds after the creation, then with growing waits, for up to `UPLOAD_VERIFICATION_MAX_HOURS` |
+| The check of the `worker` | Every file: an `UPLOAD_VERIFICATION` job, every `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds) for the first two minutes, then every 15 seconds until a quarter of an hour, every minute until an hour and every five minutes after that, for up to `UPLOAD_VERIFICATION_MAX_HOURS` |
 | `POST /v1/files/{uuid}/refresh` | Any file, when asked: one call to the provider |
 
 Whichever path it is, the service reads the state from the provider and applies it. When the content is there and complete, the file becomes `available` and `file_available` is published. When the provider says the size or the duration changed, they are saved; `file_updated` is published only for a file that was already available.

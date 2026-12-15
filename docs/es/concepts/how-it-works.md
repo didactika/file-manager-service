@@ -25,7 +25,7 @@ Un cliente con `files:write` envía `POST /v1/libraries/{library}/files` con el 
 1. abre la biblioteca: lee su fila, elige su módulo de proveedor y descifra sus credenciales, solo para esta llamada;
 2. pide al proveedor que *reserve* el archivo: un almacén de objetos calcula la clave `files/<uuid>/content` bajo el prefijo de la biblioteca; Bunny Stream crea un vídeo vacío;
 3. prepara el permiso de subida: una dirección firmada del proveedor cuando el módulo tiene `direct_upload`, o una dirección del servicio, `PUT /v1/uploads/{token}`, cuando no la tiene;
-4. en una sola transacción de base de datos, crea la carpeta si es nueva, escribe el archivo como `pending`, escribe la subida pendiente, elimina cualquier marca de borrado antigua de la misma referencia del proveedor, pone en cola un trabajo `UPLOAD_VERIFICATION` que vence en 15 segundos y escribe `file_created` en la bandeja de salida;
+4. en una sola transacción de base de datos, crea la carpeta si es nueva, escribe el archivo como `pending`, escribe la subida pendiente, elimina cualquier marca de borrado antigua de la misma referencia del proveedor, pone en cola un trabajo `UPLOAD_VERIFICATION` que vence en `UPLOAD_VERIFICATION_INTERVAL_MS` (5 segundos) y escribe `file_created` en la bandeja de salida;
 5. responde `201` con el archivo y el permiso de subida.
 
 Si en su lugar se indica `source_url`, se pide al proveedor que descargue por sí mismo el contenido desde esa dirección, y la respuesta no lleva permiso de subida. Solo Bunny Stream puede hacerlo.

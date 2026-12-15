@@ -7,7 +7,6 @@ top to bottom direction
 entity "library" as library {
   * id : bigint <<PK>>
   --
-  * key : varchar(63) <<unique>>
   * provider : varchar(40)
   * external_id : varchar(255)
   * name : varchar(255)
@@ -120,6 +119,10 @@ library ||--o{ file : library_id
 file ||--o{ attachment : file_id
 file ||--o{ upload : file_id
 file ||--o{ grant : file_id
+
+note bottom of library
+  Unique: provider, external_id
+end note
 
 note bottom of file
   Unique: library_id, provider_ref

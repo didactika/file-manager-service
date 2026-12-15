@@ -29,7 +29,7 @@ Diseño: [README](../../../design/use-cases/shareFile/README.md)
 
 | Prueba | Cubre | Ubicación |
 | --- | --- | --- |
-| "gives a read grant that works for its uses and then answers 410" | flujo principal, RN-008 | `tests/integration/api-flow.spec.ts:286` |
-| "stops a revoked grant at once" | paso 6 | `tests/integration/api-flow.spec.ts:309` |
-| "encodes, describes, offers renditions and signs reading addresses" | paso 2 | `tests/providers/bunny.spec.ts:64` |
+| "gives a read grant that works for its uses and then answers 410" | flujo principal, RN-008 | `tests/integration/api-flow.spec.ts:341` |
+| "stops a revoked grant at once" | paso 6 | `tests/integration/api-flow.spec.ts:364` |
+| "encodes, describes, offers renditions and signs reading addresses" | paso 2 | `tests/providers/bunny.spec.ts:63` |
 | "answers every operation as the contract describes" | contratos | `tests/contract/openapi.spec.ts:56` |

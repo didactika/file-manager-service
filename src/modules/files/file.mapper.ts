@@ -23,8 +23,8 @@ export default class FileMapper {
      * @param library - The library row.
      * @returns The reference.
      */
-    public static library(library: Pick<Library, "key" | "provider">): LibraryReferenceBody {
-        return { key: library.key, provider: library.provider };
+    public static library(library: Pick<Library, "provider" | "externalId">): LibraryReferenceBody {
+        return { provider: library.provider, external_id: library.externalId };
     }
 
     /**

@@ -1,7 +1,7 @@
-/** A library named by its key, with the provider that holds it. */
+/** A library named by the provider that holds it and by what identifies it there. */
 export interface LibraryReferenceBody {
-    key: string;
     provider: string;
+    external_id: string;
 }
 
 /** A file named by its `uuid` and its library. */

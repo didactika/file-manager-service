@@ -12,11 +12,11 @@ import ProviderBlock from "../providers/core/provider-block";
 import { ProviderRegistry } from "../providers/core/provider-registry";
 import { SecretStore } from "../secrets/secret-store.service";
 import { TasksService } from "../tasks/tasks.service";
-import LibraryKey from "./library-key";
+import LibraryNames from "./library-names";
 import { LibraryResolver } from "./library.resolver";
 import type { CredentialsWriteSchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
-import type { LibraryWithCredentials, NewLibrary } from "../../types/libraries/libraries.types";
+import type { LibraryName, LibraryWithCredentials, NewLibrary } from "../../types/libraries/libraries.types";
 
 /**
  * Libraries: register, read, change and remove them, set their credentials and
@@ -35,42 +35,51 @@ export class LibrariesService {
     ) {}
 
     /**
-     * The libraries the identity may see.
+     * The libraries the identity may see, of every provider or of one.
      *
      * @param identity - The caller.
-     * @returns The libraries, in key order.
+     * @param provider - The provider, to keep only its libraries.
+     * @returns The libraries, by provider and by what identifies them there.
+     * @throws ProblemError 404 when the provider is not turned on and has no library.
      */
-    public async list(identity: Identity): Promise<Record<string, unknown>[]> {
-        const rows = await this.prisma.library.findMany({ include: { credentials: true }, orderBy: { key: "asc" } });
+    public async list(identity: Identity, provider?: string): Promise<Record<string, unknown>[]> {
+        const rows = await this.prisma.library.findMany({
+            where: provider === undefined ? {} : { provider },
+            include: { credentials: true },
+            orderBy: [{ provider: "asc" }, { externalId: "asc" }],
+        });
 
-        return rows.filter((row) => LibraryAccess.allows(identity, row.key)).map((row) => this.toApi(row));
+        if (provider !== undefined && rows.length === 0 && !this.providers.find(provider)) throw ProblemError.notFound("Provider");
+
+        return rows.filter((row) => LibraryAccess.allows(identity, row)).map((row) => this.toApi(row));
     }
 
     /**
      * Reads a library.
      *
      * @param identity - The caller.
-     * @param key - The key of the library.
+     * @param library - The library.
      * @returns The library.
      */
-    public async get(identity: Identity, key: string): Promise<Record<string, unknown>> {
-        const row = await this.resolver.find(identity, key);
+    public async get(identity: Identity, library: LibraryName): Promise<Record<string, unknown>> {
+        const row = await this.resolver.find(identity, library);
 
         return this.toApi({ ...row, credentials: await this.prisma.libraryCredential.findMany({ where: { libraryId: row.id } }) });
     }
 
     /**
-     * Registers a library from the body of a request: what every provider
-     * shares, and the block of its provider, which says where the library is.
+     * Registers a library of a provider from the body of a request: its name
+     * and the block of the provider, which says where the library is.
      *
      * @param identity - The caller.
+     * @param name - The provider.
      * @param body - The library.
      * @returns The library.
      * @throws ProblemError 400 when the block is missing, does not say where the library is or has fields its provider does not know.
      */
-    public async register(identity: Identity, body: z.infer<typeof LibraryRegistrationSchema>): Promise<Record<string, unknown>> {
-        const provider = this.providers.get(body.provider);
-        const block = ProviderBlock.read(provider, body, ["key", "provider", "name"]);
+    public async register(identity: Identity, name: string, body: z.infer<typeof LibraryRegistrationSchema>): Promise<Record<string, unknown>> {
+        const provider = this.providers.get(name);
+        const block = ProviderBlock.read(provider, body, ["name"]);
 
         if (!block) throw ProblemError.invalid(`${provider.terms.block} is required: it says where the library is at the provider.`);
 
@@ -78,47 +87,41 @@ export class LibrariesService {
 
         if (place.externalId === undefined) throw ProblemError.invalid(`${provider.terms.block}.${provider.terms.library} is required.`);
 
-        return await this.create(identity, { key: body.key, provider: body.provider, externalId: place.externalId, name: body.name, settings: place.settings });
+        return await this.create(identity, { provider: provider.name, externalId: place.externalId, name: body.name, settings: place.settings });
     }
 
     /**
      * Registers a library. A provider that needs no credentials is checked at
-     * once; the others are checked when their credentials are set. Without a
-     * key, the library gets the one its name gives, numbered when it is taken.
+     * once; the others are checked when their credentials are set.
      *
      * @param identity - The caller.
      * @param library - The library.
      * @returns The library.
-     * @throws ProblemError 409 `library_exists` when it is already registered, `library_key_taken` when another library has the key.
+     * @throws ProblemError 404 when the identity may not see the library it names, 409 `library_exists` when it is already registered.
      */
     public async create(identity: Identity, library: NewLibrary): Promise<Record<string, unknown>> {
         const provider = this.providers.get(library.provider);
         const settings = ProviderBlock.settings(provider, library.settings);
+
+        LibraryAccess.require(identity, library);
+
         const existing = await this.prisma.library.findUnique({ where: { provider_externalId: { provider: library.provider, externalId: library.externalId } } });
 
         if (existing) throw ProblemError.conflict("library_exists", "This library is already registered.");
 
-        const key = library.key ?? await this.freeKey(library.name);
-
-        LibraryAccess.require(identity, key);
-
-        if (library.key !== undefined && await this.prisma.library.findUnique({ where: { key } })) {
-            throw ProblemError.conflict("library_key_taken", "Another library has this key.");
-        }
-
         if (provider.credentialNames.length === 0) {
-            await provider.verifyLibrary({ key, externalId: library.externalId, settings, credentials: {} });
+            await provider.verifyLibrary({ externalId: library.externalId, settings, credentials: {} });
         }
 
         const row = await runTransaction(async (tx) => {
-            const created = await tx.library.create({ data: { key, provider: library.provider, externalId: library.externalId, name: library.name, settings: settings as object } });
+            const created = await tx.library.create({ data: { provider: library.provider, externalId: library.externalId, name: library.name, settings: settings as object } });
 
             await this.outbox.record([{ name: "library_registered", body: { library: { ...FileMapper.library(created), name: created.name, capabilities: [...provider.capabilities] } } }]);
 
             return created;
         });
 
-        this.audit.record({ subject: identity.subject, action: "register_library", target: key, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "register_library", target: LibraryNames.path(library), result: "ok" });
 
         return this.toApi({ ...row, credentials: [] });
     }
@@ -128,13 +131,13 @@ export class LibrariesService {
      * provider, or both. Where the library is at the provider never changes.
      *
      * @param identity - The caller.
-     * @param key - The key of the library.
+     * @param library - The library.
      * @param body - The changes.
      * @returns The library.
      * @throws ProblemError 400 when there is nothing to change, 422 `library_place_fixed` when the block names another place.
      */
-    public async update(identity: Identity, key: string, body: z.infer<typeof LibraryUpdateSchema>): Promise<Record<string, unknown>> {
-        const row = await this.resolver.find(identity, key);
+    public async update(identity: Identity, library: LibraryName, body: z.infer<typeof LibraryUpdateSchema>): Promise<Record<string, unknown>> {
+        const row = await this.resolver.find(identity, library);
         const provider = this.providers.get(row.provider);
         const block = ProviderBlock.read(provider, body, ["name"]);
 
@@ -157,7 +160,7 @@ export class LibrariesService {
             return saved;
         });
 
-        this.audit.record({ subject: identity.subject, action: "update_library", target: key, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "update_library", target: LibraryNames.path(row), result: "ok" });
 
         return this.toApi({ ...updated, credentials: await this.prisma.libraryCredential.findMany({ where: { libraryId: row.id } }) });
     }
@@ -166,17 +169,17 @@ export class LibrariesService {
      * Removes a library from the service. Its content stays at the provider.
      *
      * @param identity - The caller.
-     * @param key - The key of the library.
+     * @param library - The library.
      */
-    public async remove(identity: Identity, key: string): Promise<void> {
-        const row = await this.resolver.find(identity, key);
+    public async remove(identity: Identity, library: LibraryName): Promise<void> {
+        const row = await this.resolver.find(identity, library);
 
         await runTransaction(async (tx) => {
             await tx.library.delete({ where: { id: row.id } });
             await this.outbox.record([{ name: "library_removed", body: { library: FileMapper.library(row) } }]);
         });
 
-        this.audit.record({ subject: identity.subject, action: "remove_library", target: key, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "remove_library", target: LibraryNames.path(row), result: "ok" });
     }
 
     /**
@@ -184,29 +187,29 @@ export class LibrariesService {
      * before keeping them. The values are never returned.
      *
      * @param identity - The caller.
-     * @param key - The key of the library.
+     * @param library - The library.
      * @param body - The credentials, by name: a value or `secret:<name>`.
      * @returns What can be known about the credentials.
      */
-    public async setCredentials(identity: Identity, key: string, body: z.infer<typeof CredentialsWriteSchema>): Promise<Record<string, unknown>> {
-        const row = await this.resolver.find(identity, key);
+    public async setCredentials(identity: Identity, library: LibraryName, body: z.infer<typeof CredentialsWriteSchema>): Promise<Record<string, unknown>> {
+        const row = await this.resolver.find(identity, library);
         const provider = this.providers.get(row.provider);
         const known = new Set([...provider.credentialNames, ...provider.optionalCredentialNames]);
-        const unknown = Object.keys(body.credentials).filter((key) => !known.has(key));
+        const unknown = Object.keys(body.credentials).filter((name) => !known.has(name));
 
         if (unknown.length > 0) throw ProblemError.invalid(`unknown credentials: ${unknown.join(", ")}.`);
 
         const current = await this.prisma.libraryCredential.findMany({ where: { libraryId: row.id } });
-        const missing = provider.credentialNames.filter((key) => !(key in body.credentials) && !current.some((one) => one.name === key));
+        const missing = provider.credentialNames.filter((name) => !(name in body.credentials) && !current.some((one) => one.name === name));
 
         if (missing.length > 0) throw ProblemError.invalid(`missing credentials: ${missing.join(", ")}.`);
 
         const resolved: Record<string, string> = {};
 
-        for (const [key, value] of Object.entries(body.credentials)) {
+        for (const [name, value] of Object.entries(body.credentials)) {
             const reference = SecretStore.referenceOf(value);
 
-            resolved[key] = reference ? await this.secrets.resolve(reference) : value;
+            resolved[name] = reference ? await this.secrets.resolve(reference) : value;
         }
 
         const open = await this.resolver.openRow(row);
@@ -214,21 +217,21 @@ export class LibrariesService {
         await provider.verifyLibrary({ ...open.context, credentials: { ...open.context.credentials, ...resolved } });
 
         await runTransaction(async (tx) => {
-            for (const [key, value] of Object.entries(body.credentials)) {
+            for (const [name, value] of Object.entries(body.credentials)) {
                 const reference = SecretStore.referenceOf(value);
                 const data = reference
                     ? { source: "reference" as const, reference, ciphertext: null, last4: null, setAt: new Date() }
                     : { source: "value" as const, reference: null, ciphertext: new Uint8Array(this.secrets.encrypt(value)), last4: value.length >= 12 ? value.slice(-4) : null, setAt: new Date() };
 
                 await tx.libraryCredential.upsert({
-                    where: { libraryId_name: { libraryId: row.id, name: key } },
-                    create: { libraryId: row.id, name: key, ...data },
+                    where: { libraryId_name: { libraryId: row.id, name } },
+                    create: { libraryId: row.id, name, ...data },
                     update: data,
                 });
             }
         });
 
-        this.audit.record({ subject: identity.subject, action: "set_credentials", target: key, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "set_credentials", target: LibraryNames.path(row), result: "ok" });
 
         return LibrariesService.credentialsStatus(await this.prisma.libraryCredential.findMany({ where: { libraryId: row.id } }));
     }
@@ -238,11 +241,11 @@ export class LibrariesService {
      * while one runs answers with the one already running.
      *
      * @param identity - The caller.
-     * @param key - The key of the library.
+     * @param library - The library.
      * @returns The task.
      */
-    public async synchronise(identity: Identity, key: string): Promise<Record<string, unknown>> {
-        const row = await this.resolver.find(identity, key);
+    public async synchronise(identity: Identity, library: LibraryName): Promise<Record<string, unknown>> {
+        const row = await this.resolver.find(identity, library);
 
         this.providers.get(row.provider).require("listing");
 
@@ -258,15 +261,16 @@ export class LibrariesService {
             return created;
         });
 
-        this.audit.record({ subject: identity.subject, action: "sync_library", target: key, targetUuid: task.uuid, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "sync_library", target: LibraryNames.path(row), targetUuid: task.uuid, result: "ok" });
 
         return TasksService.toApi(task);
     }
 
     /**
-     * A library as the API answers it: what every provider shares and, under
-     * the name of its provider, where it is there and its settings. A library
-     * whose provider is not turned on answers without that block.
+     * A library as the API answers it: its provider and what identifies it
+     * there, which name it in every address, what every provider shares and,
+     * under the name of its provider, where it is there and its settings. A
+     * library whose provider is not turned on answers without that block.
      *
      * @param row - The row with its credentials.
      * @returns The library.
@@ -275,9 +279,9 @@ export class LibrariesService {
         const provider = this.providers.find(row.provider);
 
         return {
-            key: row.key,
-            name: row.name,
             provider: row.provider,
+            external_id: row.externalId,
+            name: row.name,
             ...(provider ? { [provider.terms.block]: ProviderBlock.ofLibrary(provider, row) } : {}),
             capabilities: provider ? [...provider.capabilities] : [],
             credentials: LibrariesService.credentialsStatus(row.credentials),
@@ -302,22 +306,5 @@ export class LibrariesService {
                 last4: row.last4,
             })),
         };
-    }
-
-    /**
-     * The first free key the name of a library gives.
-     *
-     * @param name - The name.
-     * @returns The key.
-     * @throws ProblemError 409 `library_key_taken` when the name gives no free key: the caller has to choose one.
-     */
-    private async freeKey(name: string): Promise<string> {
-        const candidates = LibraryKey.candidates(name);
-        const taken = new Set((await this.prisma.library.findMany({ where: { key: { in: candidates } }, select: { key: true } })).map((one) => one.key));
-        const free = candidates.find((one) => !taken.has(one));
-
-        if (!free) throw ProblemError.conflict("library_key_taken", "The keys this name gives are taken: send a key of your own.");
-
-        return free;
     }
 }

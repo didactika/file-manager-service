@@ -17,7 +17,7 @@ Una *clave de servicio* es una credencial aleatoria que crea el operador con el 
 | Propiedad | Detalle |
 |---|---|
 | Almacenamiento | El archivo de claves (`AUTH_KEYS_FILE`) solo contiene una huella Argon2id de cada secreto, nunca la clave |
-| Entrada | `id`, `hash`, `scopes`, `libraries` (`"*"` o una lista con las `key` de las bibliotecas) y, opcionalmente, `expires_at` y `disabled: true` |
+| Entrada | `id`, `hash`, `scopes`, `libraries` (`"*"`, o una lista con `<provider>/<external id>` para una biblioteca y `<provider>` para todas las de un proveedor) y, opcionalmente, `expires_at` y `disabled: true` |
 | Comprobación | El `id` indica qué entrada hay que comprobar, así que una clave cuesta una sola comprobación, no una por entrada. Comprobar una huella Argon2id tarda decenas de milisegundos a propósito, lo que hace lento adivinarla |
 | Memoria | Una clave que ha pasado la comprobación se recuerda durante un minuto por el SHA-256 de la clave entera, para que un cliente con mucha actividad no pague la comprobación en cada llamada |
 | Cambios | El archivo se vuelve a leer cuando cambia, como mucho una vez cada `AUTH_KEYS_RELOAD_SECONDS` (30 segundos); volver a leerlo también olvida las claves recordadas. Las claves se añaden, se rotan y se revocan sin reiniciar |
@@ -52,11 +52,11 @@ Una credencial sin el ámbito de una ruta recibe `403 insufficient_scope`, y `de
 
 ## Quién ve qué
 
-Cada identidad tiene una lista de bibliotecas: `"*"` para todas, o las `key` de algunas, como `media` y `course-videos`.
+Cada identidad tiene una lista de bibliotecas: `"*"` para todas, o algunas, escrita cada una como `<provider>/<external id>`, como `s3/media-example`. Una entrada que es solo un proveedor, como `bunny-stream`, vale por todas las bibliotecas de ese proveedor.
 
 - Una biblioteca que no está en la lista responde `404`, como si no existiera, para que nadie averigüe preguntando qué bibliotecas existen. Lo mismo ocurre con sus archivos, adjuntos, carpetas y permisos.
 - Los listados de bibliotecas solo muestran las bibliotecas de la lista; los lotes informan de los archivos de otras bibliotecas como `not_found`.
-- Registrar una biblioteca exige que su nombre esté en la lista de la identidad, o `"*"`.
+- Registrar una biblioteca exige que ella, o su proveedor, esté en la lista de la identidad, o `"*"`.
 - Una tarea la ve la identidad que la inició y cualquier identidad con `"*"`.
 
 Las órdenes tomadas del bus actúan como la identidad `order:<requester>`, o `order:<name of the key>` cuando se ha comprobado su firma, con `files:read`, `grants:create` y `attachments:write` sobre todas las bibliotecas. El bus es la frontera que se comprueba: quién puede publicar las órdenes lo deciden los permisos del broker de mensajes y, con firmas, las claves de confianza.
@@ -68,7 +68,7 @@ Las órdenes tomadas del bus actúan como la identidad `order:<requester>`, o `o
 | `GET /health/live`, `GET /health/ready` | Ninguna; solo indican si el proceso y su base de datos responden |
 | `GET /v1/content/{token}` | El token del permiso de lectura |
 | `PUT /v1/uploads/{token}` | El token del permiso de subida, que funciona una sola vez |
-| `POST /v1/providers/{provider}/webhooks/{library}` | La firma del proveedor: un HMAC-SHA256 del cuerpo exactamente como llegó, con el `webhook_secret` de la biblioteca, comparado en tiempo constante. Un aviso que no coincide responde `401 invalid_signature` y queda auditado. Incluso un aviso válido es solo un indicio: el estado se lee del proveedor antes de publicar nada |
+| `POST /v1/providers/{provider}/webhooks/{external_id}` | La firma del proveedor: un HMAC-SHA256 del cuerpo exactamente como llegó, con el `webhook_secret` de la biblioteca, comparado en tiempo constante. Un aviso que no coincide responde `401 invalid_signature` y queda auditado. Incluso un aviso válido es solo un indicio: el estado se lee del proveedor antes de publicar nada |
 
 Los tokens de los permisos y de las subidas son 256 bits aleatorios, y solo se guarda su SHA-256, así que una copia de la base de datos no los revela.
 
@@ -86,7 +86,7 @@ Toda llamada rechazada por falta de credencial o de ámbito se escribe en el reg
 |---|---|
 | Cada cuerpo y cada consulta se validan contra su esquema; los campos que no están en el contrato se rechazan | `400 invalid_request`, con el primer problema en `detail` |
 | Cada `uuid` de una ruta es un uuid | `400 invalid_request` |
-| La `key` de una biblioteca tiene de 2 a 63 letras minúsculas, cifras y guiones; el lugar donde está la biblioteca en su proveedor no tiene espacios ni barras | `400 invalid_request` |
+| El lugar donde está la biblioteca en su proveedor, que es su `external_id`, no tiene espacios ni barras y no es `.` ni `..` | `400 invalid_request` |
 | El bloque del proveedor de una biblioteca sigue el esquema de su módulo; los ajustes desconocidos, y el bloque de otro proveedor, se rechazan | `400 invalid_request` |
 | Las carpetas son rutas relativas sin partes vacías, `.` o `..` y sin caracteres de control | `400 invalid_request` |
 | Los metadatos son como máximo 64 pares y 4 KiB; el idioma de un adjunto es una etiqueta BCP 47 | `400 invalid_request` |

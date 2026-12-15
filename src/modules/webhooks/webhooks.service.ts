@@ -2,8 +2,10 @@ import { Injectable } from "@nestjs/common";
 import { ProcessType } from "@prisma/client";
 import { ProblemError } from "../../shared/http/problem.error";
 import { AuditService } from "../audit/audit.service";
+import LibraryNames from "../libraries/library-names";
 import { LibraryResolver } from "../libraries/library.resolver";
 import { ProcessQueueService } from "../queue/process-queue.service";
+import type { LibraryName } from "../../types/libraries/libraries.types";
 
 /**
  * Signed notices of the providers. A notice is only a hint: its signature is
@@ -22,24 +24,21 @@ export class WebhooksService {
     /**
      * Receives a notice.
      *
-     * @param provider - The provider named in the address.
-     * @param key - The key of the library.
+     * @param name - The library the address names: its provider and what identifies it there.
      * @param headers - The headers of the notice.
      * @param body - Its raw body.
      * @returns Resolves once the job is queued.
-     * @throws ProblemError 404 when the library is not of that provider, 401 when the notice is not authentic.
+     * @throws ProblemError 404 when the provider has no such library, 401 when the notice is not authentic.
      */
-    public async receive(provider: string, key: string, headers: Readonly<Record<string, string | string[] | undefined>>, body: Buffer): Promise<void> {
-        const library = await this.resolver.open(null, key);
-
-        if (library.row.provider !== provider) throw ProblemError.notFound("Library");
+    public async receive(name: LibraryName, headers: Readonly<Record<string, string | string[] | undefined>>, body: Buffer): Promise<void> {
+        const library = await this.resolver.open(null, name);
 
         library.provider.require("webhooks");
 
         const notice = await library.provider.verifyNotice(library.context, headers, body);
 
         if (!notice) {
-            this.audit.record({ subject: `provider:${provider}`, action: "receive_notice", target: key, result: "unauthorized" });
+            this.audit.record({ subject: `provider:${name.provider}`, action: "receive_notice", target: LibraryNames.path(name), result: "unauthorized" });
 
             throw new ProblemError(401, "invalid_signature", "The signature of the notice does not match its body.");
         }

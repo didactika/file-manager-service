@@ -12,7 +12,7 @@ published as a fact on a message broker.
 | What | How |
 |---|---|
 | Providers | Local disk, S3 and compatibles (Amazon, MinIO, Cloudflare R2, Wasabi, SeaweedFS…), Google Cloud Storage, Azure Blob Storage, WebDAV, Bunny Storage and Bunny Stream. One module each, over a common core |
-| Content | Uploaded straight to the provider with a signed grant (TUS for Bunny Stream, signed `PUT` for the object stores), or streamed through the service, never stored, when the provider cannot sign or the client sends a form (`POST /v1/libraries/{library}/files/upload`) |
+| Content | Uploaded straight to the provider with a signed grant (TUS for Bunny Stream, signed `PUT` for the object stores), or streamed through the service, never stored, when the provider cannot sign or the client sends a form (`POST /v1/libraries/{provider}/{external_id}/files/upload`) |
 | Access | Service keys kept as Argon2id fingerprints, or JWTs of an issuer you trust; scopes per action and per library; limits per identity; every refusal audited |
 | Secrets | Provider credentials encrypted with an external master key, or read from a mounted secret directory; written through the API, never returned |
 | Facts | `file_created`, `file_available`, `attachment_stored`… written to an outbox in the same transaction as the change and published to RabbitMQ |
@@ -36,7 +36,7 @@ Version **1.0.0**. Licence: [Apache-2.0](LICENSE).
 ## How it works
 
 ```text
-client ──(1) POST /v1/libraries/{library}/files ──► file manager ──► provider: reserve
+client ──(1) POST /v1/libraries/{provider}/{external_id}/files ──► file manager ──► provider: reserve
 client ◄─(2) file + upload grant (signed, expires) ─ file manager
 client ══(3) content ═════════════════════════════► provider
                                 file manager ◄─(4) signed notice, or its own check
@@ -50,7 +50,7 @@ needed and never run on its own. A synchronisation removes only files whose cont
 arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
 
 Lists answer HAL pages as @didactika/prisma-autoread does (`data`, `pagination`,
-`_links`; `page` and `limit`). `GET /v1/libraries/{library}/files` also pages by
+`_links`; `page` and `limit`). `GET /v1/libraries/{provider}/{external_id}/files` also pages by
 `cursor` and filters by `folder`,
 `status` (`pending` or `available`), `media_type` (`video/*` is accepted), `language`
 (the file has that tag), `q` (the name contains it, whatever the case) and
@@ -86,7 +86,7 @@ Then, with the key printed above:
 
 ```bash
 curl -H "authorization: Bearer fmk_admin.…" -H "content-type: application/json" \
-  -d '{"key":"media","provider":"local","name":"Media","local":{"directory":"media"}}' http://localhost:3000/v1/libraries
+  -d '{"name":"Media","local":{"directory":"media"}}' http://localhost:3000/v1/libraries/local
 ```
 
 To publish facts and take orders, start RabbitMQ, the publisher and the subscriber with
@@ -167,12 +167,13 @@ read grants (`GET /v1/content/{token}`), the uploads through the service
 (`PUT /v1/uploads/{token}`) and the signed notices of providers.
 
 A **service key** is created with `node dist/main.keys.js --id <id> --scopes <scopes>
-[--libraries <key,…>] [--expires <date>]`. It prints the key once and
+[--libraries <provider/external_id,…>] [--expires <date>]`. It prints the key once and
 the entry for `AUTH_KEYS_FILE`, which holds only its Argon2id fingerprint. Editing the
 file adds, rotates or revokes keys without a restart.
 
 A **token** is a JWT of the issuer you configure, with the scopes in `scope` (a string
-separated by spaces, or a list) and the keys of the libraries in `libraries` (a list, or `"*"`).
+separated by spaces, or a list) and the libraries in `libraries`: `"*"`, or a list of `<provider>/<external id>` (one library)
+and `<provider>` (every library of that provider).
 
 | Scope | Allows |
 |---|---|
@@ -188,13 +189,17 @@ A library an identity may not see answers `404`, as if it did not exist.
 
 ## Providers
 
-A library is known by its `key`: a short name of lower-case letters, digits and hyphens,
-chosen when it is registered and never changed. Routes, events and the library lists of keys
-and tokens use it. What every provider shares has one name for all of them; what is the
-provider's own travels in a block named after the provider, in the provider's words:
+A library is named by its provider and by what identifies it there, its `external_id`: the
+bucket, the container, the id of the video library. Routes use the two as segments
+(`/v1/libraries/{provider}/{external_id}`), events carry them (`library: { provider,
+external_id }`) and the library lists of keys and tokens write them `<provider>/<external id>`.
+`GET /v1/libraries` lists the libraries of every provider, `GET /v1/libraries/{provider}` those
+of one, and `POST /v1/libraries/{provider}` registers one. What every provider shares has one
+name for all of them; what is the provider's own travels in a block named after the provider,
+in the provider's words:
 
 ```json
-{ "key": "course-videos", "name": "Course videos", "provider": "bunny-stream",
+{ "provider": "bunny-stream", "external_id": "100001", "name": "Course videos",
   "bunny_stream": { "library_id": "100001", "cdn_hostname": "vz-example.b-cdn.example.org" } }
 ```
 

@@ -45,18 +45,18 @@ describe("the background work", () => {
     };
 
     it("adopts what was created outside as imported, never as created or newly available, publishes only real differences and does not bring back deleted files", async () => {
-        await request("POST", "/v1/libraries", { key: "sync", provider: "local", name: "Synchronised", local: { directory: "sync" } });
+        await request("POST", "/v1/libraries/local", { name: "Synchronised", local: { directory: "sync" } });
         writeOutside("sync", "lectures/intro.mp4", "intro");
         writeOutside("sync", "notes.pdf", "notes");
 
-        const task = await request("POST", "/v1/libraries/sync/sync");
+        const task = await request("POST", "/v1/libraries/local/sync/sync");
 
         expect(task.status).toBe(202);
         await drainQueue(app);
 
         expect((await request("GET", `/v1/tasks/${String(task.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 2, updated: 0, deleted: 0 } });
 
-        const files = (await request("GET", "/v1/libraries/sync/files")).body!.data as { uuid: string; name: string; folder: string | null; media_type: string }[];
+        const files = (await request("GET", "/v1/libraries/local/sync/files")).body!.data as { uuid: string; name: string; folder: string | null; media_type: string }[];
 
         expect(files.map((file) => [file.name, file.folder, file.media_type]).sort()).toEqual([["intro.mp4", "lectures", "video/mp4"], ["notes.pdf", null, "application/pdf"]]);
 
@@ -66,12 +66,12 @@ describe("the background work", () => {
         writeOutside("sync", "lectures/intro.mp4", "intro again");
         rmSync(path.join(process.env.LOCAL_STORAGE_ROOT!, "sync", "notes.pdf"));
 
-        const second = await request("POST", "/v1/libraries/sync/sync");
+        const second = await request("POST", "/v1/libraries/local/sync/sync");
 
         await drainQueue(app);
 
         expect((await request("GET", `/v1/tasks/${String(second.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 0, deleted: 1 } });
-        expect(((await request("GET", "/v1/libraries/sync/files")).body!.data as unknown[])).toHaveLength(0);
+        expect(((await request("GET", "/v1/libraries/local/sync/files")).body!.data as unknown[])).toHaveLength(0);
 
         const names = (await outboxEvents(app)).map((event) => event.name);
 
@@ -86,14 +86,14 @@ describe("the background work", () => {
     });
 
     it("keeps a pending file that the synchronisation does not find, because its content is still arriving", async () => {
-        await request("POST", "/v1/libraries", { key: "arriving", provider: "local", name: "Arriving", local: { directory: "arriving" } });
+        await request("POST", "/v1/libraries/local", { name: "Arriving", local: { directory: "arriving" } });
 
-        const created = await request("POST", "/v1/libraries/arriving/files", { name: "arriving.mp4", media_type: "video/mp4" });
+        const created = await request("POST", "/v1/libraries/local/arriving/files", { name: "arriving.mp4", media_type: "video/mp4" });
         const uuid = (created.body!.file as { uuid: string }).uuid;
 
         await new Promise((resolve) => setTimeout(resolve, 5));
 
-        const task = await request("POST", "/v1/libraries/arriving/sync");
+        const task = await request("POST", "/v1/libraries/local/arriving/sync");
 
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
 
@@ -103,18 +103,18 @@ describe("the background work", () => {
     });
 
     it("answers with the running synchronisation instead of starting a second one", async () => {
-        await request("POST", "/v1/libraries", { key: "sync", provider: "local", name: "Synchronised", local: { directory: "sync" } });
+        await request("POST", "/v1/libraries/local", { name: "Synchronised", local: { directory: "sync" } });
 
-        const first = await request("POST", "/v1/libraries/sync/sync");
-        const second = await request("POST", "/v1/libraries/sync/sync");
+        const first = await request("POST", "/v1/libraries/local/sync/sync");
+        const second = await request("POST", "/v1/libraries/local/sync/sync");
 
         expect(second.body!.uuid).toBe(first.body!.uuid);
     });
 
     it("checks an upload the provider did not announce, again within seconds while it is new", async () => {
-        await request("POST", "/v1/libraries", { key: "media", provider: "local", name: "Media", local: { directory: "media" } });
+        await request("POST", "/v1/libraries/local", { name: "Media", local: { directory: "media" } });
 
-        const created = await request("POST", "/v1/libraries/media/files", { name: "a.mp4", media_type: "video/mp4" });
+        const created = await request("POST", "/v1/libraries/local/media/files", { name: "a.mp4", media_type: "video/mp4" });
         const uuid = (created.body!.file as { uuid: string }).uuid;
 
         expect(await drainQueue(app, [ProcessType.UPLOAD_VERIFICATION])).toEqual([expect.objectContaining({ result: "notYet" })]);
@@ -137,10 +137,10 @@ describe("the background work", () => {
 
         const settings = { api_url: `${fake.base}/stream-api`, tus_url: `${fake.base}/tusupload`, cdn_hostname: fake.base.replace("http://", ""), cdn_scheme: "http" };
 
-        expect((await request("POST", "/v1/libraries", { key: "videos", provider: "bunny-stream", name: "Videos", bunny_stream: { library_id: FAKE_BUNNY.libraryId, ...settings } })).status).toBe(201);
-        expect((await request("PUT", "/v1/libraries/videos/credentials", { credentials: { api_key: "secret:bunny-stream-key", webhook_secret: "webhook-secret-example" } })).body).toMatchObject({ fields: [{ name: "api_key", source: "reference", last4: null }, { name: "webhook_secret", source: "value" }] });
+        expect((await request("POST", "/v1/libraries/bunny-stream", { name: "Videos", bunny_stream: { library_id: FAKE_BUNNY.libraryId, ...settings } })).status).toBe(201);
+        expect((await request("PUT", `/v1/libraries/bunny-stream/${FAKE_BUNNY.libraryId}/credentials`, { credentials: { api_key: "secret:bunny-stream-key", webhook_secret: "webhook-secret-example" } })).body).toMatchObject({ fields: [{ name: "api_key", source: "reference", last4: null }, { name: "webhook_secret", source: "value" }] });
 
-        const created = await request("POST", "/v1/libraries/videos/files", { name: "Lesson", media_type: "video/mp4" });
+        const created = await request("POST", `/v1/libraries/bunny-stream/${FAKE_BUNNY.libraryId}/files`, { name: "Lesson", media_type: "video/mp4" });
         const file = created.body!.file as { uuid: string; status: string };
         const upload = created.body!.upload as { protocol: string };
         const guid = [...fake.videos.keys()].pop()!;
@@ -150,12 +150,12 @@ describe("the background work", () => {
 
         const notice = JSON.stringify({ VideoLibraryId: Number(FAKE_BUNNY.libraryId), VideoGuid: guid, Status: 3 });
         const signature = createHmac("sha256", "webhook-secret-example").update(notice).digest("hex");
-        const url = "/v1/providers/bunny-stream/webhooks/videos";
+        const url = `/v1/providers/bunny-stream/webhooks/${FAKE_BUNNY.libraryId}`;
         const forged = await app.inject({ method: "POST", url, headers: { "content-type": "application/json", "x-bunnystream-signature": "0".repeat(64) }, payload: notice });
         const signed = await app.inject({ method: "POST", url, headers: { "content-type": "application/json", "x-bunnystream-signature": signature }, payload: notice });
 
         expect(forged.statusCode).toBe(401);
-        expect((await app.inject({ method: "POST", url: "/v1/providers/s3/webhooks/videos", headers: { "content-type": "application/json", "x-bunnystream-signature": signature }, payload: notice })).statusCode).toBe(404);
+        expect((await app.inject({ method: "POST", url: `/v1/providers/s3/webhooks/${FAKE_BUNNY.libraryId}`, headers: { "content-type": "application/json", "x-bunnystream-signature": signature }, payload: notice })).statusCode).toBe(404);
         expect(signed.statusCode).toBe(202);
 
         await drainQueue(app, [ProcessType.PROVIDER_NOTIFICATION]);
@@ -169,12 +169,12 @@ describe("the background work", () => {
     });
 
     it("runs a large batch as a task and moves its counters", async () => {
-        await request("POST", "/v1/libraries", { key: "media", provider: "local", name: "Media", local: { directory: "media" } });
+        await request("POST", "/v1/libraries/local", { name: "Media", local: { directory: "media" } });
 
         const uuids: string[] = [];
 
         for (let index = 0; index < 101; index++) {
-            uuids.push(((await request("POST", "/v1/libraries/media/files", { name: `f${index}.mp4`, media_type: "video/mp4" })).body!.file as { uuid: string }).uuid);
+            uuids.push(((await request("POST", "/v1/libraries/local/media/files", { name: `f${index}.mp4`, media_type: "video/mp4" })).body!.file as { uuid: string }).uuid);
         }
 
         const task = await request("POST", "/v1/files/batch/delete", { uuids });

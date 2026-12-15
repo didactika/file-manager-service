@@ -51,7 +51,7 @@ The collection already uses **Bearer Token** authorization with `{{key}}` as the
 | `contracts` | The OpenAPI and the AsyncAPI documents of the service, each in JSON and in YAML | `files:read` |
 | `operations` | The queue, the metrics, and the two health routes | `operations:read`; none for health |
 
-The path variables of each request, such as `library`, `uuid` or `token`, are in its **Params** tab and hold the values of the examples of the contract, such as the library `example-library`. Replace them with yours before sending. To avoid copying values into every request, add collection variables such as `library` and `file` and write `{{library}}` and `{{file}}` as the values of the path variables.
+The path variables of each request, such as `provider`, `external_id`, `uuid` or `token`, are in its **Params** tab and hold the values of the examples of the contract, such as the library `bunny-stream` / `100001`. Replace them with yours before sending. To avoid copying values into every request, add collection variables such as `provider`, `external_id` and `file` and write `{{provider}}`, `{{external_id}}` and `{{file}}` as the values of the path variables.
 
 The examples of answers of the contract are saved under each request, such as `201 directUpload` or `501 notSupported`: open them to see what an answer looks like before you send anything.
 
@@ -67,15 +67,15 @@ Then send **Provider modules turned on and what each one takes**. A `200` confir
 
 ## 5. Register a library and store a file
 
-1. **Register a library**: replace the body with a library of a module of your deployment, for example:
+1. **Register a library**: set the path variable `provider` to a module of your deployment and replace the body with a library of it, for example, with `provider` set to `local`:
 
    ```json
-   { "key": "media", "provider": "local", "name": "Media", "local": { "directory": "media" } }
+   { "name": "Media", "local": { "directory": "media" } }
    ```
 
-   The answer is `201`. For a module with credentials, send **Set or rotate the credentials of a library** next, with the `library` path variable set to its `key`.
+   The answer is `201`, with the `provider` and the `external_id` of the library. For a module with credentials, send **Set or rotate the credentials of a library** next, with the path variables `provider` and `external_id` set to them.
 
-2. **Create a file and get its upload grant…**: set `library` to `media` and send a body such as:
+2. **Create a file and get its upload grant…**: set `provider` to `local` and `external_id` to `media`, and send a body such as:
 
    ```json
    { "name": "lesson-01.mp4", "media_type": "video/mp4", "folder": "courses/2026" }
@@ -88,7 +88,7 @@ Then send **Provider modules turned on and what each one takes**. A `200` confir
    - with S3, Google Cloud Storage or Azure, create a new request `PUT` to `upload.url` itself, with the headers of `upload.headers`, the file as a **binary** body and **No Auth**;
    - with Bunny Stream, use a TUS client: Postman does not resume TUS uploads.
 
-   Or skip steps 2 and 3 with **Create a file and send its content in one form**: set `library`, choose the file in the `file` row of **Body**, **form-data**, keep `file` as the last row, and send. The answer is `201` with the file, with any module.
+   Or skip steps 2 and 3 with **Create a file and send its content in one form**: set `provider` and `external_id`, choose the file in the `file` row of **Body**, **form-data**, keep `file` as the last row, and send. The answer is `201` with the file, with any module.
 
 4. **Read a file** with `uuid` set to the file: `status` is `available` once the content arrived. Enable the query parameter `include` to see `renditions` and `attachments`.
 
@@ -105,7 +105,7 @@ The query parameters of the list requests are all disabled, with example values.
 | Request | Parameters |
 |---|---|
 | **List the files of a library** | `folder`, `status`, `media_type`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (never `page` with `cursor`) |
-| **List the libraries** | `page`, `limit` |
+| **List the libraries of every provider…** and **List the libraries of a provider…** | `page`, `limit` |
 | **List the folders of a library** | `parent`: only the folders directly inside it; `page`, `limit` |
 | **List the attachments of a file** | `kind`: only the attachments of that kind; `page`, `limit` |
 | **Read a file** | `include` |

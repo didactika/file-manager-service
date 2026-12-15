@@ -52,7 +52,7 @@ A problem never carries a stack trace, internal data or the message of a provide
 
 | Status | `code` | Meaning | Try again? | What to do |
 |---|---|---|---|---|
-| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, the `key` of a new library does not follow its format, the block of a provider is missing, is another provider's or holds an unknown setting, a credential name is unknown, a required credential is missing, or a key would leave a local library. `detail` names the first problem | No | Correct the call |
+| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, where a new library is at its provider has spaces or slashes, the block of a provider is missing, is another provider's or holds an unknown setting, a credential name is unknown, a required credential is missing, or a key would leave a local library. `detail` names the first problem | No | Correct the call |
 | 401 | `unauthorized` | No credential, or one that is unknown, wrong, expired or disabled | No | Check the key or token, and the keys file |
 | 401 | `invalid_signature` | A provider notice whose signature does not match its body | No | Check the `webhook_secret` of the library and the header |
 | 403 | `insufficient_scope` | The credential lacks the scope of the route, named in `detail` | No | Use a credential with that scope |
@@ -60,7 +60,6 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 404 | `not_found` | The library, file, folder, attachment, rendition, grant, task, upload or content does not exist, or the credential may not see it; also an unknown route | No | Check the identifier and the libraries of the credential |
 | 405 | `method_not_allowed` | The route does not take that method | No | Use the method of the contract |
 | 409 | `library_exists` | That bucket, container, zone, folder or video library of the provider is already registered | No | Change it with `PATCH` |
-| 409 | `library_key_taken` | Another library has the `key` given, or every key the name gives is taken | No | Choose another `key` |
 | 409 | `file_not_available` | A read grant for a file whose content has not arrived | Yes, later | Wait for `file_available` |
 | 409 | `file_already_available` | An upload through the service for a file whose content already arrived | No | Create a new file for new content |
 | 409 | `folder_not_empty` | A folder that still holds files, directly or below | No | Move or delete its files first |

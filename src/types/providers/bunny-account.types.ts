@@ -1,3 +1,5 @@
+import type { LibraryReferenceBody } from "../events/event.types";
+
 /** The settings of the Bunny account, read from the environment when the API starts. */
 export interface BunnyAccountSettingsValues {
     /** The account API key, resolved when it is a `secret:<name>` reference; null when it is not set. */
@@ -34,6 +36,6 @@ export interface BunnyVideoLibrarySummary {
     readonly id: string;
     /** Its name at Bunny. */
     readonly name: string;
-    /** The key of its library here when it is registered; null when it is not. */
-    readonly library: string | null;
+    /** Its library here when it is registered, as every file names its library; null when it is not. */
+    readonly library: LibraryReferenceBody | null;
 }

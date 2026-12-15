@@ -48,7 +48,7 @@ Una aplicación tiene un vídeo, un audio o un documento que guardar. Pide al se
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Pide un archivo en una biblioteca con su nombre y su tipo de medio y, si quiere, su tamaño, carpeta y metadatos (`POST /v1/libraries/{library}/files`). | Abre la biblioteca con sus credenciales y valida la petición. |
+| 1 | Pide un archivo en una biblioteca con su nombre y su tipo de medio y, si quiere, su tamaño, carpeta y metadatos (`POST /v1/libraries/{provider}/{external_id}/files`). | Abre la biblioteca con sus credenciales y valida la petición. |
 | 2 |  | Reserva el archivo en el proveedor y firma un permiso de subida; si el módulo no puede firmar, el permiso es `PUT /v1/uploads/{token}` del servicio, con un token que solo se guarda como SHA-256. |
 | 3 |  | En una transacción escribe el archivo como `pending`, su subida, su carpeta si es nueva, el primer trabajo `UPLOAD_VERIFICATION` para dentro de `UPLOAD_VERIFICATION_INTERVAL_MS` y `file_created`, y quita la marca de borrado que hubiera en el mismo lugar del proveedor. |
 | 4 |  | Responde `201` con el archivo y el permiso: protocolo, dirección, cabeceras y caducidad. |

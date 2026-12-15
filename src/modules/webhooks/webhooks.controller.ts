@@ -1,11 +1,14 @@
-import { Controller, HttpCode, Param, Post, Req } from "@nestjs/common";
+import { Controller, HttpCode, Post, Req } from "@nestjs/common";
 import { PublicRoute } from "../auth/auth.decorators";
+import { RouteLibrary } from "../libraries/library.decorators";
 import { WebhooksService } from "./webhooks.service";
+import type { LibraryName } from "../../types/libraries/libraries.types";
 import type { RawRequest } from "../../types/webhooks/webhooks.types";
 
 /**
- * `POST /v1/providers/{provider}/webhooks/{library}`: signed notices of the
- * providers. The signature is the credential.
+ * `POST /v1/providers/{provider}/webhooks/{external_id}`: signed notices of the
+ * providers, each about the library its address names. The signature is the
+ * credential.
  */
 @Controller("v1/providers/:provider/webhooks")
 export class WebhooksController {
@@ -14,18 +17,17 @@ export class WebhooksController {
     /**
      * Receives a notice.
      *
-     * @param provider - The provider.
-     * @param library - The key of the library.
+     * @param library - The library: the provider and what identifies it there.
      * @param request - The request, with its raw body.
      * @returns That the notice was accepted.
      */
-    @Post(":library")
+    @Post(":external_id")
     @HttpCode(202)
     @PublicRoute()
-    public async receive(@Param("provider") provider: string, @Param("library") library: string, @Req() request: RawRequest): Promise<{ accepted: true }> {
+    public async receive(@RouteLibrary() library: LibraryName, @Req() request: RawRequest): Promise<{ accepted: true }> {
         const body = request.rawBody ?? Buffer.from(typeof request.body === "string" ? request.body : JSON.stringify(request.body ?? {}));
 
-        await this.webhooks.receive(provider, library, request.headers, body);
+        await this.webhooks.receive(library, request.headers, body);
 
         return { accepted: true };
     }

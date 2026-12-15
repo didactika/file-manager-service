@@ -47,11 +47,11 @@ Once files are stored, an application looks them up, renames them, moves them be
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Lists the files of a library, newest first, filtered by folder, status, media type (exact or `type/*`), language, text of the name and last change, up to 200 per page (`GET /v1/libraries/{library}/files`). | Answers the page in HAL, by number or by cursor, with its links; with `include`, adds the renditions the provider tells and the attachments. |
+| 1 | Lists the files of a library, newest first, filtered by folder, status, media type (exact or `type/*`), language, text of the name and last change, up to 200 per page (`GET /v1/libraries/{provider}/{external_id}/files`). | Answers the page in HAL, by number or by cursor, with its links; with `include`, adds the renditions the provider tells and the attachments. |
 | 2 | Reads one file (`GET /v1/files/{uuid}`) or up to 500 (`POST /v1/files/batch/get`). | Answers the files found and lists the `uuid`s not found. |
 | 3 | Changes the name, folder or metadata of a file (`PATCH /v1/files/{uuid}`). | Saves only what differs, creates the folder when it is new, and writes `file_updated` with those fields only. |
 | 4 | Deletes a file (`DELETE /v1/files/{uuid}`). | Deletes the content at the provider, then the record with its attachments, uploads and grants; leaves a deletion mark and writes `file_deleted`. |
-| 5 | Organises folders (`GET`, `POST`, `DELETE /v1/libraries/{library}/folders`). | Lists the folders with their number of files, creates them, and deletes a folder with its subfolders when they hold no file. |
+| 5 | Organises folders (`GET`, `POST`, `DELETE /v1/libraries/{provider}/{external_id}/folders`). | Lists the folders with their number of files, creates them, and deletes a folder with its subfolders when they hold no file. |
 
 ## Alternative flows
 

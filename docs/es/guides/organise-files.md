@@ -14,7 +14,7 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 ## Listar los archivos de una biblioteca
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/course-videos/files?folder=courses/2026&media_type=video/*&limit=50"
+curl -H "$AUTH" "$FM/v1/libraries/s3/media-example/files?folder=courses/2026&media_type=video/*&limit=50"
 ```
 
 ```json
@@ -24,9 +24,9 @@ curl -H "$AUTH" "$FM/v1/libraries/course-videos/files?folder=courses/2026&media_
   ],
   "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/s3/media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3/media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3/media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
   }
 }
 ```
@@ -50,7 +50,7 @@ Los filtros se combinan: un archivo debe cumplir todos los indicados. Un paráme
 Una carpeta es una ruta dentro de una biblioteca, como `courses/2026`. Existe cuando se ha creado o cuando contiene un archivo. Las carpetas viven en el servicio: en el proveedor no se mueve nada cuando un archivo cambia de carpeta.
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/course-videos/folders"
+curl -H "$AUTH" "$FM/v1/libraries/s3/media-example/folders"
 ```
 
 ```json
@@ -58,9 +58,9 @@ curl -H "$AUTH" "$FM/v1/libraries/course-videos/folders"
   "data": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }],
   "pagination": { "page": 1, "limit": 50, "total": 2, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/s3/media-example/folders?page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3/media-example/folders?page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3/media-example/folders?page=1&limit=50" }
   }
 }
 ```

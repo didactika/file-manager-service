@@ -8,7 +8,7 @@ A *grant* is a permission that works without a credential of the API: whoever ho
 
 ## Upload grants
 
-An upload grant comes in the answer of `POST /v1/libraries/{library}/files`:
+An upload grant comes in the answer of `POST /v1/libraries/{provider}/{external_id}/files`:
 
 ```json
 {

@@ -61,17 +61,17 @@ The answer is a page of every module turned on in `PROVIDERS`, in name order; th
 ## 2. Register a library
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d '{
-  "key": "media", "provider": "local", "name": "Media",
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/local -d '{
+  "name": "Media",
   "local": { "directory": "media" }
 }'
 ```
 
 ```json
 {
-  "key": "media",
-  "name": "Media",
   "provider": "local",
+  "external_id": "media",
+  "name": "Media",
   "local": { "directory": "media" },
   "capabilities": ["attachments", "batch_delete", "listing"],
   "credentials": { "fields": [] },
@@ -80,12 +80,12 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries -d 
 }
 ```
 
-The answer is `201 Created`. `key` is the name of the library in every route from now on, and never changes; without one, the library gets the key its name gives. `local` is the block of the provider: `directory` is a directory `media` under `LOCAL_STORAGE_ROOT`, created at once. With events on, `file-manager.library_registered` is published.
+The answer is `201 Created`. The provider goes in the address, and `local` is its block: `directory` is a directory `media` under `LOCAL_STORAGE_ROOT`, created at once. That directory is the `external_id` of the library, so from now on the library is `/v1/libraries/local/media` in every route, and that never changes. With events on, `file-manager.library_registered` is published.
 
 ## 3. Create a file
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/media/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/local/media/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
   "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
@@ -95,7 +95,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/med
 {
   "file": {
     "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-    "library": { "key": "media", "provider": "local" },
+    "library": { "provider": "local", "external_id": "media" },
     "folder": "courses/2026",
     "name": "lesson-01.mp4",
     "media_type": "video/mp4",
@@ -146,7 +146,7 @@ curl -H "$AUTH" "$FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e?include=rendi
 ```json
 {
   "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
-  "library": { "key": "media", "provider": "local" },
+  "library": { "provider": "local", "external_id": "media" },
   "folder": "courses/2026",
   "name": "lesson-01.mp4",
   "media_type": "video/mp4",
@@ -198,7 +198,7 @@ The local module cannot sign an address, so the service streams the content itse
 |---|---|---|
 | `401 unauthorized` | The key is wrong, or the keys file was refused | Check the key, and that every entry of the keys file has `libraries` |
 | `403 insufficient_scope` | The key lacks the scope of the route; `detail` names it | Use a key with that scope |
-| `404 not_found` on the library | The library is not registered, or the key may not see it | Check the `key` of the library with `GET /v1/libraries`, and the `libraries` of the service key |
+| `404 not_found` on the library | The library is not registered, or the key may not see it | Check the `provider` and the `external_id` of the library with `GET /v1/libraries`, and the `libraries` of the service key |
 | `409 library_exists` | The library was already registered | Use it as it is |
 | `422 provider_not_available` | The module is not in `PROVIDERS` | Turn it on and restart the API and the worker |
 | `404 not_found` on the upload | The token was used already, or the upload grant expired | Create the file again |

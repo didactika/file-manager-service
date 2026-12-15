@@ -81,7 +81,7 @@ La base de datos tiene tres esquemas. Solo `_prisma_migrations` vive en `public`
 
 | Tabla | Guarda | Se conserva |
 | --- | --- | --- |
-| `library` | Cada biblioteca: su `key` (única), proveedor e id externo (únicos juntos), nombre y ajustes | Hasta que se quita |
+| `library` | Cada biblioteca: su proveedor e id externo (únicos juntos), nombre y ajustes | Hasta que se quita |
 | `library_credential` | Una fila por credencial: su nombre, `value` (cifrado con AES-256-GCM) o `reference`, los cuatro últimos caracteres de un valor largo y cuándo se fijó | Hasta que se quita la biblioteca; una credencial se sustituye, nunca se quita sola |
 | `file` | El registro de cada archivo: `uuid`, carpeta, nombre, tipo de medio, tamaño, duración, estado (`pending`, `available`), huella, la referencia en el proveedor (única dentro de la biblioteca), metadatos y cuándo lo vio por última vez una sincronización | Hasta que se borra |
 | `folder` | Las carpetas, por ruta (única dentro de la biblioteca) | Hasta que se borra |

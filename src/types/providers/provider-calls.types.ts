@@ -4,7 +4,7 @@ export interface ProviderCall {
     readonly provider: string;
     /** What is asked, in snake_case: `put_object`, `list_videos`… */
     readonly operation: string;
-    /** The key of the library. */
+    /** What identifies the library at the provider. */
     readonly library: string;
     /** The file or task the call is about, when there is one. */
     readonly subject?: string | null;

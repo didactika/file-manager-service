@@ -22,7 +22,6 @@ package "Level 1 - Core" <<level1>> {
 
 package "Level 2 - Structural" <<level2>> {
   class Library {
-    key
     provider
     external_id
     name

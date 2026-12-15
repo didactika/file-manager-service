@@ -14,7 +14,7 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 ## List the files of a library
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/course-videos/files?folder=courses/2026&media_type=video/*&limit=50"
+curl -H "$AUTH" "$FM/v1/libraries/s3/media-example/files?folder=courses/2026&media_type=video/*&limit=50"
 ```
 
 ```json
@@ -24,9 +24,9 @@ curl -H "$AUTH" "$FM/v1/libraries/course-videos/files?folder=courses/2026&media_
   ],
   "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/s3/media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3/media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3/media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
   }
 }
 ```
@@ -50,7 +50,7 @@ Filters combine: a file must match every one given. A parameter the contract doe
 A folder is a path inside a library, such as `courses/2026`. It exists when it was created or when a file is in it. Folders live in the service: at the provider nothing moves when a file changes folder.
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/course-videos/folders"
+curl -H "$AUTH" "$FM/v1/libraries/s3/media-example/folders"
 ```
 
 ```json
@@ -58,9 +58,9 @@ curl -H "$AUTH" "$FM/v1/libraries/course-videos/folders"
   "data": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }],
   "pagination": { "page": 1, "limit": 50, "total": 2, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/s3/media-example/folders?page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/s3/media-example/folders?page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/s3/media-example/folders?page=1&limit=50" }
   }
 }
 ```

@@ -13,7 +13,7 @@ Every call to the API carries a credential in the header `Authorization: Bearer 
    ```bash
    docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
      --id ingest --scopes files:read,files:write,grants:create \
-     --libraries course-videos,example-library --expires 2027-12-31T00:00:00Z
+     --libraries s3/media-example,bunny-stream --expires 2027-12-31T00:00:00Z
    ```
 
    Outside Compose, `docker run --rm ghcr.io/didactika/file-manager-service:1.0.0 node dist/main.keys.js` with the same options, or `node dist/main.keys.js` from a built copy.
@@ -22,7 +22,7 @@ Every call to the API carries a credential in the header `Authorization: Bearer 
    |---|---|
    | `--id` | Required. The name of the key: a letter or digit, then letters, digits, `_` and `-`, up to 64 characters. It is part of the key and names its caller in the audit log as `key:<id>` |
    | `--scopes` | Required. The scopes, separated by commas. An unknown scope is refused |
-   | `--libraries` | Optional. The libraries the key may see: their `key`s, separated by commas; `*`, every library, by default |
+   | `--libraries` | Optional. The libraries the key may see, separated by commas: `<provider>/<external id>` for one library, `<provider>` for every library of a provider; `*`, every library, by default |
    | `--expires` | Optional. An ISO 8601 date after which the key stops working |
 
    The command writes nothing anywhere; it only prints:
@@ -36,7 +36,7 @@ Every call to the API carries a credential in the header `Authorization: Bearer 
      "id": "ingest",
      "hash": "$argon2id$v=19$m=19456,t=2,p=1$…",
      "scopes": ["files:read", "files:write", "grants:create"],
-     "libraries": ["course-videos", "example-library"],
+     "libraries": ["s3/media-example", "bunny-stream"],
      "expires_at": "2027-12-31T00:00:00.000Z"
    }
    ```
@@ -52,7 +52,7 @@ Every call to the API carries a credential in the header `Authorization: Bearer 
          "id": "ingest",
          "hash": "$argon2id$v=19$m=19456,t=2,p=1$…",
          "scopes": ["files:read", "files:write", "grants:create"],
-         "libraries": ["course-videos", "example-library"],
+         "libraries": ["s3/media-example", "bunny-stream"],
          "expires_at": "2027-12-31T00:00:00.000Z"
        }
      ]
@@ -70,7 +70,7 @@ If the file is not valid, for example an entry without `libraries`, the whole fi
 | `id` | Yes | The name of the key, as given to `--id`. Unique in the file |
 | `hash` | Yes | The Argon2id fingerprint printed by the command; it starts with `$argon2id$` |
 | `scopes` | Yes | At least one scope |
-| `libraries` | Yes | `"*"`, or a list of the `key`s of the libraries |
+| `libraries` | Yes | `"*"`, or a list of `<provider>/<external id>` (one library) and `<provider>` (every library of that provider) |
 | `expires_at` | No | An ISO 8601 date with a time zone, or `null` |
 | `disabled` | No | `true` turns the key off without removing it |
 
@@ -88,7 +88,7 @@ Give each caller only what it needs:
 | An operator who registers libraries and sets credentials | `libraries:admin`, `files:read` | `"*"`, or the libraries it manages |
 | Monitoring | `operations:read` | Any; the queue and metrics are not per library |
 
-To register a library, the key must see it: the `key` of the library in `libraries`, or `"*"`.
+To register a library, the key must see it: `<provider>/<external id>` or its provider in `libraries`, or `"*"`.
 
 ## Rotate a key
 
@@ -127,7 +127,7 @@ The issuer must put in each token `sub`, `exp`, the scopes and the libraries:
   "sub": "course-catalogue",
   "exp": 1797073200,
   "scope": "files:read grants:create",
-  "libraries": ["course-videos"]
+  "libraries": ["s3/media-example"]
 }
 ```
 

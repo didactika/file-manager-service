@@ -152,7 +152,7 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
         const path = [library.externalId, ...key.split("/")].map((part, index, all) => (part === "" && index === all.length - 1 ? "" : encodeURIComponent(part))).join("/");
         const url = `${settings.storage_endpoint.replace(/\/+$/, "")}/${path}`;
 
-        return await this.calls.fetch({ provider: this.name, operation, library: library.key, subject, retry }, url, {
+        return await this.calls.fetch({ provider: this.name, operation, library: library.externalId, subject, retry }, url, {
             ...init,
             // Identity encoding: a compressed answer announces its compressed size,
             // which would be taken for the size of the file.

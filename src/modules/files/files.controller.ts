@@ -2,14 +2,17 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { HalPages } from "../../shared/http/hal-pages";
 import { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema, IncludeQuerySchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
+import LibraryNames from "../libraries/library-names";
+import { RouteLibrary } from "../libraries/library.decorators";
 import { FilesService } from "./files.service";
 import type { Identity } from "../../types/auth/identity.types";
 import type { ReplyLike } from "../../types/files/files.types";
 import type { HalPage } from "../../types/http/hal.types";
 import type { RequestLike } from "../../types/http/problem.types";
+import type { LibraryName } from "../../types/libraries/libraries.types";
 
 /**
- * `/v1/libraries/{library}/files` and `/v1/files`: files one by one and in batches.
+ * `/v1/libraries/{provider}/{external_id}/files` and `/v1/files`: files one by one and in batches.
  */
 @Controller("v1")
 export class FilesController {
@@ -22,14 +25,14 @@ export class FilesController {
      * Creates a file and hands out its upload grant.
      *
      * @param identity - The caller.
-     * @param library - The key of the library.
+     * @param library - The library.
      * @param body - The file.
      * @returns The file and its upload grant.
      */
-    @Post("libraries/:library/files")
+    @Post("libraries/:provider/:external_id/files")
     @HttpCode(201)
     @RequireScope("files:write")
-    public async create(@CurrentIdentity() identity: Identity, @Param("library") library: string, @Body() body: unknown): Promise<Record<string, unknown>> {
+    public async create(@CurrentIdentity() identity: Identity, @RouteLibrary() library: LibraryName, @Body() body: unknown): Promise<Record<string, unknown>> {
         return await this.files.create(identity, library, FileCreateSchema.parse(body));
     }
 
@@ -37,15 +40,15 @@ export class FilesController {
      * One page of the files of a library.
      *
      * @param identity - The caller.
-     * @param library - The key of the library.
+     * @param library - The library.
      * @param query - Filters and page.
      * @param request - The request, for the links.
      * @returns The page in HAL.
      */
-    @Get("libraries/:library/files")
+    @Get("libraries/:provider/:external_id/files")
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Param("library") library: string, @Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<Record<string, unknown>>> {
-        return this.hal.page(await this.files.list(identity, library, FileListQuerySchema.parse(query)), request.url ?? `/v1/libraries/${library}/files`);
+    public async list(@CurrentIdentity() identity: Identity, @RouteLibrary() library: LibraryName, @Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<Record<string, unknown>>> {
+        return this.hal.page(await this.files.list(identity, library, FileListQuerySchema.parse(query)), request.url ?? `/v1/libraries/${LibraryNames.segments(library)}/files`);
     }
 
     /**

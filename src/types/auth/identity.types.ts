@@ -19,7 +19,7 @@ export interface Identity {
     /** How it proved who it is: a service key, a token, or an order taken from the bus. */
     readonly method: "key" | "token" | "order";
     readonly scopes: ReadonlySet<string>;
-    /** The keys of the libraries it may see, or every one. */
+    /** The libraries it may see: `<provider>/<external id>` for one, `<provider>` for every library of a provider, or every one. */
     readonly libraries: "*" | ReadonlySet<string>;
 }
 
@@ -29,6 +29,7 @@ export interface ServiceKeyEntry {
     /** Argon2id fingerprint of the secret part of the key. */
     readonly hash: string;
     readonly scopes: readonly string[];
+    /** `"*"`, or a list of `<provider>/<external id>` and `<provider>`. */
     readonly libraries: "*" | readonly string[];
     readonly expires_at?: string | null;
     readonly disabled?: boolean;

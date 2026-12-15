@@ -8,7 +8,7 @@ Un *permiso* es una autorización que funciona sin una credencial de la API: qui
 
 ## Permisos de subida
 
-Un permiso de subida llega en la respuesta de `POST /v1/libraries/{library}/files`:
+Un permiso de subida llega en la respuesta de `POST /v1/libraries/{provider}/{external_id}/files`:
 
 ```json
 {

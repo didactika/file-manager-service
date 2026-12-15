@@ -13,7 +13,7 @@ Some work does not fit inside an HTTP call: checking for hours whether the conte
 
 | `kind` | Started by | Done by |
 |---|---|---|
-| `library_sync` | `POST /v1/libraries/{library}/sync` | One `LIBRARY_SYNC` job, then one `LIBRARY_SYNC_PAGE` job per page of the provider |
+| `library_sync` | `POST /v1/libraries/{provider}/{external_id}/sync` | One `LIBRARY_SYNC` job, then one `LIBRARY_SYNC_PAGE` job per page of the provider |
 | `batch_update` | `POST /v1/files/batch/update` with more than 100 files | One `BATCH_UPDATE` job, in chunks of 100 |
 | `batch_delete` | `POST /v1/files/batch/delete` with more than 100 uuids | One `BATCH_DELETE` job, in chunks of 100 |
 

@@ -52,7 +52,7 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 
 | Estado | `code` | Significado | Reintentar | Qué hacer |
 |---|---|---|---|---|
-| 400 | `invalid_request` | Un cuerpo, una ruta o una consulta no se ajustan al contrato, contienen un campo que no figura en él, un `uuid` no es un uuid, un cursor no lo escribió el servicio, la `key` de una biblioteca nueva no sigue su formato, el bloque de un proveedor falta, es de otro proveedor o contiene un ajuste desconocido, el nombre de una credencial es desconocido, falta una credencial obligatoria, o una clave saldría de una biblioteca local. `detail` nombra el primer problema | No | Corrija la llamada |
+| 400 | `invalid_request` | Un cuerpo, una ruta o una consulta no se ajustan al contrato, contienen un campo que no figura en él, un `uuid` no es un uuid, un cursor no lo escribió el servicio, el lugar de una biblioteca nueva en su proveedor tiene espacios o barras, el bloque de un proveedor falta, es de otro proveedor o contiene un ajuste desconocido, el nombre de una credencial es desconocido, falta una credencial obligatoria, o una clave saldría de una biblioteca local. `detail` nombra el primer problema | No | Corrija la llamada |
 | 401 | `unauthorized` | No hay credencial, o la que hay es desconocida, incorrecta, ha caducado o está desactivada | No | Compruebe la clave o el token, y el archivo de claves |
 | 401 | `invalid_signature` | Un aviso de un proveedor cuya firma no corresponde a su cuerpo | No | Compruebe el `webhook_secret` de la biblioteca y la cabecera |
 | 403 | `insufficient_scope` | A la credencial le falta el ámbito de la ruta, que nombra `detail` | No | Use una credencial con ese ámbito |
@@ -60,7 +60,6 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 404 | `not_found` | La biblioteca, el archivo, la carpeta, el adjunto, la variante, el permiso, la tarea, la subida o el contenido no existen, o la credencial no puede verlos; también una ruta desconocida | No | Compruebe el identificador y las bibliotecas de la credencial |
 | 405 | `method_not_allowed` | La ruta no admite ese método | No | Use el método del contrato |
 | 409 | `library_exists` | Ese bucket, contenedor, zona, carpeta o biblioteca de vídeo del proveedor ya está registrado | No | Cámbiela con `PATCH` |
-| 409 | `library_key_taken` | Otra biblioteca tiene la `key` indicada, o todas las que da el nombre están ocupadas | No | Elija otra `key` |
 | 409 | `file_not_available` | Un permiso de lectura para un archivo cuyo contenido no ha llegado | Sí, más tarde | Espere a `file_available` |
 | 409 | `file_already_available` | Una subida a través del servicio para un archivo cuyo contenido ya había llegado | No | Cree un archivo nuevo para un contenido nuevo |
 | 409 | `folder_not_empty` | Una carpeta que todavía contiene archivos, directamente o por debajo | No | Mueva o borre antes sus archivos |

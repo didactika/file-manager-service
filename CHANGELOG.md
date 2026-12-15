@@ -30,8 +30,10 @@ Every change that matters to whoever deploys or calls the service. The format fo
 - With `BUNNY_ACCOUNT_KEY`, the routes under `/v1/providers/bunny-stream/video-libraries` and
   `/v1/providers/bunny-storage/storage-zones` list the video libraries of a Bunny
   account, register one of them, or create a video library or a storage zone at Bunny and
-  register it, each with its own key. Only these routes read the account key.
-- `POST /v1/libraries/{library}/files/upload` creates a file and takes its content in the same
+  register it. Only these routes read the account key.
+- `GET /v1/libraries/{provider}` lists the libraries of one provider. `GET /v1/libraries` lists
+  those of every provider, by provider and then by `external_id`.
+- `POST /v1/libraries/{provider}/{external_id}/files/upload` creates a file and takes its content in the same
   `multipart/form-data` request, with any provider: the content is streamed through the
   service, as with `PUT /v1/uploads/{token}`, and nothing has to be known beforehand, not even
   the size. The fields that describe the file come before `file`, the last field.
@@ -41,13 +43,19 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
-- **Breaking:** a library is known by its `key`, a short name of lower-case letters, digits
-  and hyphens chosen when it is registered and never changed; without one it gets the key its
-  name gives. Routes (`/v1/libraries/{library}`), events (`library: {key, provider}`), the
-  webhook address of a provider and the library lists of keys and tokens use it, no longer
-  `<provider>:<external_id>`. The libraries already registered get their key from their name
-  when the service is updated; read them with `GET /v1/libraries`. A key or a token limited to
-  some libraries must list their keys.
+- **Breaking:** a library is named by its provider and by what identifies it there, as two
+  pieces and no longer as `<provider>:<external_id>` in one: `/v1/libraries/{provider}/{external_id}`
+  in the routes, `library: {provider, external_id}` in files and events, and
+  `<provider>/<external id>` in the audit log and in the library lists of keys and tokens,
+  where `<provider>` alone means every library of that provider. A library is registered with
+  `POST /v1/libraries/{provider}`, whose body takes `name` and the block of the provider and no
+  `provider`; `POST /v1/libraries` is gone. An `external_id` has no spaces or slashes.
+- **Breaking:** the notices of a provider arrive at
+  `/v1/providers/{provider}/webhooks/{external_id}`. A webhook set at Bunny with another address
+  has to be set again with `PUT /v1/providers/bunny-stream/video-libraries/{id}/webhook`.
+- The `key` that a library had in earlier builds of this version is gone, with its column and
+  the `409` it answered when another library had it. A migration drops the column and keeps
+  every library.
 - **Breaking:** what is the provider's own travels in a block named after the provider and in
   the provider's words. A library carries `bunny_stream: {library_id, cdn_hostname…}`,
   `s3: {bucket, region…}`, `azure_blob: {container…}` and so on, in place of `external_id` and
@@ -61,7 +69,7 @@ Every change that matters to whoever deploys or calls the service. The format fo
   once the provider has told it, in the API and in the events.
 - **Breaking:** the routes of the Bunny account move from `/v1/bunny/…` to
   `/v1/providers/bunny-stream/video-libraries…` and `/v1/providers/bunny-storage/storage-zones`:
-  what only makes sense for one provider hangs from that provider. Their bodies take `key` and
+  what only makes sense for one provider hangs from that provider. Their bodies take
   the block of the provider (`bunny_stream`, `bunny_storage`) in place of `settings`.
 - A file without a notice of its provider is found available within seconds, not minutes. The
   check ran 15 seconds after the creation and then with waits that grew up to a quarter of an
@@ -73,7 +81,7 @@ Every change that matters to whoever deploys or calls the service. The format fo
   is `available`), no longer with `file_created` and `file_available`. Whoever acts on new files
   was taking a whole catalogue for new. A file imported as `pending` still publishes
   `file_available` when its content is ready.
-- `POST /v1/libraries/{library}/files/upload` takes the fields of the form in any order, before
+- `POST /v1/libraries/{provider}/{external_id}/files/upload` takes the fields of the form in any order, before
   or after `file`; those that come after it are applied once the content is in. Only
   `media_type` still has to come before the file.
 - **Breaking:** every list answers HAL as @didactika/prisma-autoread writes it, `{ data,

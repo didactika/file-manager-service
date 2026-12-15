@@ -34,7 +34,7 @@ Análisis: [README](../../../analysis/use-cases/receiveProviderNotice/README.md)
 
 | Operación | Entrada | Salida | Errores |
 | --- | --- | --- | --- |
-| `POST /v1/providers/{provider}/webhooks/{library}` | el cuerpo en bruto del proveedor y su cabecera de firma | `202` con `accepted: true` | `401 invalid_signature`, `404`, `501 not_supported` |
+| `POST /v1/providers/{provider}/webhooks/{external_id}` | el cuerpo en bruto del proveedor y su cabecera de firma | `202` con `accepted: true` | `401 invalid_signature`, `404`, `501 not_supported` |
 | Eventos `file_available`, `file_updated`, `file_deleted` | lo que cambió | filas en la bandeja de salida | ninguno |
 
 ## Datos que toca

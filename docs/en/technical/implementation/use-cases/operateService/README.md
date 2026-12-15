@@ -32,10 +32,10 @@ Design: [README](../../../design/use-cases/operateService/README.md)
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "answers health without credentials and the queue only with its scope" | steps 1 and 2, A1 | `tests/integration/api-flow.spec.ts:458` |
-| "writes every refusal to the audit log" | A1 | `tests/integration/api-flow.spec.ts:466` |
-| "refuses a request without a credential and one with a wrong key" | A1 | `tests/integration/api-flow.spec.ts:49` |
-| "answers 403 when the key lacks the scope of the route" | A1 | `tests/integration/api-flow.spec.ts:54` |
+| "answers health without credentials and the queue only with its scope" | steps 1 and 2, A1 | `tests/integration/api-flow.spec.ts:513` |
+| "writes every refusal to the audit log" | A1 | `tests/integration/api-flow.spec.ts:521` |
+| "refuses a request without a credential and one with a wrong key" | A1 | `tests/integration/api-flow.spec.ts:51` |
+| "answers 403 when the key lacks the scope of the route" | A1 | `tests/integration/api-flow.spec.ts:56` |
 | "publishes notification_generated when a job ends in FAILED, and closes its task" | step 4, RN-018 | `tests/integration/worker.spec.ts:210` |
 | "gives up on a job that keeps asking to be tried again once it reaches the attempt ceiling" | A2 | `tests/integration/worker.spec.ts:224` |
 | "removes what passed its retention, in every target" | step 5, RN-021 | `tests/integration/worker.spec.ts:187` |

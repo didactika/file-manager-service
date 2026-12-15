@@ -88,7 +88,7 @@ The figures support the defaults. The memory of the API process streaming 1 GiB,
 
 ## How to repeat it
 
-`tools/bench.mjs` measures a running service. It registers its own library on the local disk module, with the key `bench-<time>`, and leaves it behind, so run it against a test deployment, never against production.
+`tools/bench.mjs` measures a running service. It registers its own library on the local disk module, in the directory `bench-<time>`, and leaves it behind, so run it against a test deployment, never against production.
 
 1. Run one API and one worker of the version to measure, with PostgreSQL, the local disk module turned on and `SERVICE_LOG_LEVEL=WARN`.
 2. Create a service key with every scope and `"libraries": "*"`; see [Authentication](page:guides/authentication).
@@ -108,4 +108,4 @@ The figures support the defaults. The memory of the API process streaming 1 GiB,
 
 The tool runs, in order: the creation of `BENCH_FILES` files in ten folders, the upload of 64 KiB to each through the service, 200 reads of a page of 50, 1000 reads of one file, 100 batch reads of 100 files, the upload and the read of the large file, the creation and use of 200 grants of one use each, one call with a wrong key and 500 calls with the right one. It prints the results as JSON: for each timed operation the count, the seconds, the rate per second and p50, p95 and p99 in milliseconds; for the large file its size, seconds and MiB/s.
 
-The tool does not read memory or time synchronisations. Read the memory of the API process during the large transfer with the tools of your system, such as `docker stats`. To time a synchronisation, create files directly in the directory of a local library, ask for `POST /v1/libraries/{library}/sync` and compare `created_at` and `finished_at` of its task.
+The tool does not read memory or time synchronisations. Read the memory of the API process during the large transfer with the tools of your system, such as `docker stats`. To time a synchronisation, create files directly in the directory of a local library, ask for `POST /v1/libraries/{provider}/{external_id}/sync` and compare `created_at` and `finished_at` of its task.

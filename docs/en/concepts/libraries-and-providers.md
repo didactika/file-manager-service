@@ -10,16 +10,16 @@ The service keeps files at *providers*, the storage services that hold the conte
 
 A *library* is a container of files at a provider: a bucket of S3 or Google Cloud Storage, a container of Azure, a storage zone of Bunny Storage, a video library of Bunny Stream, a folder of a WebDAV server or a directory of the local disk. It exists at the provider first; the service *registers* it.
 
-A library is known everywhere by its `key`: a short name of 2 to 63 lower-case letters, digits and hyphens, with a letter or a digit at both ends. It is chosen when the library is registered and never changes; a library registered without one gets the key its name gives, so "Course videos" becomes `course-videos`. Routes, events and the library lists of keys and tokens name a library by its key, whatever its provider.
+A library is named everywhere by two things: its `provider`, the name of the module that reaches it, and its `external_id`, what identifies it at that provider, such as the name of a bucket or the id of a video library. The two together are one library and no other, and they never change. Routes write them as `/v1/libraries/{provider}/{external_id}`, events and files as `"library": { "provider": …, "external_id": … }`, and the library lists of keys and tokens as `<provider>/<external id>`. The `external_id` has no spaces or slashes and is not `.` or `..`; any other character an address does not take as it is goes percent-encoded.
 
 A library has two kinds of fields:
 
 | Fields | Meaning | Example |
 |---|---|---|
-| `key`, `name`, `provider` | What every provider shares: the key, a name for people and the name of the module | `media`, `Media`, `s3` |
+| `provider`, `external_id`, `name` | What every provider shares: the name of the module, what identifies the library there and a name for people | `s3`, `media-example`, `Media` |
 | The block of the provider | What is the provider's own, under the name of the provider and in its words: where the library is there, and the *settings* of its module | `"s3": { "bucket": "media-example", "region": "eu-west-1" }` |
 
-So the library `media` can be the bucket `media-example` reached through the S3 module, and `course-videos` the video library `100001` of Bunny Stream, which says so in `"bunny_stream": { "library_id": "100001" }`. Each module has its own block and its own word for where a library is:
+So the library `s3/media-example` is the bucket `media-example` reached through the S3 module, and `bunny-stream/100001` the video library `100001` of Bunny Stream, which says so in `"bunny_stream": { "library_id": "100001" }`. Each module has its own block and its own word for where a library is, and that field of the block is the `external_id` of the library:
 
 | Module | Block | Where the library is |
 |---|---|---|
@@ -31,9 +31,9 @@ So the library `media` can be the bucket `media-example` reached through the S3 
 | `bunny-storage` | `bunny_storage` | `storage_zone` |
 | `bunny-stream` | `bunny_stream` | `library_id` |
 
-The rest of the block are the settings of the module, such as the region of a bucket or a prefix under which every key is written. They are checked against the module when they are written; an unknown setting is refused. Where a library is at its provider never changes: another place is another library. A client that only manages files can ignore the block; moving to another provider is registering another library, and the routes stay the same.
+The rest of the block are the settings of the module, such as the region of a bucket or a prefix under which every key is written. They are checked against the module when they are written; an unknown setting is refused. Where a library is at its provider never changes: another place is another library, with another address. A client that only manages files can ignore the block; moving to another provider is registering another library, and the routes change only in the two pieces that name it.
 
-Removing a library (`DELETE /v1/libraries/{library}`) removes from the service the library, its credentials and the records of its files, attachments and grants. The content at the provider is not touched.
+Removing a library (`DELETE /v1/libraries/{provider}/{external_id}`) removes from the service the library, its credentials and the records of its files, attachments and grants. The content at the provider is not touched.
 
 ## Provider modules
 
@@ -99,7 +99,7 @@ Files created at the provider outside the service keep their own keys; a synchro
 
 ## Credentials
 
-A library of every module but `local` needs credentials, written with `PUT /v1/libraries/{library}/credentials` and never returned. Before keeping them, the service checks that they open the library: a call to the provider that must succeed. The answer, and every read of the library, says only the name of each credential, where it comes from, when it was set and, for a value of at least 12 characters, its last four characters.
+A library of every module but `local` needs credentials, written with `PUT /v1/libraries/{provider}/{external_id}/credentials` and never returned. Before keeping them, the service checks that they open the library: a call to the provider that must succeed. The answer, and every read of the library, says only the name of each credential, where it comes from, when it was set and, for a value of at least 12 characters, its last four characters.
 
 A credential is given in one of two forms:
 

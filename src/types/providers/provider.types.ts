@@ -66,9 +66,7 @@ export interface ProviderDescription {
 
 /** A library as a provider module sees it: its identifier, its settings and its resolved credentials. */
 export interface LibraryContext {
-    /** Key of the library in this service; used in logs and limits. */
-    readonly key: string;
-    /** What identifies the library at the provider. */
+    /** What identifies the library at the provider; it also names it in the record of the calls. */
     readonly externalId: string;
     readonly settings: Readonly<Record<string, unknown>>;
     readonly credentials: Readonly<Record<string, string>>;

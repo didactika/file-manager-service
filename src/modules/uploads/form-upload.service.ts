@@ -9,6 +9,7 @@ import { UploadsService } from "./uploads.service";
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewFileFields } from "../../types/files/files.types";
 import type { MultipartFile } from "../../types/http/multipart.types";
+import type { LibraryName } from "../../types/libraries/libraries.types";
 import type { CreatedForUpload } from "../../types/uploads/uploads.types";
 
 /** The largest plain field of the form, in bytes. */
@@ -18,7 +19,7 @@ const FIELD_BYTES = 64 * 1024;
 const HEADER_BYTES = 16 * 1024;
 
 /**
- * `POST /v1/libraries/{library}/files/upload`: a file and its content in one
+ * `POST /v1/libraries/{provider}/{external_id}/files/upload`: a file and its content in one
  * `multipart/form-data` request, with its fields in any order. The content
  * goes to the provider as it arrives, never kept on the service's disk nor
  * whole in its memory, so the file is created with the fields read before it
@@ -37,13 +38,13 @@ export class FormUploadService {
      * Reads the form, creates the file and passes its content on.
      *
      * @param identity - The caller.
-     * @param libraryKey - The key of the library.
+     * @param library - The library.
      * @param body - The body of the request, as a stream.
      * @param contentType - The `Content-Type` header.
      * @returns The file: `available`, or `pending` while the provider processes it.
      * @throws ProblemError 400 when the form cannot be read or describes the file wrongly, 413 when the content is too large.
      */
-    public async upload(identity: Identity, libraryKey: string, body: unknown, contentType: string | undefined): Promise<Record<string, unknown>> {
+    public async upload(identity: Identity, library: LibraryName, body: unknown, contentType: string | undefined): Promise<Record<string, unknown>> {
         const boundary = MultipartReader.boundaryOf(contentType);
         const stream = body && typeof (body as Readable).pipe === "function" ? (body as Readable) : null;
 
@@ -70,7 +71,7 @@ export class FormUploadService {
                     if (seen) throw ProblemError.invalid("Send one file per request.");
 
                     seen = true;
-                    created = await this.files.createForUpload(identity, libraryKey, FormUploadService.describe(fields, part));
+                    created = await this.files.createForUpload(identity, library, FormUploadService.describe(fields, part));
                     await this.uploads.deliver(created.library, created.file, part.stream, null, created.file.mediaType);
                 },
             });

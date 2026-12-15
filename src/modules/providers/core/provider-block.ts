@@ -3,8 +3,13 @@ import { ProblemError } from "../../../shared/http/problem.error";
 import type { LibraryPlace } from "../../../types/providers/provider.types";
 import type { StorageProvider } from "./storage-provider";
 
-/** What identifies a library at its provider, as a request writes it: a name, or a number some providers use. */
-const Identifier = z.union([z.string(), z.number().int().nonnegative().transform(String)]).pipe(z.string().min(1).max(255).regex(/^[^\s/\\]+$/, "has no spaces or slashes"));
+/**
+ * What identifies a library at its provider, as a request writes it: a name,
+ * or a number some providers use. It is a segment of the address of the
+ * library, so it has no slashes and is not a relative step.
+ */
+const Identifier = z.union([z.string(), z.number().int().nonnegative().transform(String)])
+    .pipe(z.string().min(1).max(255).regex(/^[^\s/\\]+$/, "has no spaces or slashes").refine((value) => value !== "." && value !== "..", "is not . or .."));
 
 /**
  * The block of a provider: what is the provider's own in a library or in a

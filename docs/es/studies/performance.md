@@ -88,7 +88,7 @@ Las cifras respaldan los valores predeterminados. La memoria del proceso de la A
 
 ## Cómo repetirla
 
-`tools/bench.mjs` mide un servicio en marcha. Registra su propia biblioteca en el módulo de disco local, con la `key` `bench-<time>`, y la deja ahí, así que ejecútelo contra un despliegue de pruebas, nunca contra producción.
+`tools/bench.mjs` mide un servicio en marcha. Registra su propia biblioteca en el módulo de disco local, en el directorio `bench-<time>`, y la deja ahí, así que ejecútelo contra un despliegue de pruebas, nunca contra producción.
 
 1. Ejecute una API y un `worker` de la versión que quiera medir, con PostgreSQL, el módulo de disco local activado y `SERVICE_LOG_LEVEL=WARN`.
 2. Cree una clave de servicio con todos los ámbitos y `"libraries": "*"`; véase [Autenticación](page:guides/authentication).
@@ -108,4 +108,4 @@ Las cifras respaldan los valores predeterminados. La memoria del proceso de la A
 
 La herramienta ejecuta, por orden: la creación de `BENCH_FILES` archivos en diez carpetas, la subida de 64 KiB a cada uno a través del servicio, 200 lecturas de una página de 50, 1000 lecturas de un archivo, 100 lecturas en lote de 100 archivos, la subida y la lectura del archivo grande, la creación y el uso de 200 permisos de un solo uso, una llamada con una clave incorrecta y 500 llamadas con la correcta. Imprime los resultados como JSON: para cada operación cronometrada, el número de operaciones, los segundos, el ritmo por segundo y p50, p95 y p99 en milisegundos; para el archivo grande, su tamaño, los segundos y los MiB/s.
 
-La herramienta no lee la memoria ni cronometra las sincronizaciones. Lea la memoria del proceso de la API durante la transferencia grande con las herramientas de su sistema, como `docker stats`. Para cronometrar una sincronización, cree archivos directamente en el directorio de una biblioteca local, pida `POST /v1/libraries/{library}/sync` y compare `created_at` y `finished_at` de su tarea.
+La herramienta no lee la memoria ni cronometra las sincronizaciones. Lea la memoria del proceso de la API durante la transferencia grande con las herramientas de su sistema, como `docker stats`. Para cronometrar una sincronización, cree archivos directamente en el directorio de una biblioteca local, pida `POST /v1/libraries/{provider}/{external_id}/sync` y compare `created_at` y `finished_at` de su tarea.

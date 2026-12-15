@@ -173,7 +173,7 @@ export class S3Provider extends ObjectStoreProvider {
     private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (client: S3Client) => Promise<T>, retry = true): Promise<T> {
         const client = this.clientOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.key, subject, retry }, () => task(client));
+        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, retry }, () => task(client));
     }
 
     /**
@@ -184,7 +184,7 @@ export class S3Provider extends ObjectStoreProvider {
      */
     private clientOf(library: LibraryContext): S3Client {
         const settings = this.settingsSchema.parse(library.settings);
-        const identity = HashUtils.sha256(JSON.stringify([library.key, settings, library.credentials]));
+        const identity = HashUtils.sha256(JSON.stringify([library.externalId, settings, library.credentials]));
         let client = this.clients.get(identity);
 
         if (!client) {

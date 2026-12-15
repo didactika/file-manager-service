@@ -47,11 +47,11 @@ Una vez guardados los archivos, una aplicación los busca, les cambia el nombre,
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Lista los archivos de una biblioteca, del más nuevo al más antiguo, filtrados por carpeta, estado, tipo de medio (exacto o `type/*`), idioma, texto del nombre y último cambio, hasta 200 por página (`GET /v1/libraries/{library}/files`). | Responde la página en HAL, por número o por cursor, con sus enlaces; con `include`, añade las versiones que indica el proveedor y los adjuntos. |
+| 1 | Lista los archivos de una biblioteca, del más nuevo al más antiguo, filtrados por carpeta, estado, tipo de medio (exacto o `type/*`), idioma, texto del nombre y último cambio, hasta 200 por página (`GET /v1/libraries/{provider}/{external_id}/files`). | Responde la página en HAL, por número o por cursor, con sus enlaces; con `include`, añade las versiones que indica el proveedor y los adjuntos. |
 | 2 | Lee un archivo (`GET /v1/files/{uuid}`) o hasta 500 (`POST /v1/files/batch/get`). | Responde los archivos encontrados y lista los `uuid` no encontrados. |
 | 3 | Cambia el nombre, la carpeta o los metadatos de un archivo (`PATCH /v1/files/{uuid}`). | Guarda solo lo que difiere, crea la carpeta si es nueva y escribe `file_updated` solo con esos campos. |
 | 4 | Borra un archivo (`DELETE /v1/files/{uuid}`). | Borra el contenido en el proveedor y después el registro con sus adjuntos, subidas y permisos; deja una marca de borrado y escribe `file_deleted`. |
-| 5 | Organiza carpetas (`GET`, `POST`, `DELETE /v1/libraries/{library}/folders`). | Lista las carpetas con su número de archivos, las crea y borra una carpeta con sus subcarpetas cuando no contienen ningún archivo. |
+| 5 | Organiza carpetas (`GET`, `POST`, `DELETE /v1/libraries/{provider}/{external_id}/folders`). | Lista las carpetas con su número de archivos, las crea y borra una carpeta con sus subcarpetas cuando no contienen ningún archivo. |
 
 ## Flujos alternativos
 

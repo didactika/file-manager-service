@@ -48,7 +48,7 @@ Una biblioteca puede tener ya archivos cuando se registra, y en el proveedor se 
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Pide una sincronización de una biblioteca (`POST /v1/libraries/{library}/sync`). | Exige la capacidad `listing`; crea una tarea `library_sync` y encola `LIBRARY_SYNC` en una transacción, y responde `202` con la tarea. |
+| 1 | Pide una sincronización de una biblioteca (`POST /v1/libraries/{provider}/{external_id}/sync`). | Exige la capacidad `listing`; crea una tarea `library_sync` y encola `LIBRARY_SYNC` en una transacción, y responde `202` con la tarea. |
 | 2 |  | El trabajador marca la tarea como `running` y encola la primera página, con la hora en que empezó la sincronización. |
 | 3 |  | Para cada página, del mayor tamaño que lista el proveedor, pone al día los archivos conocidos mediante el guardián del estado y registra los adjuntos que no conocía. |
 | 4 |  | Adopta los archivos que no conocía, en una transacción por página con un `file_imported` por archivo; mueve los contadores y encola la página siguiente. |

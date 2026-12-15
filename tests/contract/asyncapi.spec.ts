@@ -79,10 +79,10 @@ describe("the AsyncAPI contract", () => {
             return response.body ? JSON.parse(response.body) as Json : {};
         };
 
-        await call("POST", "/v1/libraries", { key: "events", provider: "local", name: "Events", local: { directory: "events" } });
-        await call("PATCH", "/v1/libraries/events", { name: "Events renamed" });
+        await call("POST", "/v1/libraries/local", { name: "Events", local: { directory: "events" } });
+        await call("PATCH", "/v1/libraries/local/events", { name: "Events renamed" });
 
-        const created = await call("POST", "/v1/libraries/events/files", { name: "a.mp4", media_type: "video/mp4", metadata: { unit: "01" } });
+        const created = await call("POST", "/v1/libraries/local/events/files", { name: "a.mp4", media_type: "video/mp4", metadata: { unit: "01" } });
         const uuid = (created.file as { uuid: string }).uuid;
 
         await call("PUT", new URL((created.upload as { url: string }).url).pathname, Buffer.from("content"), { "content-type": "video/mp4" });
@@ -93,7 +93,7 @@ describe("the AsyncAPI contract", () => {
 
         mkdirSync(path.dirname(outside), { recursive: true });
         writeFileSync(outside, "handbook");
-        await call("POST", "/v1/libraries/events/sync");
+        await call("POST", "/v1/libraries/local/events/sync");
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
 
         const queue = app.get(ProcessQueueService);
@@ -112,7 +112,7 @@ describe("the AsyncAPI contract", () => {
         const job = await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.PROCESSING, details: { fileUuid: uuid, since: new Date().toISOString() } } });
 
         await (app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> }).saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 6, details: job.details });
-        await call("DELETE", "/v1/libraries/events");
+        await call("DELETE", "/v1/libraries/local/events");
 
         const events = await outboxEvents(app);
         const problems = events.flatMap((event) => {

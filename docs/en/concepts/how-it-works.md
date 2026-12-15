@@ -9,7 +9,7 @@ This page follows one file from the moment it is asked for until it is deleted, 
 ## The path of a file
 
 ```text
-client ──(1) POST /v1/libraries/{library}/files ──► api ──► provider: reserve, sign
+client ──(1) POST /v1/libraries/{provider}/{external_id}/files ──► api ──► provider: reserve, sign
        ◄─(2) file (pending) + upload grant ─────── api      file_created, UPLOAD_VERIFICATION queued
 client ══(3) content ═════════════════════════════► provider   (or PUT /v1/uploads/{token} ──► api ══► provider)
                                    api ◄─(4) signed notice ── provider   ──► PROVIDER_NOTIFICATION queued
@@ -20,7 +20,7 @@ other system ──(7) GET /v1/content/{token} ──► api ──302──► 
 
 ### 1. Creation
 
-A client with `files:write` sends `POST /v1/libraries/{library}/files` with the name and media type of the file, and optionally its size, folder and metadata. The `api`:
+A client with `files:write` sends `POST /v1/libraries/{provider}/{external_id}/files` with the name and media type of the file, and optionally its size, folder and metadata. The `api`:
 
 1. opens the library: reads its row, picks its provider module and decrypts its credentials, for this call only;
 2. asks the provider to *reserve* the file: an object store computes the key `files/<uuid>/content` under the prefix of the library; Bunny Stream creates an empty video;
@@ -85,7 +85,7 @@ A file has no state for "deleted": a deleted file has no record, only its mark. 
 |---|---|---|
 | `UPLOAD_VERIFICATION` | Every creation of a file | Reads the state of the file at the provider until the content arrives, the file is deleted, or `UPLOAD_VERIFICATION_MAX_HOURS` pass |
 | `PROVIDER_NOTIFICATION` | A signed notice of a provider | Reads the state of the file the notice names and applies it |
-| `LIBRARY_SYNC` | `POST /v1/libraries/{library}/sync` | Starts a synchronisation and queues its first page |
+| `LIBRARY_SYNC` | `POST /v1/libraries/{provider}/{external_id}/sync` | Starts a synchronisation and queues its first page |
 | `LIBRARY_SYNC_PAGE` | `LIBRARY_SYNC`, and each page for the next | Adopts, updates and at the end removes files, one page of the provider at a time |
 | `BATCH_UPDATE`, `BATCH_DELETE` | A batch of more than 100 files | Changes or deletes the files in chunks of 100, moving the counters of the task |
 | `ISSUE_READ_GRANT` | The order `issue_read_grant` | Issues the grant and publishes the answer |

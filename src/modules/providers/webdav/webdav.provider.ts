@@ -176,7 +176,7 @@ export class WebdavProvider extends ObjectStoreProvider {
     private async request(library: LibraryContext, operation: string, subject: string | null, key: string, init: RequestInit & { accept?: number[]; timeoutMs?: number | null }, retry = true): Promise<Response> {
         const authorization = `Basic ${Buffer.from(`${library.credentials.username ?? ""}:${library.credentials.password ?? ""}`).toString("base64")}`;
 
-        return await this.calls.fetch({ provider: this.name, operation, library: library.key, subject, retry }, this.urlOf(library, key), {
+        return await this.calls.fetch({ provider: this.name, operation, library: library.externalId, subject, retry }, this.urlOf(library, key), {
             ...init,
             // Identity encoding: a compressed answer announces its compressed size,
             // which would be taken for the size of the file.

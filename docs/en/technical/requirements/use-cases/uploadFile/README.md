@@ -48,7 +48,7 @@ An application has a video, an audio or a document to keep. It asks the service 
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Asks for a file in a library with its name and media type and, optionally, its size, folder and metadata (`POST /v1/libraries/{library}/files`). | Opens the library with its credentials and validates the request. |
+| 1 | Asks for a file in a library with its name and media type and, optionally, its size, folder and metadata (`POST /v1/libraries/{provider}/{external_id}/files`). | Opens the library with its credentials and validates the request. |
 | 2 |  | Reserves the file at the provider and signs an upload grant; when the module cannot sign, the grant is `PUT /v1/uploads/{token}` of the service, with a token kept only as SHA-256. |
 | 3 |  | In one transaction writes the file as `pending`, its upload, its folder when it is new, the first `UPLOAD_VERIFICATION` job due in `UPLOAD_VERIFICATION_INTERVAL_MS` and `file_created`, and removes a deletion mark left at the same place of the provider. |
 | 4 |  | Answers `201` with the file and the grant: protocol, address, headers and expiry. |

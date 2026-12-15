@@ -28,9 +28,10 @@ export class FileStateService {
      * @param library - The open library.
      * @param file - The file with its library.
      * @param state - What the provider says, or null when it does not have the file.
+     * @param name - The name the provider gives the file now, when it tells it, as a listing does.
      * @returns What happened.
      */
-    public async apply(library: OpenLibrary, file: FileWithLibrary, state: ObjectState | null): Promise<StateOutcome> {
+    public async apply(library: OpenLibrary, file: FileWithLibrary, state: ObjectState | null, name?: string): Promise<StateOutcome> {
         if (!state) {
             // A pending file has no content at the provider yet: that is the
             // normal state before its upload, not a deletion.
@@ -45,6 +46,11 @@ export class FileStateService {
 
         const changes: Prisma.FileUpdateInput = {};
         const eventChanges: Record<string, unknown> = {};
+
+        if (name !== undefined && name.length > 0 && name !== file.name) {
+            changes.name = name;
+            eventChanges.name = name;
+        }
 
         if (state.sizeBytes !== undefined && state.sizeBytes !== null && BigInt(state.sizeBytes) !== file.sizeBytes) {
             changes.sizeBytes = BigInt(state.sizeBytes);

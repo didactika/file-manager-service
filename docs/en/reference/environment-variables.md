@@ -160,6 +160,8 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 | `WORKER_POLL_MAX_MS` | `5000` | `worker` | Whole number, at least 100 | Longest wait between looks when the queue stays empty. Also sets the lease of a job: ten times this value, and at least five minutes |
 | `UPLOAD_VERIFICATION_INTERVAL_MS` | `5000` | `api`, `worker` | Whole number, at least 500 | How often the worker looks for the content of a new file during its first two minutes. It then looks every 3 intervals until a quarter of an hour, every 12 until an hour and every 60 after that |
 | `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `worker` | Whole number, at least 1 | How long the worker keeps checking for the content of a new file before it gives up; the file stays `pending` |
+| `LIBRARY_SYNC_INTERVAL_MINUTES` | `0` | `worker` | 0 to 10080 | Minutes between the synchronisations the worker starts on its own of every library whose provider lists its files; `0` turns them off |
+| `LIBRARY_SYNC_MAX_DELETE_PERCENT` | `20` | `worker` | 0 to 100 | A scheduled synchronisation that would remove more than this share of the `available` files of a library removes none and raises `notification_generated`; one asked for through the API is not held back |
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Whole number, at least 1000 | How often the worker queues the deletion of old records |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Days, at least 1 | Jobs completed, canceled or skipped, from their last change |
 | `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Days, at least 1 | Jobs failed, from their last change |

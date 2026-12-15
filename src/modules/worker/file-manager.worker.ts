@@ -12,6 +12,7 @@ import { RoutedWorker } from "../queue/routed.worker";
 import { TasksService } from "../tasks/tasks.service";
 import { BatchRunner } from "./runners/batch.runner";
 import { LibrarySyncPageRunner } from "./runners/library-sync-page.runner";
+import { LibrarySyncScheduler } from "./library-sync.scheduler";
 import { LibrarySyncRunner } from "./runners/library-sync.runner";
 import { ProviderNotificationRunner } from "./runners/provider-notification.runner";
 import { RetentionRunner } from "./runners/retention.runner";
@@ -58,12 +59,15 @@ export class FileManagerWorker extends RoutedWorker {
 
     private lastRetentionAt = 0;
 
+    private lastScheduleAt = 0;
+
     public constructor(
         queue: ProcessQueueService,
         private readonly config: ConfigService,
         private readonly outbox: EventOutbox,
         private readonly tasks: TasksService,
         private readonly answers: OrderAnswers,
+        private readonly scheduler: LibrarySyncScheduler,
         notification: ProviderNotificationRunner,
         verification: UploadVerificationRunner,
         sync: LibrarySyncRunner,
@@ -182,8 +186,16 @@ export class FileManagerWorker extends RoutedWorker {
         }
     }
 
-    /** Queues the retention jobs once per `RETENTION_INTERVAL_MS`. */
+    /**
+     * Queues the retention jobs once per `RETENTION_INTERVAL_MS`, and once a
+     * minute starts the library synchronisations that are due.
+     */
     protected override async onIdle(): Promise<void> {
+        if (this.scheduler.enabled && Date.now() - this.lastScheduleAt >= 60_000) {
+            this.lastScheduleAt = Date.now();
+            await this.scheduler.startDue();
+        }
+
         const every = this.config.getOrThrow<number>("RETENTION_INTERVAL_MS");
 
         if (Date.now() - this.lastRetentionAt < every) return;

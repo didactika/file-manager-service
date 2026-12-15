@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ProcessStatus, ProcessType, type ProcessQueue } from "@prisma/client";
 import { runTransaction } from "../../database/transaction-context";
+import { ReadAttachmentRunner } from "../attachments/read-attachment.runner";
 import { StoreAttachmentRunner } from "../attachments/store-attachment.runner";
 import { EventOutbox } from "../events/event-outbox";
 import { IssueReadGrantRunner } from "../grants/issue-read-grant.runner";
@@ -15,7 +16,8 @@ import { LibrarySyncRunner } from "./runners/library-sync.runner";
 import { ProviderNotificationRunner } from "./runners/provider-notification.runner";
 import { RetentionRunner } from "./runners/retention.runner";
 import { UploadVerificationRunner } from "./runners/upload-verification.runner";
-import type { IssueReadGrantDetails, RetentionCleanupDetails, StoreAttachmentDetails } from "../../types/queue/process-details.types";
+import type { FileManagerEvent } from "../../types/events/event.types";
+import type { OrderJobDetails, ReadAttachmentDetails, RetentionCleanupDetails, StoreAttachmentDetails } from "../../types/queue/process-details.types";
 import type { ProcessRoutes, ProcessUpdate } from "../../types/queue/process-queue.types";
 
 const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
@@ -70,6 +72,7 @@ export class FileManagerWorker extends RoutedWorker {
         retention: RetentionRunner,
         grant: IssueReadGrantRunner,
         attachment: StoreAttachmentRunner,
+        reading: ReadAttachmentRunner,
     ) {
         super(queue);
 
@@ -89,6 +92,7 @@ export class FileManagerWorker extends RoutedWorker {
             [ProcessType.RETENTION_CLEANUP]: { runner: retention, concurrency: 1 },
             [ProcessType.ISSUE_READ_GRANT]: { runner: grant, concurrency: share(0.2) },
             [ProcessType.STORE_ATTACHMENT]: { runner: attachment, concurrency: share(0.2) },
+            [ProcessType.READ_ATTACHMENT]: { runner: reading, concurrency: share(0.2) },
         };
     }
 
@@ -135,24 +139,47 @@ export class FileManagerWorker extends RoutedWorker {
 
     /**
      * Answers an order whose job ran out of attempts, so that its requester
-     * does not wait for ever: `read_grant_refused` or `attachment_refused`
-     * with `retries_exhausted`, which may be asked again later.
+     * does not wait for ever: `read_grant_refused`, `attachment_refused` or
+     * `attachment_read_refused` with `retries_exhausted`, which may be asked
+     * again later.
      *
      * @param process - The job that failed.
      */
     private async answerExhausted(process: ProcessQueue): Promise<void> {
-        if (process.type !== ProcessType.ISSUE_READ_GRANT && process.type !== ProcessType.STORE_ATTACHMENT) return;
+        const refusal = FileManagerWorker.exhausted(process);
 
-        const details = process.details as unknown as IssueReadGrantDetails | StoreAttachmentDetails;
+        if (!refusal) return;
 
-        if (await this.answers.answered(details.orderUuid)) return;
+        const { orderUuid } = process.details as unknown as OrderJobDetails;
 
+        if (await this.answers.answered(orderUuid)) return;
+
+        await this.answers.answer(orderUuid, refusal);
+    }
+
+    /**
+     * The refusal that answers an order whose job ran out of attempts.
+     *
+     * @param process - The job that failed.
+     * @returns The refusal of its order, or nothing when the job is not an order.
+     */
+    private static exhausted(process: ProcessQueue): FileManagerEvent | undefined {
+        const details = process.details as unknown as OrderJobDetails;
         const failure = { reason_code: "retries_exhausted" as const, message: "The file manager could not complete the order after several attempts.", retryable: true };
-        const origin = OrderAnswers.originOf(details);
 
-        await this.answers.answer(details.orderUuid, process.type === ProcessType.ISSUE_READ_GRANT
-            ? { name: "read_grant_refused", body: { ...origin, file: { uuid: details.fileUuid }, failure } }
-            : { name: "attachment_refused", body: { ...origin, file: { uuid: details.fileUuid }, attachment: { kind: (details as StoreAttachmentDetails).attachment.kind, key: (details as StoreAttachmentDetails).attachment.key }, failure } });
+        switch (process.type) {
+            case ProcessType.ISSUE_READ_GRANT:
+                return { name: "read_grant_refused", body: { ...OrderAnswers.originOf(details), file: { uuid: details.fileUuid }, failure } };
+            case ProcessType.STORE_ATTACHMENT: {
+                const { kind, key } = (details as StoreAttachmentDetails).attachment;
+
+                return { name: "attachment_refused", body: { ...OrderAnswers.originOf(details), file: { uuid: details.fileUuid }, attachment: { kind, key }, failure } };
+            }
+            case ProcessType.READ_ATTACHMENT:
+                return { name: "attachment_read_refused", body: { ...OrderAnswers.originOf(details), file: { uuid: details.fileUuid }, attachment: (details as ReadAttachmentDetails).attachment, failure } };
+            default:
+                return undefined;
+        }
     }
 
     /** Queues the retention jobs once per `RETENTION_INTERVAL_MS`. */

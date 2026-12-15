@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { AttachmentName, AttachmentWriteSchema } from "../api/api.schemas";
+import { AttachmentName, AttachmentWriteSchema, LanguageTag } from "../api/api.schemas";
+import type { NamedAttachment } from "../attachments/attachments.types";
 
 /** The envelope every message carries. */
 const EnvelopeSchema = z.object({
@@ -43,6 +44,30 @@ export const ReplacePolicySchema = z.enum(["always", "generated_only", "never"])
 export const StoreAttachmentOrderSchema = OrderAddressSchema.extend({
     attachment: OrderAttachmentSchema,
     replace: ReplacePolicySchema,
+});
+
+/**
+ * How `read_attachment` names the attachment: its kind and exactly one of its
+ * key and its language, with the origin it must have when the order says one.
+ * A field given as null counts as not given.
+ */
+export const ReadAttachmentNameSchema = z.object({
+    kind: AttachmentName.max(40),
+    key: AttachmentName.nullish(),
+    language: LanguageTag.nullish(),
+    origin: z.enum(["manual", "generated"]).nullish(),
+})
+    .refine((named) => ((named.key ?? null) === null) !== ((named.language ?? null) === null), { message: "name the attachment by its key or by its language, one of the two", path: ["key"] })
+    .transform((named): NamedAttachment => ({
+        kind: named.kind,
+        ...(named.key ? { key: named.key } : {}),
+        ...(named.language ? { language: named.language } : {}),
+        ...(named.origin ? { origin: named.origin } : {}),
+    }));
+
+/** The order `read_attachment`. */
+export const ReadAttachmentOrderSchema = OrderAddressSchema.extend({
+    attachment: ReadAttachmentNameSchema,
 });
 
 /**

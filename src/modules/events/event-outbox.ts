@@ -44,7 +44,7 @@ export class EventOutbox {
         const rows: Prisma.ResilientMqOutboxEventCreateManyInput[] = events.map((event) => {
             const uuid = event.uuid ?? randomUUID();
             const type = `${namespace}.${event.name}`;
-            const payload = { uuid, fired_at: firedAt.toISOString(), ...event.body };
+            const payload = EventOutbox.payloadOf(event, uuid, firedAt);
             const size = Buffer.byteLength(JSON.stringify(payload));
 
             if (size > limit) throw new Error(`The event ${type} takes ${size} bytes, over EVENT_MAX_BYTES (${limit})`);
@@ -69,5 +69,23 @@ export class EventOutbox {
 
         await activeClient().resilientMqOutboxEvent.createMany({ data: rows });
         this.logger.debug(`Recorded ${rows.length} events`);
+    }
+
+    /**
+     * Whether a fact fits in one message: its body, with the envelope, takes
+     * at most `EVENT_MAX_BYTES`. Lets whoever answers with content it does not
+     * control say so instead of failing to record the answer.
+     *
+     * @param event - The fact.
+     * @returns Whether {@link record} would take it.
+     */
+    public fits(event: OutboxEntry): boolean {
+        const payload = EventOutbox.payloadOf(event, event.uuid ?? randomUUID(), new Date());
+
+        return Buffer.byteLength(JSON.stringify(payload)) <= this.config.getOrThrow<number>("EVENT_MAX_BYTES");
+    }
+
+    private static payloadOf(event: OutboxEntry, uuid: string, firedAt: Date): Record<string, unknown> {
+        return { uuid, fired_at: firedAt.toISOString(), ...event.body };
     }
 }

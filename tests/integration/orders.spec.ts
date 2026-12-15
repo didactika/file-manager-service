@@ -3,9 +3,10 @@ import { ConfigService } from "@nestjs/config";
 import { ProcessType } from "@prisma/client";
 import { connect, type Channel, type ChannelModel } from "amqplib";
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrismaService } from "../../src/database/prisma.service";
 import { AuditService } from "../../src/modules/audit/audit.service";
+import { ReadAttachmentRunner } from "../../src/modules/attachments/read-attachment.runner";
 import { StoreAttachmentRunner } from "../../src/modules/attachments/store-attachment.runner";
 import { EventStores } from "../../src/modules/events/event-stores";
 import EventCrypto from "../../src/modules/events/security/event-crypto";
@@ -16,6 +17,8 @@ import { GrantsService } from "../../src/modules/grants/grants.service";
 import { IssueReadGrantRunner } from "../../src/modules/grants/issue-read-grant.runner";
 import { OrderAnswers } from "../../src/modules/orders/order-answers";
 import { OrderSubscriberService } from "../../src/modules/orders/order-subscriber.service";
+import { ObjectStoreProvider } from "../../src/modules/providers/core/object-store.provider";
+import { ProviderError } from "../../src/modules/providers/core/provider.error";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
 import { encryptionKeyFiles, signingKeyFiles } from "../support/message-keys";
 import { drainQueue } from "../support/queue-drain";
@@ -84,6 +87,20 @@ describe("the orders", () => {
     });
 
     const answers = async (name: string) => (await outboxEvents(app)).filter((event) => event.name === name).map((event) => event.payload);
+
+    const caption = async (fileUuid: string, key: string, language: string | null, origin: "manual" | "generated", content: string): Promise<void> => {
+        await request("PUT", `/v1/files/${fileUuid}/attachments/caption/${key}`, { media_type: "text/vtt", label: `Caption ${key}`, language, origin, content });
+    };
+
+    const answerTo = async (name: string, order: { request: { uuid: string } }): Promise<Record<string, unknown>> => {
+        const found = (await answers(name)).find((one) => (one.request as { uuid: string }).uuid === order.request.uuid);
+
+        if (!found) throw new Error(`The order of the request ${order.request.uuid} has no ${name}`);
+
+        return found;
+    };
+
+    const keyRead = async (order: { request: { uuid: string } }): Promise<string> => ((await answerTo("attachment_read", order)).attachment as { key: string }).key;
 
     beforeAll(async () => {
         process.env.EVENT_RECIPIENT_KEYS_FILE = sealing.recipients;
@@ -274,5 +291,225 @@ describe("the orders", () => {
 
         expect(await prisma.auditLog.findMany({ where: { action: "put_attachment", targetUuid: uuid } })).toEqual([expect.objectContaining({ subject: "order:example-signer", target: "caption/caption-fr", targetUuid: uuid, result: "ok" })]);
         expect(await app.get(StoreAttachmentRunner).run(await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.STORE_ATTACHMENT } }))).toMatchObject({ reason: "already answered" });
+    });
+
+    it("reads the caption a person wrote, named by its language or by its key, and answers once with its sheet and its content", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const prisma = app.get(PrismaService);
+        const written = "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBienvenidos al curso de introducción.\n";
+
+        await caption(uuid, "es", "es", "manual", written);
+        await caption(uuid, "en-auto", "en", "generated", "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nWelcome.\n");
+
+        const byLanguage = { ...envelope(uuid), attachment: { kind: "caption", language: "es", origin: "manual" } };
+        const byKey = { ...envelope(uuid), attachment: { kind: "caption", key: "en-auto" } };
+
+        send("read_attachment", byLanguage);
+        send("read_attachment", byLanguage);
+        send("read_attachment", byKey);
+        await done(2);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+
+        expect(await prisma.processQueue.count({ where: { type: ProcessType.READ_ATTACHMENT } })).toBe(2);
+
+        const outcomes = await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
+
+        expect(outcomes).toHaveLength(2);
+        expect(outcomes).toEqual(expect.arrayContaining([
+            expect.objectContaining({ result: "succeeded", reason: "read caption/es" }),
+            expect.objectContaining({ result: "succeeded", reason: "read caption/en-auto" }),
+        ]));
+        expect(await answerTo("attachment_read", byLanguage)).toEqual({
+            uuid: OrderAnswers.uuidOf(byLanguage.uuid, "answer"),
+            fired_at: expect.any(String),
+            request: byLanguage.request,
+            requester: "captioning",
+            file: { uuid },
+            attachment: { kind: "caption", key: "es", label: "Caption es", language: "es", origin: "manual", sha256: expect.stringMatching(/^[0-9a-f]{64}$/), media_type: "text/vtt", size_bytes: Buffer.byteLength(written) },
+            content: written,
+        });
+        expect(await answerTo("attachment_read", byKey)).toMatchObject({ attachment: { kind: "caption", key: "en-auto", language: "en", origin: "generated" }, content: expect.stringContaining("Welcome.") });
+
+        const job = await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.READ_ATTACHMENT } });
+
+        expect(await app.get(ReadAttachmentRunner).run(job)).toMatchObject({ result: "succeeded", reason: "already answered" });
+        expect(await answers("attachment_read")).toHaveLength(2);
+        expect(await answers("attachment_read_refused")).toHaveLength(0);
+
+        await app.get(AuditService).flush();
+
+        const audited = await prisma.auditLog.findMany({ where: { action: "read_attachment", targetUuid: uuid } });
+
+        expect(audited).toHaveLength(2);
+        expect(audited).toEqual(expect.arrayContaining([
+            expect.objectContaining({ subject: "order:captioning", target: "caption/es", result: "ok" }),
+            expect.objectContaining({ subject: "order:captioning", target: "caption/en-auto", result: "ok" }),
+        ]));
+    });
+
+    it("finds an attachment by its language: the same tag first, whatever its case, then the same primary subtag, the first by key", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+
+        await caption(uuid, "a-es-mx", "es-MX", "manual", "WEBVTT\n\nMexico\n");
+        await caption(uuid, "b-es-es", "es-ES", "manual", "WEBVTT\n\nSpain\n");
+        await caption(uuid, "c-pt-br", "pt-BR", "manual", "WEBVTT\n\nBrazil\n");
+        await caption(uuid, "z-en", "en", "manual", "WEBVTT\n\nEnglish, second by key\n");
+        await caption(uuid, "y-en", "en", "manual", "WEBVTT\n\nEnglish, first by key\n");
+        await caption(uuid, "x-en-gb", "en-GB", "manual", "WEBVTT\n\nBritish\n");
+        await caption(uuid, "untagged", null, "manual", "WEBVTT\n\nNo language\n");
+        await request("PUT", `/v1/files/${uuid}/attachments/thumbnail/es`, { media_type: "text/plain", language: "es", content: "not a caption" });
+
+        const ask = (language: string) => ({ ...envelope(uuid), attachment: { kind: "caption", language } });
+        const orders = { regional: ask("ES-es"), primary: ask("es"), other: ask("pt-PT"), exact: ask("en"), fallback: ask("en-US"), none: ask("fr") };
+
+        for (const order of Object.values(orders)) send("read_attachment", order);
+
+        await done(6);
+        await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
+
+        expect(await keyRead(orders.regional)).toBe("b-es-es");
+        expect(await keyRead(orders.primary)).toBe("a-es-mx");
+        expect(await keyRead(orders.other)).toBe("c-pt-br");
+        expect(await keyRead(orders.exact)).toBe("y-en");
+        expect(await keyRead(orders.fallback)).toBe("x-en-gb");
+        expect(await answerTo("attachment_read_refused", orders.none)).toMatchObject({
+            request: orders.none.request,
+            requester: "captioning",
+            file: { uuid },
+            attachment: { kind: "caption", language: "fr" },
+            failure: { reason_code: "attachment_not_found", retryable: false },
+        });
+        expect(await answers("attachment_read")).toHaveLength(5);
+    });
+
+    it("keeps to the origin the order names, by language and by key, and gives back what the order named when nothing matches", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+
+        await caption(uuid, "es-auto", "es", "generated", "WEBVTT\n\nproduced by a model\n");
+        await caption(uuid, "es-person", "es", "manual", "WEBVTT\n\nwritten by a person\n");
+        await caption(uuid, "en-auto", "en", "generated", "WEBVTT\n\nproduced by a model\n");
+
+        const ask = (attachment: Record<string, unknown>) => ({ ...envelope(uuid), attachment: { kind: "caption", ...attachment } });
+        const orders = {
+            any: ask({ language: "es" }),
+            manual: ask({ language: "es", origin: "manual" }),
+            generated: ask({ language: "es", origin: "generated" }),
+            noManual: ask({ language: "en", origin: "manual" }),
+            keyOfAnotherOrigin: ask({ key: "es-auto", origin: "manual" }),
+            keyOfItsOrigin: ask({ key: "es-auto", origin: "generated" }),
+            noKey: ask({ key: "es" }),
+            noKind: { ...envelope(uuid), attachment: { kind: "transcript", language: "es" } },
+        };
+
+        for (const order of Object.values(orders)) send("read_attachment", order);
+
+        await done(8);
+        await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
+
+        const refusal = async (order: { request: { uuid: string } }) => await answerTo("attachment_read_refused", order);
+
+        expect(await keyRead(orders.any)).toBe("es-auto");
+        expect(await keyRead(orders.manual)).toBe("es-person");
+        expect(await keyRead(orders.generated)).toBe("es-auto");
+        expect(await keyRead(orders.keyOfItsOrigin)).toBe("es-auto");
+        expect((await answerTo("attachment_read", orders.manual)).content).toBe("WEBVTT\n\nwritten by a person\n");
+        expect(await refusal(orders.noManual)).toMatchObject({ failure: { reason_code: "attachment_not_found", retryable: false } });
+        expect((await refusal(orders.noManual)).attachment).toEqual({ kind: "caption", language: "en", origin: "manual" });
+        expect((await refusal(orders.keyOfAnotherOrigin)).attachment).toEqual({ kind: "caption", key: "es-auto", origin: "manual" });
+        expect((await refusal(orders.noKey)).attachment).toEqual({ kind: "caption", key: "es" });
+        expect((await refusal(orders.noKind)).failure).toMatchObject({ reason_code: "attachment_not_found", retryable: false });
+        expect(await answers("attachment_read")).toHaveLength(4);
+        expect(await answers("attachment_read_refused")).toHaveLength(4);
+    });
+
+    it("refuses an attachment larger than 1 MiB, one whose answer would not fit in a message, one that is not text, and a file that is not there", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const missing = randomUUID();
+        const line = "a line of a caption that is far too long\n";
+
+        await caption(uuid, "huge", "es", "manual", `WEBVTT\n\n${line.repeat(Math.ceil((1024 * 1024) / line.length))}`);
+        await caption(uuid, "brim", "en", "manual", "a".repeat(1024 * 1024));
+        await caption(uuid, "fits", "fr", "manual", "a".repeat(1024 * 1024 - 2048));
+        await request("PUT", `/v1/files/${uuid}/attachments/thumbnail/cover`, { media_type: "image/png", content: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]).toString("base64"), encoding: "base64" });
+        await request("PUT", `/v1/files/${uuid}/attachments/thumbnail/blank`, { media_type: "application/octet-stream", content: Buffer.from("text with a \u0000 in it").toString("base64"), encoding: "base64" });
+
+        const huge = { ...envelope(uuid), attachment: { kind: "caption", key: "huge" } };
+        const brim = { ...envelope(uuid), attachment: { kind: "caption", language: "en" } };
+        const fits = { ...envelope(uuid), attachment: { kind: "caption", key: "fits" } };
+        const gone = { ...envelope(missing), attachment: { kind: "caption", language: "es", origin: "manual" } };
+        const image = { ...envelope(uuid), attachment: { kind: "thumbnail", key: "cover" } };
+        const blank = { ...envelope(uuid), attachment: { kind: "thumbnail", key: "blank" } };
+
+        for (const order of [huge, brim, fits, gone, image, blank]) send("read_attachment", order);
+
+        await done(6);
+        await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
+
+        expect(await answerTo("attachment_read_refused", huge)).toMatchObject({ file: { uuid }, attachment: { kind: "caption", key: "huge" }, failure: { reason_code: "attachment_too_large", retryable: false } });
+        expect(await answerTo("attachment_read_refused", brim)).toMatchObject({ file: { uuid }, attachment: { kind: "caption", language: "en" }, failure: { reason_code: "attachment_too_large", retryable: false } });
+        expect(((await answerTo("attachment_read", fits)).content as string).length).toBe(1024 * 1024 - 2048);
+        expect(await answerTo("attachment_read_refused", image)).toMatchObject({ attachment: { kind: "thumbnail", key: "cover" }, failure: { reason_code: "attachment_not_text", retryable: false } });
+        expect(await answerTo("attachment_read_refused", blank)).toMatchObject({ failure: { reason_code: "attachment_not_text", retryable: false } });
+        expect(await answerTo("attachment_read_refused", gone)).toEqual({
+            uuid: OrderAnswers.uuidOf(gone.uuid, "answer"),
+            fired_at: expect.any(String),
+            request: gone.request,
+            requester: "captioning",
+            file: { uuid: missing },
+            attachment: { kind: "caption", language: "es", origin: "manual" },
+            failure: { reason_code: "file_not_found", message: expect.any(String), retryable: false },
+        });
+        expect(await answers("attachment_read")).toHaveLength(1);
+    });
+
+    it("tries again when the provider cannot give the content, and answers once it can", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const prisma = app.get(PrismaService);
+
+        await caption(uuid, "es", "es", "manual", "WEBVTT\n\nwritten by a person\n");
+
+        const order = { ...envelope(uuid), attachment: { kind: "caption", language: "es" } };
+        const reading = vi.spyOn(ObjectStoreProvider.prototype, "readAttachment").mockRejectedValueOnce(new ProviderError("local", "read_attachment", true));
+
+        try {
+            send("read_attachment", order, true);
+            await done(1);
+
+            expect(await drainQueue(app, [ProcessType.READ_ATTACHMENT])).toEqual([expect.objectContaining({ result: "retry", reason: "the provider could not give the attachment", error: expect.any(ProviderError) })]);
+            expect(await answers("attachment_read")).toHaveLength(0);
+            expect(await answers("attachment_read_refused")).toHaveLength(0);
+
+            const job = await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.READ_ATTACHMENT } });
+
+            expect(job.details).toMatchObject({ signer: "example-signer", requester: "captioning", attachment: { kind: "caption", language: "es" } });
+            expect(await app.get(ReadAttachmentRunner).run(job)).toMatchObject({ result: "succeeded", reason: "read caption/es" });
+            expect(await answerTo("attachment_read", order)).toMatchObject({ content: "WEBVTT\n\nwritten by a person\n" });
+        } finally {
+            reading.mockRestore();
+        }
+    });
+
+    it("ignores a read_attachment that names no attachment, or names it both by its key and by its language", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+
+        await caption(uuid, "es", "es", "manual", "WEBVTT\n\nwritten by a person\n");
+
+        const valid = { ...envelope(uuid), attachment: { kind: "caption", key: "es", language: null, origin: null } };
+
+        send("read_attachment", { ...envelope(uuid), attachment: { kind: "caption" } });
+        send("read_attachment", { ...envelope(uuid), attachment: { kind: "caption", key: "es", language: "es" } });
+        send("read_attachment", { ...envelope(uuid), attachment: { kind: "caption", language: "not a language" } });
+        send("read_attachment", { ...envelope(uuid), attachment: { kind: "caption", language: "es", origin: "imported" } });
+        send("read_attachment", { ...envelope(uuid), attachment: { key: "es" } });
+        send("read_attachment", valid);
+        await done(6);
+
+        expect(await app.get(PrismaService).processQueue.count({ where: { type: ProcessType.READ_ATTACHMENT } })).toBe(1);
+
+        await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
+
+        expect(await answers("attachment_read")).toEqual([expect.objectContaining({ request: valid.request })]);
+        expect(await answers("attachment_read_refused")).toHaveLength(0);
+        expect((await channel.checkQueue(`${queue}-dead-letter-queue`)).messageCount).toBe(0);
     });
 });

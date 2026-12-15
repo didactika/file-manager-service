@@ -1,3 +1,5 @@
+import type { NamedAttachment } from "../attachments/attachments.types";
+
 /** A library named by the provider that holds it and by what identifies it there. */
 export interface LibraryReferenceBody {
     provider: string;
@@ -42,6 +44,14 @@ export interface AttachmentReferenceBody {
     origin: "manual" | "generated";
 }
 
+/** The whole sheet of an attachment, as `attachment_read` carries it beside its content. */
+export interface AttachmentSheetBody extends AttachmentReferenceBody {
+    label: string | null;
+    sha256: string | null;
+    media_type: string;
+    size_bytes: number;
+}
+
 /** The request of an order, as its answer carries it back. */
 export interface OrderRequestBody {
     uuid: string;
@@ -68,6 +78,9 @@ export type ReadGrantRefusalCode = "file_not_found" | "file_not_available" | "no
 /** Why `store_attachment` was refused. */
 export type AttachmentRefusalCode = "manual_exists" | "exists" | "file_not_found" | "invalid_attachment" | "retries_exhausted";
 
+/** Why `read_attachment` was refused. */
+export type AttachmentReadRefusalCode = "attachment_not_found" | "attachment_too_large" | "attachment_not_text" | "file_not_found" | "retries_exhausted";
+
 /** A read grant, as `read_grant_issued` carries it; `url` is sealed for the requester when its key is known. */
 export interface IssuedGrantBody {
     uuid: string;
@@ -91,6 +104,8 @@ export type FileManagerEvent =
     | { name: "attachment_refused"; body: OrderOriginBody & { file: { uuid: string }; attachment: { kind: string; key: string }; failure: OrderFailureBody<AttachmentRefusalCode> } }
     | { name: "read_grant_issued"; body: OrderOriginBody & { file: { uuid: string }; grant: IssuedGrantBody } }
     | { name: "read_grant_refused"; body: OrderOriginBody & { file: { uuid: string }; failure: OrderFailureBody<ReadGrantRefusalCode> } }
+    | { name: "attachment_read"; body: OrderOriginBody & { file: { uuid: string }; attachment: AttachmentSheetBody; content: string } }
+    | { name: "attachment_read_refused"; body: OrderOriginBody & { file: { uuid: string }; attachment: NamedAttachment; failure: OrderFailureBody<AttachmentReadRefusalCode> } }
     | { name: "attachment_removed"; body: { file: FileReferenceBody; attachment: AttachmentReferenceBody } }
     | { name: "library_synchronised"; body: { library: LibraryReferenceBody; task: { uuid: string }; counts: { created: number; updated: number; deleted: number } } }
     | { name: "notification_generated"; body: { notification: { kind: string; severity: "warning" | "error"; details_version: number; details: Record<string, unknown> } } };

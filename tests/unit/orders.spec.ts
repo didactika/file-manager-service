@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import EnvironmentValidator from "../../src/config/environment.validator";
+import AttachmentChoice from "../../src/modules/attachments/attachment-choice";
 import AttachmentReplacePolicy from "../../src/modules/attachments/attachment-replace-policy";
 import RenditionChoice from "../../src/modules/grants/rendition-choice";
 import { OrderAnswers } from "../../src/modules/orders/order-answers";
 import OrderIdentity from "../../src/modules/orders/order-identity";
-import { IssueReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
 
 const ORDER = "3f9a6c1e-2b7d-4e8a-9c05-1d2e3f4a5b6c";
 
@@ -30,6 +31,29 @@ describe("the orders", () => {
         expect(AttachmentReplacePolicy.decide(manual, "generated_only")).toMatchObject({ write: false, reason: "manual_exists" });
         expect(AttachmentReplacePolicy.decide(null, "never")).toEqual({ write: true, conditions: { ifNoneMatch: "*" } });
         expect(AttachmentReplacePolicy.decide(generated, "never")).toMatchObject({ write: false, reason: "exists" });
+    });
+
+    it("chooses the attachment an order names: its key, or its language, the same tag before the same primary subtag, the first by key", () => {
+        const caption = (key: string, language: string | null, origin: "manual" | "generated" = "manual") => ({ kind: "caption", key, language, origin });
+        const stored = [caption("z-es", "es"), caption("b-es-mx", "es-MX"), caption("a-es-ar", "es-AR", "generated"), caption("m-es", "ES", "generated"), caption("pt", "pt-BR"), caption("none", null), { ...caption("a-thumb", "es"), kind: "thumbnail" }];
+        const keyOf = (named: { kind: string; key?: string; language?: string; origin?: "manual" | "generated" }) => AttachmentChoice.of(stored, named)?.key;
+
+        expect(keyOf({ kind: "caption", key: "pt" })).toBe("pt");
+        expect(keyOf({ kind: "caption", key: "PT" })).toBeUndefined();
+        expect(keyOf({ kind: "caption", key: "pt", origin: "generated" })).toBeUndefined();
+        expect(keyOf({ kind: "caption", key: "a-thumb" })).toBeUndefined();
+        expect(keyOf({ kind: "caption", language: "es" })).toBe("m-es");
+        expect(keyOf({ kind: "caption", language: "es", origin: "manual" })).toBe("z-es");
+        expect(keyOf({ kind: "caption", language: "ES-mx" })).toBe("b-es-mx");
+        expect(keyOf({ kind: "caption", language: "es-CL" })).toBe("a-es-ar");
+        expect(keyOf({ kind: "caption", language: "es-CL", origin: "manual" })).toBe("b-es-mx");
+        expect(keyOf({ kind: "caption", language: "pt" })).toBe("pt");
+        expect(keyOf({ kind: "caption", language: "pt-PT", origin: "generated" })).toBeUndefined();
+        expect(keyOf({ kind: "caption", language: "fr" })).toBeUndefined();
+        expect(keyOf({ kind: "thumbnail", language: "es" })).toBe("a-thumb");
+        expect(keyOf({ kind: "transcript", language: "es" })).toBeUndefined();
+        expect(AttachmentChoice.describe({ kind: "caption", key: "es" })).toBe("caption/es");
+        expect(AttachmentChoice.describe({ kind: "caption", language: "es", origin: "manual" })).toBe("caption@es");
     });
 
     it("derives the same version 5 uuid for the same order and purpose, and a different one otherwise", () => {
@@ -61,6 +85,23 @@ describe("the orders", () => {
         expect(StoreAttachmentOrderSchema.safeParse(invalid).success).toBe(false);
         expect(StoreAttachmentAddressSchema.safeParse(invalid).success).toBe(true);
         expect(StoreAttachmentAddressSchema.safeParse({ ...invalid, request: { uuid: "not-a-uuid" } }).success).toBe(false);
+    });
+
+    it("validates read_attachment: a kind and either a key or a language, with an origin or without", () => {
+        const envelope = { uuid: ORDER, fired_at: "2026-12-15T10:00:00Z", request: { uuid: "0b5c7d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e", reference: "captioning-100001" }, requester: "captioning", file: { uuid: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a" } };
+        const valid = (attachment: Record<string, unknown>) => ReadAttachmentOrderSchema.safeParse({ ...envelope, attachment }).success;
+
+        expect(ReadAttachmentOrderSchema.parse({ ...envelope, attachment: { kind: "caption", language: "es", origin: "manual" } }).attachment).toEqual({ kind: "caption", language: "es", origin: "manual" });
+        expect(ReadAttachmentOrderSchema.parse({ ...envelope, attachment: { kind: "caption", key: "caption-es", language: null, origin: null, label: "left out" } }).attachment).toEqual({ kind: "caption", key: "caption-es" });
+        expect(valid({ kind: "caption", language: "pt-BR" })).toBe(true);
+        expect(valid({ kind: "caption", language: "mul", origin: "generated" })).toBe(true);
+        expect(valid({ kind: "caption" })).toBe(false);
+        expect(valid({ kind: "caption", key: "caption-es", language: "es" })).toBe(false);
+        expect(valid({ key: "caption-es" })).toBe(false);
+        expect(valid({ kind: "caption", language: "not a language" })).toBe(false);
+        expect(valid({ kind: "caption", key: "with spaces" })).toBe(false);
+        expect(valid({ kind: "caption", language: "es", origin: "imported" })).toBe(false);
+        expect(ReadAttachmentOrderSchema.safeParse({ ...envelope, requester: "Not A Namespace", attachment: { kind: "caption", language: "es" } }).success).toBe(false);
     });
 
     it("needs the broker and the order queue in the subscriber, and nothing of the providers", () => {

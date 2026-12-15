@@ -8,19 +8,20 @@ import ResilientMqLoggingAdapter from "../events/resilient-mq-logging.adapter";
 import { MessageGuard } from "../events/security/message-guard";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { OrderAnswers } from "./order-answers";
-import { IssueReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
-import type { IssueReadGrantOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
+import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
+import type { IssueReadGrantOrder, ReadAttachmentOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
 import type { OrderJobDetails } from "../../types/queue/process-details.types";
 
 /** The orders the service takes, by name; the type of each is `<EVENT_NAMESPACE>.<name>`. */
-export const ORDER_NAMES = ["issue_read_grant", "store_attachment"] as const;
+export const ORDER_NAMES = ["issue_read_grant", "store_attachment", "read_attachment"] as const;
 
 /** The priority of the job of an order: before the background work, since a service waits for its answer. */
 const ORDER_PRIORITY = 50;
 
 /**
- * Reads the orders `issue_read_grant` and `store_attachment` from
- * `ORDER_QUEUE`, bound to `EVENT_EXCHANGE` with one exact routing key per order.
+ * Reads the orders `issue_read_grant`, `store_attachment` and
+ * `read_attachment` from `ORDER_QUEUE`, bound to `EVENT_EXCHANGE` with one
+ * exact routing key per order.
  *
  * Every order is checked by the {@link MessageGuard}, validated against its
  * schema, stored through the inbox, so that a repeated delivery does nothing
@@ -136,6 +137,12 @@ export class OrderSubscriberService implements OnApplicationShutdown {
                     await this.takeAttachment(event);
                 },
             },
+            {
+                type: `${namespace}.read_attachment`,
+                handler: async (event: EventMessage) => {
+                    await this.queueRead(this.parse(ReadAttachmentOrderSchema, event), event);
+                },
+            },
         ];
     }
 
@@ -198,7 +205,11 @@ export class OrderSubscriberService implements OnApplicationShutdown {
         }, { priority: ORDER_PRIORITY });
     }
 
-    private originOf(order: IssueReadGrantOrder | StoreAttachmentOrder, event: EventMessage): OrderJobDetails {
+    private async queueRead(order: ReadAttachmentOrder, event: EventMessage): Promise<void> {
+        await this.queue.enqueue(ProcessType.READ_ATTACHMENT, { ...this.originOf(order, event), attachment: order.attachment }, { priority: ORDER_PRIORITY });
+    }
+
+    private originOf(order: IssueReadGrantOrder | StoreAttachmentOrder | ReadAttachmentOrder, event: EventMessage): OrderJobDetails {
         return {
             orderUuid: order.uuid,
             request: { uuid: order.request.uuid, reference: order.request.reference ?? null },

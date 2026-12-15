@@ -26,6 +26,9 @@ export class FakeBunny {
 
     public readonly tusUploads: Record<string, string>[] = [];
 
+    /** Whether the pull zones refuse whoever comes without a `Referer`, as a library that blocks direct access does. */
+    public blocksDirectAccess = false;
+
     private server: Server | null = null;
 
     private counter = 0;
@@ -70,11 +73,11 @@ export class FakeBunny {
         const path = decodeURIComponent(url.pathname);
 
         if (path.startsWith("/storage/")) return this.storageApi(request, response, path.slice("/storage/".length), body);
-        if (path.startsWith("/storage-cdn/")) return this.pullZone(response, url, path.slice("/storage-cdn".length), (key) => this.storage.get(`${FAKE_BUNNY.zone}${key}`) ?? null);
+        if (path.startsWith("/storage-cdn/")) return this.pullZone(request, response, url, path.slice("/storage-cdn".length), (key) => this.storage.get(`${FAKE_BUNNY.zone}${key}`) ?? null);
         if (path.startsWith("/stream-api/library/")) return this.streamApi(request, response, url, path.slice("/stream-api/library/".length), body);
         if (path === "/tusupload") return this.tus(request, response);
 
-        return this.pullZone(response, url, path, (key) => this.videoContent(key));
+        return this.pullZone(request, response, url, path, (key) => this.videoContent(key));
     }
 
     /**
@@ -225,14 +228,17 @@ export class FakeBunny {
     }
 
     /**
-     * A pull zone with token authentication.
+     * A pull zone with token authentication, which may refuse direct access.
      *
+     * @param request - The request.
      * @param response - The response.
      * @param url - The address.
      * @param path - The path inside the zone.
      * @param lookup - Finds the content of a path.
      */
-    private pullZone(response: ServerResponse, url: URL, path: string, lookup: (path: string) => Buffer | null): void {
+    private pullZone(request: IncomingMessage, response: ServerResponse, url: URL, path: string, lookup: (path: string) => Buffer | null): void {
+        if (this.blocksDirectAccess && !request.headers.referer) return FakeBunny.send(response, 403, {});
+
         const token = url.searchParams.get("token");
         const expires = url.searchParams.get("expires");
 

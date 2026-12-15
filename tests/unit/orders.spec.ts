@@ -20,6 +20,14 @@ describe("the orders", () => {
         expect(RenditionChoice.lightestWithAudio([video("240p", 50, false)])).toBeUndefined();
     });
 
+    it("prefers a rendition derived from the original, even of unknown size, and the lowest one", () => {
+        const original = { key: "original", kind: "original" as const, hasAudio: true, hasVideo: true, sizeBytes: 944_211_230 };
+        const fallback = (height: number) => ({ key: `play_${height}p`, kind: "video" as const, hasAudio: true, hasVideo: true, sizeBytes: null });
+
+        expect(RenditionChoice.lightestWithAudio([original, fallback(720), fallback(360), fallback(240), fallback(1080)])?.key).toBe("play_240p");
+        expect(RenditionChoice.lightestWithAudio([original])?.key).toBe("original");
+    });
+
     it("turns replace into write conditions or a refusal", () => {
         const generated = { origin: "generated" as const, sha256: "a".repeat(64) };
         const manual = { origin: "manual" as const, sha256: "b".repeat(64) };

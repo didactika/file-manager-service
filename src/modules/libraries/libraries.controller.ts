@@ -8,7 +8,7 @@ import type { HalPage } from "../../types/http/hal.types";
 import type { RequestLike } from "../../types/http/problem.types";
 
 /**
- * `/v1/providers` and `/v1/libraries`: the provider modules and the libraries.
+ * `/v1/libraries`: the libraries, each known by its key.
  */
 @Controller("v1")
 export class LibrariesController {
@@ -16,17 +16,6 @@ export class LibrariesController {
         private readonly libraries: LibrariesService,
         private readonly hal: HalPages,
     ) {}
-
-    /**
-     * The provider modules of this deployment.
-     *
-     * @returns The modules.
-     */
-    @Get("providers")
-    @RequireScope("files:read")
-    public providers(): { items: Record<string, unknown>[] } {
-        return { items: this.libraries.listProviders() };
-    }
 
     /**
      * One page of the libraries the caller may see.
@@ -62,7 +51,7 @@ export class LibrariesController {
      * Reads a library.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @returns The library.
      */
     @Get("libraries/:library")
@@ -75,7 +64,7 @@ export class LibrariesController {
      * Changes a library.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param body - The changes.
      * @returns The library.
      */
@@ -89,7 +78,7 @@ export class LibrariesController {
      * Removes a library from the service; its content stays at the provider.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      */
     @Delete("libraries/:library")
     @HttpCode(204)
@@ -102,7 +91,7 @@ export class LibrariesController {
      * Sets or rotates the credentials of a library.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param body - The credentials.
      * @returns What can be known about them.
      */
@@ -116,7 +105,7 @@ export class LibrariesController {
      * Asks for a synchronisation of a library with its provider.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @returns The task.
      */
     @Post("libraries/:library/sync")

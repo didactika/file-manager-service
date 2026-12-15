@@ -49,7 +49,7 @@ Tres lugares responden a la mayoría de las preguntas:
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
 | `422 provider_not_available` | El módulo no está en `PROVIDERS` | Actívelo y reinicie la API y el `worker` |
-| `400 … settings.<name>` | Un ajuste es desconocido o de un tipo incorrecto | Véase [Proveedores](page:reference/providers) |
+| `400 … <block>.<name>`, como `s3.region` | Un ajuste del bloque del proveedor es desconocido o de un tipo incorrecto | Véase [Proveedores](page:reference/providers) |
 | `502 provider_error` al fijar las credenciales | El proveedor las rechazó o no respondió | Compruebe los valores, la región o el endpoint, y la red entre el servicio y el proveedor |
 | `422 secret_not_found` o `secret_store_not_configured` | Una referencia a un secreto que no está montado | Monte el archivo en el `SECRETS_DIR` de la API y del `worker` |
 | Todas las llamadas a una biblioteca responden `500` tras cambiar la clave maestra | Las credenciales escritas con la clave antigua ya no se pueden descifrar | Vuelva a poner la clave antigua, o fije de nuevo las credenciales de cada biblioteca |
@@ -107,7 +107,7 @@ Tres lugares responden a la mayoría de las preguntas:
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
 | Los avisos responden `401 invalid_signature` | No hay `webhook_secret`, Bunny tiene otro distinto, llega otra cabecera, o un proxy cambió el cuerpo | Véase [Recibir avisos de los proveedores](page:guides/receive-provider-notices) |
-| Los avisos responden `404` | El identificador externo de la dirección no es el de la biblioteca | Use `/v1/providers/bunny-stream/webhooks/<external_id>` |
+| Los avisos responden `404` | La dirección no termina en la `key` de una biblioteca de Bunny Stream | Use `/v1/providers/bunny-stream/webhooks/<key>` |
 | Los avisos llegan pero nada cambia | El vídeo no es un archivo que el servicio conozca, o el archivo se borró | Una sincronización adopta los vídeos desconocidos |
 
 ## Mensajes

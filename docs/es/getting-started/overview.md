@@ -6,13 +6,13 @@ order: 10
 
 El servicio gestor de archivos es una sola API HTTP para crear, organizar, leer, compartir y borrar archivos en un proveedor de almacenamiento. Una aplicación habla con el servicio; el servicio habla con el proveedor. La aplicación nunca maneja las credenciales del proveedor, nunca usa la biblioteca de software propia del proveedor y, en la mayoría de los casos, nunca envía el contenido a través de sus propios servidores.
 
-El servicio guarda un registro de cada archivo: su `uuid`, nombre, carpeta, idiomas, metadatos y estado. Ese registro es lo que hace que el listado, el filtrado y las reglas de acceso sean iguales con todos los proveedores. El contenido en sí siempre se queda en el proveedor.
+El servicio guarda un registro de cada archivo: su `uuid`, nombre, carpeta, metadatos y estado. Ese registro es lo que hace que el listado, el filtrado y las reglas de acceso sean iguales con todos los proveedores. El contenido en sí siempre se queda en el proveedor.
 
 ## Qué recibe y qué devuelve
 
 | Usted da | Usted obtiene |
 |---|---|
-| Una *biblioteca*: un contenedor de archivos en un proveedor, como un bucket o una biblioteca de vídeos, y sus credenciales | Una biblioteca llamada `<provider>:<external_id>`, como `s3:media-example`, que se puede usar en todas las rutas. Las credenciales se guardan cifradas y nunca se devuelven |
+| Una *biblioteca*: un contenedor de archivos en un proveedor, como un bucket o una biblioteca de vídeos, y sus credenciales | Una biblioteca conocida por su propia `key`, como `media` o `course-videos`, que se puede usar en todas las rutas sea cual sea su proveedor. Las credenciales se guardan cifradas y nunca se devuelven |
 | El nombre y el tipo de medio de un archivo nuevo | El registro del archivo, en el estado `pending`, y un *permiso de subida*: adónde y cómo enviar el contenido, válido durante `UPLOAD_GRANT_SECONDS` |
 | El contenido, enviado como indica el permiso de subida | El archivo pasa a `available` y se publica el evento `file_available` |
 | O una dirección HTTPS desde la que copiar el contenido | El propio proveedor copia el contenido, en el caso de los proveedores que pueden hacerlo |
@@ -74,8 +74,8 @@ El servicio está escrito en TypeScript con NestJS. Es una sola imagen de conten
 | Proveedor | Un servicio de almacenamiento que guarda el contenido: un disco, un almacén de objetos, un servidor WebDAV, un servicio de vídeo |
 | Módulo de proveedor | La parte del servicio que habla con un proveedor. Cada módulo declara sus *capacidades* |
 | Capacidad | Algo que un módulo de proveedor puede hacer, como `direct_upload` o `signed_urls`. Una operación que el módulo de una biblioteca no puede hacer responde `501` |
-| Biblioteca | Un contenedor de archivos en un proveedor, registrado en el servicio y llamado `<provider>:<external_id>` |
-| Id externo | El identificador que el proveedor da a la biblioteca: el nombre de un bucket, un contenedor, el número de una biblioteca de vídeos, un directorio |
+| Biblioteca | Un contenedor de archivos en un proveedor, registrado en el servicio y conocido por su `key`, un nombre corto que se elige al registrarlo y no cambia nunca |
+| Bloque del proveedor | Lo que es del proveedor en una biblioteca y en un archivo, con el nombre del proveedor y con sus palabras: `s3` con `bucket` y `key`, `bunny_stream` con `library_id` y `video_id`. Dice dónde está la biblioteca o el archivo en el proveedor, y los ajustes del módulo |
 | Credencial | Un secreto que pide un proveedor, como una clave de acceso. Se escribe a través de la API y nunca se devuelve |
 | Clave maestra | 32 bytes aleatorios, guardados en un archivo fuera de la base de datos, que cifran las credenciales |
 | Referencia a un secreto | Una credencial escrita como `secret:<name>`: el nombre de un archivo de `SECRETS_DIR`, que se lee cuando se usa |

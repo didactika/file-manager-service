@@ -7,6 +7,7 @@ top to bottom direction
 entity "library" as library {
   * id : bigint <<PK>>
   --
+  * key : varchar(63) <<unique>>
   * provider : varchar(40)
   * external_id : varchar(255)
   * name : varchar(255)
@@ -45,7 +46,6 @@ entity "file" as file {
   * media_type : varchar(255)
   size_bytes : bigint
   duration_seconds : float
-  languages : text[]
   * status : pending | available
   sha256 : char(64)
   * provider_ref : varchar(1024)

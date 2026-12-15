@@ -36,20 +36,20 @@ Una biblioteca es un lugar donde un proveedor guarda archivos: un bucket, un con
 
 ## Precondiciones
 
-- El operador llama con una clave de servicio o un token que tiene el alcance `libraries:admin` y puede ver la biblioteca `<provider>:<external_id>`.
+- El operador llama con una clave de servicio o un token que tiene el alcance `libraries:admin` y puede ver la biblioteca por su `key`.
 - El módulo del proveedor está activado en `PROVIDERS`.
 
 ## Postcondiciones
 
-- Éxito: la biblioteca existe una sola vez por proveedor e identificador externo; sus credenciales se guardan, cifradas o como referencias, solo después de que el proveedor las aceptara; `library_registered`, `library_updated` o `library_removed` queda en la bandeja de salida con el cambio, y la acción queda en el registro de auditoría.
+- Éxito: la biblioteca existe una sola vez por proveedor y lugar en el proveedor, con una `key` que no tiene ninguna otra biblioteca; sus credenciales se guardan, cifradas o como referencias, solo después de que el proveedor las aceptara; `library_registered`, `library_updated` o `library_removed` queda en la bandeja de salida con el cambio, y la acción queda en el registro de auditoría.
 - Fallo: no se guarda nada; las credenciales que el proveedor rechazó no se guardan nunca.
 
 ## Flujo principal
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Lista los módulos de proveedor del despliegue (`GET /v1/providers`). | Responde cada módulo con sus capacidades y los nombres de las credenciales que pide. |
-| 2 | Registra la biblioteca con su proveedor, identificador externo, nombre y ajustes (`POST /v1/libraries`). | Comprueba los ajustes contra el módulo y rechaza una biblioteca que ya está registrada. |
+| 1 | Lista los módulos de proveedor del despliegue (`GET /v1/providers`). | Responde cada módulo con sus capacidades, el nombre y el esquema de su bloque y los nombres de las credenciales que pide. |
+| 2 | Registra la biblioteca con su proveedor, su nombre, si quiere su `key`, y el bloque del proveedor, que dice dónde está la biblioteca en el proveedor y sus ajustes (`POST /v1/libraries`). | Comprueba los ajustes contra el módulo, rechaza una biblioteca que ya está registrada y, sin `key`, toma la primera libre que da el nombre. |
 | 3 |  | Si el módulo no necesita credenciales, abre la biblioteca en el proveedor en ese momento. |
 | 4 |  | Guarda la biblioteca y escribe `library_registered` en una transacción, y responde `201`. |
 | 5 | Fija las credenciales, como valores o como referencias `secret:<name>` al directorio de secretos (`PUT /v1/libraries/{library}/credentials`). | Comprueba que cada nombre es conocido y que cada uno obligatorio está fijado, resuelve las referencias y abre la biblioteca en el proveedor con ellas. |
@@ -61,12 +61,13 @@ Una biblioteca es un lugar donde un proveedor guarda archivos: un bucket, un con
 | --- | --- | --- | --- | --- |
 | A1 | 2 | El módulo del proveedor no existe o no está activado. | Responde `422 provider_not_available`. | Fin |
 | A2 | 2 | La biblioteca ya está registrada. | Responde `409 library_exists`. | Fin |
-| A3 | 2 | Un ajuste no es válido para el módulo. | Responde `400 invalid_request` nombrando el ajuste. | Paso 2 |
+| A3 | 2 | Un ajuste no es válido para el módulo, o el cuerpo contiene un campo que no tiene, como el bloque de otro proveedor. | Responde `400 invalid_request` nombrándolo. | Paso 2 |
 | A4 | 5 | Un nombre de credencial es desconocido, o falta uno obligatorio que nunca se fijó. | Responde `400 invalid_request` con los nombres. | Paso 5 |
 | A5 | 3, 5 | El proveedor rechaza la biblioteca o las credenciales. | Responde el error del módulo (`422 library_not_found_at_provider` o `502 provider_error`); no se guarda nada. | Paso 5 |
-| A6 | 2 | El operador cambia el nombre o los ajustes (`PATCH /v1/libraries/{library}`). | Los guarda; escribe `library_updated` cuando cambió el nombre. | Fin |
+| A6 | 2 | El operador cambia el nombre o los ajustes del bloque del proveedor (`PATCH /v1/libraries/{library}`). | Los guarda; escribe `library_updated` cuando cambió el nombre. Un bloque que nombra otro lugar del proveedor responde `422 library_place_fixed`. | Fin |
 | A7 | 2 | El operador elimina la biblioteca (`DELETE /v1/libraries/{library}`). | La borra con sus credenciales, archivos, carpetas y lo que cuelga de ellos, escribe `library_removed` y responde `204`; el contenido sigue en el proveedor. | Fin |
 | A8 | cualquiera | La identidad no puede ver la biblioteca. | Responde `404`, como si no existiera. | Fin |
+| A9 | 2 | Otra biblioteca tiene la `key` indicada. | Responde `409 library_key_taken`. | Paso 2 |
 
 ## Reglas de negocio
 

@@ -4,7 +4,7 @@
  *
  *     BENCH_BASE_URL=http://127.0.0.1:3000 BENCH_KEY=fmk_… node tools/bench.mjs
  *
- * It registers its own library on the local disk provider (`local:bench-<time>`) and
+ * It registers its own library on the local disk provider, with the key `bench-<time>`, and
  * leaves it behind, so run it against a test deployment.
  */
 import { performance } from "node:perf_hooks";
@@ -18,7 +18,7 @@ const uploadMiB = Number(process.env.BENCH_UPLOAD_MIB ?? 256);
 if (!key) throw new Error("BENCH_KEY is required");
 
 const headers = { authorization: `Bearer ${key}`, "content-type": "application/json" };
-const library = `local:bench-${Date.now()}`;
+const library = `bench-${Date.now()}`;
 
 const call = async (method, path, body, extra = {}) => {
     const response = await fetch(`${base}${path}`, { method, headers: { ...headers, ...extra }, body: body === undefined ? undefined : typeof body === "string" || body instanceof Uint8Array || body instanceof ReadableStream ? body : JSON.stringify(body), duplex: "half", redirect: "manual" });
@@ -55,7 +55,7 @@ const timed = async (count, limit, task) => {
 
 const results = {};
 
-await call("POST", "/v1/libraries", { provider: "local", external_id: library.slice(6), name: "Benchmark" });
+await call("POST", "/v1/libraries", { key: library, provider: "local", name: "Benchmark", local: { directory: library } });
 
 const uuids = [];
 

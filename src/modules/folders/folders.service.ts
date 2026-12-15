@@ -21,12 +21,12 @@ export class FoldersService {
      * The folders of a library, with how many files each holds directly.
      *
      * @param identity - The caller.
-     * @param libraryName - `<provider>:<external_id>`.
+     * @param libraryKey - The key of the library.
      * @param parent - When given, only the folders directly inside this one.
      * @returns The folders, by path.
      */
-    public async list(identity: Identity, libraryName: string, parent?: string): Promise<{ path: string; files: number }[]> {
-        const library = await this.resolver.find(identity, libraryName);
+    public async list(identity: Identity, libraryKey: string, parent?: string): Promise<{ path: string; files: number }[]> {
+        const library = await this.resolver.find(identity, libraryKey);
         const [folders, counts] = await Promise.all([
             this.prisma.folder.findMany({ where: { libraryId: library.id }, select: { path: true } }),
             this.prisma.file.groupBy({ by: ["folder"], where: { libraryId: library.id, folder: { not: null } }, _count: { _all: true } }),
@@ -46,16 +46,16 @@ export class FoldersService {
      * Creates a folder; creating one that exists is not an error.
      *
      * @param identity - The caller.
-     * @param libraryName - `<provider>:<external_id>`.
+     * @param libraryKey - The key of the library.
      * @param path - The path.
      * @returns The folder.
      */
-    public async create(identity: Identity, libraryName: string, path: string): Promise<{ path: string; files: number }> {
-        const library = await this.resolver.find(identity, libraryName);
+    public async create(identity: Identity, libraryKey: string, path: string): Promise<{ path: string; files: number }> {
+        const library = await this.resolver.find(identity, libraryKey);
 
         await this.prisma.folder.createMany({ data: [{ libraryId: library.id, path }], skipDuplicates: true });
 
-        this.audit.record({ subject: identity.subject, action: "create_folder", target: libraryName, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "create_folder", target: libraryKey, result: "ok" });
 
         return { path, files: await this.prisma.file.count({ where: { libraryId: library.id, folder: path } }) };
     }
@@ -64,12 +64,12 @@ export class FoldersService {
      * Deletes an empty folder.
      *
      * @param identity - The caller.
-     * @param libraryName - `<provider>:<external_id>`.
+     * @param libraryKey - The key of the library.
      * @param path - The path.
      * @throws ProblemError 409 when it still holds files.
      */
-    public async delete(identity: Identity, libraryName: string, path: string): Promise<void> {
-        const library = await this.resolver.find(identity, libraryName);
+    public async delete(identity: Identity, libraryKey: string, path: string): Promise<void> {
+        const library = await this.resolver.find(identity, libraryKey);
         const inside = await this.prisma.file.count({ where: { libraryId: library.id, OR: [{ folder: path }, { folder: { startsWith: `${path}/` } }] } });
 
         if (inside > 0) throw ProblemError.conflict("folder_not_empty", "The folder still holds files.");
@@ -78,6 +78,6 @@ export class FoldersService {
 
         if (deleted.count === 0) throw ProblemError.notFound("Folder");
 
-        this.audit.record({ subject: identity.subject, action: "delete_folder", target: libraryName, result: "ok" });
+        this.audit.record({ subject: identity.subject, action: "delete_folder", target: libraryKey, result: "ok" });
     }
 }

@@ -36,9 +36,9 @@ Analysis: [README](../../../analysis/use-cases/manageFiles/README.md)
 
 | Operation | Input | Output | Errors |
 | --- | --- | --- | --- |
-| `GET /v1/libraries/{library}/files` | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` | `200` HAL: `data`, `pagination`, `_links` | `400`, `404` |
+| `GET /v1/libraries/{library}/files` | `folder`, `status`, `media_type`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` | `200` HAL: `data`, `pagination`, `_links` | `400`, `404` |
 | `GET /v1/files/{uuid}`, `POST /v1/files/batch/get` | `uuid`, or up to 500 `uuids`; `include` | `200` with the file, or `items` and `not_found` | `400`, `404` |
-| `PATCH /v1/files/{uuid}` | `name`, `folder`, `languages`, `metadata` | `200` with the file | `400`, `404` |
+| `PATCH /v1/files/{uuid}` | `name`, `folder`, `metadata` | `200` with the file | `400`, `404` |
 | `DELETE /v1/files/{uuid}` | none | `204` | `404`, `502 provider_error` |
 | `POST /v1/files/{uuid}/refresh` | none | `200` with the file | `404`, `502` |
 | `POST /v1/files/batch/update`, `POST /v1/files/batch/delete` | up to 10,000 `items` or `uuids` | `200` with `results`, or `202` with a task | `400` |

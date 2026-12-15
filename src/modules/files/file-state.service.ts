@@ -53,7 +53,7 @@ export class FileStateService {
 
         if (state.durationSeconds !== undefined && state.durationSeconds !== null && state.durationSeconds !== file.durationSeconds) {
             changes.durationSeconds = state.durationSeconds;
-            eventChanges.duration_seconds = state.durationSeconds;
+            eventChanges.media = { duration_seconds: state.durationSeconds };
         }
 
         if (state.sha256 && state.sha256 !== file.sha256) changes.sha256 = state.sha256;

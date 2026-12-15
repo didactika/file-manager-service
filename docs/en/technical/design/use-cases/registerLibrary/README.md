@@ -20,7 +20,11 @@ Analysis: [README](../../../analysis/use-cases/registerLibrary/README.md)
 | Design element | Kind | Code target |
 | --- | --- | --- |
 | `LibrariesController` | controller | `src/modules/libraries/libraries.controller.ts` |
-| `LibrariesService.listProviders`, `register`, `update`, `remove`, `setCredentials` | service | `src/modules/libraries/libraries.service.ts` |
+| `LibrariesService.register`, `create`, `update`, `remove`, `setCredentials` | service | `src/modules/libraries/libraries.service.ts` |
+| `LibraryKey.fromName`, `candidates` | utility | `src/modules/libraries/library-key.ts` |
+| `ProvidersController` | controller | `src/modules/providers/providers.controller.ts` |
+| `ProviderCatalogue.all`, `one` | service | `src/modules/providers/core/provider-catalogue.ts` |
+| `ProviderBlock.read`, `place`, `settings`, `ofLibrary` | utility | `src/modules/providers/core/provider-block.ts` |
 | `ProviderRegistry.get` | service | `src/modules/providers/core/provider-registry.ts` |
 | `StorageProvider.verifyLibrary` | provider module | `src/modules/providers/core/storage-provider.ts` |
 | `SecretStore.encrypt`, `resolve` | service | `src/modules/secrets/secret-store.service.ts` |
@@ -36,9 +40,9 @@ Analysis: [README](../../../analysis/use-cases/registerLibrary/README.md)
 
 | Operation | Input | Output | Errors |
 | --- | --- | --- | --- |
-| `GET /v1/providers` | none | `200` with each module, its capabilities and credentials | `401`, `403` |
-| `POST /v1/libraries` | `provider`, `external_id`, `name`, `settings` | `201` with the library | `400`, `409 library_exists`, `422 provider_not_available`, `502 provider_error` |
-| `PATCH /v1/libraries/{library}` | `name`, `settings` | `200` with the library | `400`, `404` |
+| `GET /v1/providers`, `GET /v1/providers/{provider}` | none | `200` with each module: its block, its capabilities, the schema of the block of a library and its credentials | `401`, `403`, `404` for an unknown module |
+| `POST /v1/libraries` | `key` (optional), `provider`, `name` and the block of the provider (`s3`, `bunny_stream`…) with where the library is and its settings | `201` with the library | `400`, `409 library_exists`, `409 library_key_taken`, `422 provider_not_available`, `502 provider_error` |
+| `PATCH /v1/libraries/{library}` | `name`, the block of the provider | `200` with the library | `400`, `404`, `422 library_place_fixed` |
 | `DELETE /v1/libraries/{library}` | none | `204` | `404` |
 | `PUT /v1/libraries/{library}/credentials` | `credentials` by name: a value or `secret:<name>` | `200` with `fields` (name, source, `set_at`, `last4`) | `400`, `404`, `422`, `502 provider_error` |
 | Events `library_registered`, `library_updated`, `library_removed` | the change | one row in the outbox | none |

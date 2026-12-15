@@ -10,7 +10,7 @@ import EventCrypto from "./modules/events/security/event-crypto";
  * and the entry to add to `AUTH_KEYS_FILE`, which holds only its Argon2id
  * fingerprint. Nothing is written anywhere.
  *
- *     node dist/main.keys.js --id ingest --scopes files:read,files:write --libraries s3:media [--expires 2027-12-31T00:00:00Z]
+ *     node dist/main.keys.js --id ingest --scopes files:read,files:write --libraries media [--expires 2027-12-31T00:00:00Z]
  *
  * With `--event-keys`, creates instead the keys of the messages of the
  * service: an Ed25519 key to sign what it publishes and an X25519 key to open

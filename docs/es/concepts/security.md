@@ -17,7 +17,7 @@ Una *clave de servicio* es una credencial aleatoria que crea el operador con el 
 | Propiedad | Detalle |
 |---|---|
 | Almacenamiento | El archivo de claves (`AUTH_KEYS_FILE`) solo contiene una huella Argon2id de cada secreto, nunca la clave |
-| Entrada | `id`, `hash`, `scopes`, `libraries` (`"*"` o una lista de nombres de bibliotecas) y, opcionalmente, `expires_at` y `disabled: true` |
+| Entrada | `id`, `hash`, `scopes`, `libraries` (`"*"` o una lista con las `key` de las bibliotecas) y, opcionalmente, `expires_at` y `disabled: true` |
 | Comprobación | El `id` indica qué entrada hay que comprobar, así que una clave cuesta una sola comprobación, no una por entrada. Comprobar una huella Argon2id tarda decenas de milisegundos a propósito, lo que hace lento adivinarla |
 | Memoria | Una clave que ha pasado la comprobación se recuerda durante un minuto por el SHA-256 de la clave entera, para que un cliente con mucha actividad no pague la comprobación en cada llamada |
 | Cambios | El archivo se vuelve a leer cuando cambia, como mucho una vez cada `AUTH_KEYS_RELOAD_SECONDS` (30 segundos); volver a leerlo también olvida las claves recordadas. Las claves se añaden, se rotan y se revocan sin reiniciar |
@@ -52,7 +52,7 @@ Una credencial sin el ámbito de una ruta recibe `403 insufficient_scope`, y `de
 
 ## Quién ve qué
 
-Cada identidad tiene una lista de bibliotecas: `"*"` para todas, o nombres como `s3:media-example`.
+Cada identidad tiene una lista de bibliotecas: `"*"` para todas, o las `key` de algunas, como `media` y `course-videos`.
 
 - Una biblioteca que no está en la lista responde `404`, como si no existiera, para que nadie averigüe preguntando qué bibliotecas existen. Lo mismo ocurre con sus archivos, adjuntos, carpetas y permisos.
 - Los listados de bibliotecas solo muestran las bibliotecas de la lista; los lotes informan de los archivos de otras bibliotecas como `not_found`.
@@ -86,10 +86,10 @@ Toda llamada rechazada por falta de credencial o de ámbito se escribe en el reg
 |---|---|
 | Cada cuerpo y cada consulta se validan contra su esquema; los campos que no están en el contrato se rechazan | `400 invalid_request`, con el primer problema en `detail` |
 | Cada `uuid` de una ruta es un uuid | `400 invalid_request` |
-| Una biblioteca se escribe `<provider>:<external_id>`; un id externo no tiene espacios ni barras | `400 invalid_request` |
-| Los ajustes de una biblioteca siguen el esquema de su módulo; los ajustes desconocidos se rechazan | `400 invalid_request` |
+| La `key` de una biblioteca tiene de 2 a 63 letras minúsculas, cifras y guiones; el lugar donde está la biblioteca en su proveedor no tiene espacios ni barras | `400 invalid_request` |
+| El bloque del proveedor de una biblioteca sigue el esquema de su módulo; los ajustes desconocidos, y el bloque de otro proveedor, se rechazan | `400 invalid_request` |
 | Las carpetas son rutas relativas sin partes vacías, `.` o `..` y sin caracteres de control | `400 invalid_request` |
-| Los idiomas son etiquetas BCP 47 sin repeticiones, como máximo 16; los metadatos, como máximo 64 pares y 4 KiB | `400 invalid_request` |
+| Los metadatos son como máximo 64 pares y 4 KiB; el idioma de un adjunto es una etiqueta BCP 47 | `400 invalid_request` |
 | El directorio de una biblioteca local y cada clave se quedan dentro de `LOCAL_STORAGE_ROOT` | `400 invalid_request` |
 | Una `source_url` es HTTPS, no tiene usuario ni contraseña, se resuelve solo a direcciones públicas y, con `SOURCE_URL_ALLOWED_HOSTS`, a uno de esos hosts | `422` con `source_url_invalid`, `source_url_not_https`, `source_url_unresolvable` o `source_host_not_allowed` |
 | Un cuerpo JSON ocupa como máximo `BODY_LIMIT_BYTES` (16 MiB) | `413` |

@@ -28,12 +28,12 @@ export interface BunnyAccountStorageZone {
     readonly PullZones?: readonly { readonly Id: number; readonly Name: string }[];
 }
 
-/** A video library of the account, as `GET /v1/bunny/video-libraries` lists it. */
+/** A video library of the account, as `GET /v1/providers/bunny-stream/video-libraries` lists it. */
 export interface BunnyVideoLibrarySummary {
-    /** Its Bunny library id, the `external_id` of its library here. */
+    /** Its Bunny library id, `bunny_stream.library_id` of its library here. */
     readonly id: string;
     /** Its name at Bunny. */
     readonly name: string;
-    /** `bunny-stream:<id>` when it is registered here; null when it is not. */
+    /** The key of its library here when it is registered; null when it is not. */
     readonly library: string | null;
 }

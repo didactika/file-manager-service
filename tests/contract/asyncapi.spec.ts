@@ -79,21 +79,21 @@ describe("the AsyncAPI contract", () => {
             return response.body ? JSON.parse(response.body) as Json : {};
         };
 
-        await call("POST", "/v1/libraries", { provider: "local", external_id: "events", name: "Events" });
-        await call("PATCH", "/v1/libraries/local:events", { name: "Events renamed" });
+        await call("POST", "/v1/libraries", { key: "events", provider: "local", name: "Events", local: { directory: "events" } });
+        await call("PATCH", "/v1/libraries/events", { name: "Events renamed" });
 
-        const created = await call("POST", "/v1/libraries/local:events/files", { name: "a.mp4", media_type: "video/mp4", languages: ["es"], metadata: { unit: "01" } });
+        const created = await call("POST", "/v1/libraries/events/files", { name: "a.mp4", media_type: "video/mp4", metadata: { unit: "01" } });
         const uuid = (created.file as { uuid: string }).uuid;
 
         await call("PUT", new URL((created.upload as { url: string }).url).pathname, Buffer.from("content"), { "content-type": "video/mp4" });
-        await call("PATCH", `/v1/files/${uuid}`, { languages: ["es", "en"] });
+        await call("PATCH", `/v1/files/${uuid}`, { metadata: { unit: "02" } });
         await call("PUT", `/v1/files/${uuid}/attachments/caption/es`, { media_type: "text/vtt", language: "es", origin: "generated", content: "WEBVTT\n" });
         await call("DELETE", `/v1/files/${uuid}/attachments/caption/es`);
         const outside = path.join(process.env.LOCAL_STORAGE_ROOT!, "events", "handbooks", "handbook.pdf");
 
         mkdirSync(path.dirname(outside), { recursive: true });
         writeFileSync(outside, "handbook");
-        await call("POST", "/v1/libraries/local:events/sync");
+        await call("POST", "/v1/libraries/events/sync");
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
 
         const queue = app.get(ProcessQueueService);
@@ -112,7 +112,7 @@ describe("the AsyncAPI contract", () => {
         const job = await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.PROCESSING, details: { fileUuid: uuid, since: new Date().toISOString() } } });
 
         await (app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> }).saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 6, details: job.details });
-        await call("DELETE", "/v1/libraries/local:events");
+        await call("DELETE", "/v1/libraries/events");
 
         const events = await outboxEvents(app);
         const problems = events.flatMap((event) => {

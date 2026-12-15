@@ -17,7 +17,7 @@ A *service key* is a random credential created by the operator with the `keys` c
 | Property | Detail |
 |---|---|
 | Storage | The keys file (`AUTH_KEYS_FILE`) holds only an Argon2id fingerprint of each secret, never the key |
-| Entry | `id`, `hash`, `scopes`, `libraries` (`"*"` or a list of library names), and optionally `expires_at` and `disabled: true` |
+| Entry | `id`, `hash`, `scopes`, `libraries` (`"*"` or a list of the `key`s of libraries), and optionally `expires_at` and `disabled: true` |
 | Checking | The `id` says which entry to check, so a key costs one check, not one per entry. Checking an Argon2id fingerprint takes tens of milliseconds on purpose, which makes guessing slow |
 | Memory | A key that passed is remembered for one minute by the SHA-256 of the whole key, so that a busy client does not pay the check on every call |
 | Changes | The file is read again when it changes, at most once every `AUTH_KEYS_RELOAD_SECONDS` (30 seconds); reading it again also forgets the keys remembered. Keys are added, rotated and revoked without a restart |
@@ -52,7 +52,7 @@ A credential without the scope of a route gets `403 insufficient_scope`, and `de
 
 ## Who sees what
 
-Every identity has a list of libraries: `"*"` for all of them, or names such as `s3:media-example`.
+Every identity has a list of libraries: `"*"` for all of them, or the keys of some, such as `media` and `course-videos`.
 
 - A library outside the list answers `404`, as if it did not exist, so that nobody learns which libraries exist by asking. So do its files, attachments, folders and grants.
 - Lists of libraries show only the libraries of the list; batches report the files of other libraries as `not_found`.
@@ -86,10 +86,10 @@ Every call refused for lack of a credential or a scope is written to the audit l
 |---|---|
 | Every body and query is validated against its schema; fields that are not in the contract are refused | `400 invalid_request`, with the first problem in `detail` |
 | Every `uuid` in a path is a uuid | `400 invalid_request` |
-| A library is written `<provider>:<external_id>`; an external id has no spaces or slashes | `400 invalid_request` |
-| Settings of a library follow the schema of its module; unknown settings are refused | `400 invalid_request` |
+| The key of a library has 2 to 63 lower-case letters, digits and hyphens; where the library is at its provider has no spaces or slashes | `400 invalid_request` |
+| The block of the provider of a library follows the schema of its module; unknown settings, and the block of another provider, are refused | `400 invalid_request` |
 | Folders are relative paths without empty, `.` or `..` parts and without control characters | `400 invalid_request` |
-| Languages are BCP 47 tags without repeats, at most 16; metadata at most 64 pairs and 4 KiB | `400 invalid_request` |
+| Metadata are at most 64 pairs and 4 KiB; the language of an attachment is a BCP 47 tag | `400 invalid_request` |
 | A local library's directory and every key stay inside `LOCAL_STORAGE_ROOT` | `400 invalid_request` |
 | A `source_url` is HTTPS, has no user or password, resolves only to public addresses and, with `SOURCE_URL_ALLOWED_HOSTS`, to one of those hosts | `422` with `source_url_invalid`, `source_url_not_https`, `source_url_unresolvable` or `source_host_not_allowed` |
 | A JSON body is at most `BODY_LIMIT_BYTES` (16 MiB) | `413` |

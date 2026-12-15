@@ -81,9 +81,9 @@ The database has three schemas. Only `_prisma_migrations` lives in `public`. Tim
 
 | Table | Keeps | Kept |
 | --- | --- | --- |
-| `library` | Each library: provider, external id (unique together), name and settings | Until removed |
+| `library` | Each library: its `key` (unique), provider and external id (unique together), name and settings | Until removed |
 | `library_credential` | One row per credential: its name, `value` (encrypted with AES-256-GCM) or `reference`, the last four characters of a long value and when it was set | Until the library is removed; a credential is replaced, never removed alone |
-| `file` | The record of each file: `uuid`, folder, name, media type, size, duration, languages, status (`pending`, `available`), fingerprint, the reference at the provider (unique within the library), metadata and when a synchronisation last saw it | Until deleted |
+| `file` | The record of each file: `uuid`, folder, name, media type, size, duration, status (`pending`, `available`), fingerprint, the reference at the provider (unique within the library), metadata and when a synchronisation last saw it | Until deleted |
 | `folder` | Folders, by path (unique within the library) | Until deleted |
 | `attachment` | The sheet of each attachment: kind and key (unique within the file), label, language, origin, fingerprint, media type, size and the reference at the provider | Until deleted, or with its file |
 | `upload` | Pending uploads: protocol, the SHA-256 of the token of an upload through the service, and expiry | Until the upload ends, or until retention finds it expired |

@@ -10,6 +10,7 @@ import type {
     ObjectContent,
     ObjectState,
     ProviderNotice,
+    ProviderTerms,
     Rendition,
     ReservedObject,
     UploadGrant,
@@ -24,11 +25,14 @@ import type {
  * turns that into a 501 with the reason.
  */
 export abstract class StorageProvider {
-    /** Name of the module, as used in the libraries (`<provider>:<external_id>`). */
+    /** Name of the module, as a library names its provider. */
     public abstract readonly name: string;
 
     /** Name for people. */
     public abstract readonly title: string;
+
+    /** The provider's own words for its block, its libraries and its files. */
+    public abstract readonly terms: ProviderTerms;
 
     /** What the module can do. */
     public abstract readonly capabilities: ReadonlySet<Capability>;

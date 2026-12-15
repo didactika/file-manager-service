@@ -37,13 +37,13 @@ export class FormUploadService {
      * Reads the form, creates the file and passes its content on.
      *
      * @param identity - The caller.
-     * @param libraryName - `<provider>:<external_id>`.
+     * @param libraryKey - The key of the library.
      * @param body - The body of the request, as a stream.
      * @param contentType - The `Content-Type` header.
      * @returns The file: `available`, or `pending` while the provider processes it.
      * @throws ProblemError 400 when the form cannot be read or describes the file wrongly, 413 when the content is too large.
      */
-    public async upload(identity: Identity, libraryName: string, body: unknown, contentType: string | undefined): Promise<Record<string, unknown>> {
+    public async upload(identity: Identity, libraryKey: string, body: unknown, contentType: string | undefined): Promise<Record<string, unknown>> {
         const boundary = MultipartReader.boundaryOf(contentType);
         const stream = body && typeof (body as Readable).pipe === "function" ? (body as Readable) : null;
 
@@ -70,7 +70,7 @@ export class FormUploadService {
                     if (seen) throw ProblemError.invalid("Send one file per request.");
 
                     seen = true;
-                    created = await this.files.createForUpload(identity, libraryName, FormUploadService.describe(fields, part));
+                    created = await this.files.createForUpload(identity, libraryKey, FormUploadService.describe(fields, part));
                     await this.uploads.deliver(created.library, created.file, part.stream, null, created.file.mediaType);
                 },
             });
@@ -96,8 +96,7 @@ export class FormUploadService {
     /**
      * The file as the fields before it describe it. `name` defaults to the name
      * of the file sent and `media_type` to the type declared for it;
-     * `languages` may come as several fields or as one list separated by
-     * commas, and `metadata` as a JSON object.
+     * `metadata` comes as a JSON object.
      *
      * @param fields - The fields read so far.
      * @param part - The file part.
@@ -111,7 +110,6 @@ export class FormUploadService {
             name: form.name ?? (part.filename || "file"),
             media_type: form.media_type ?? (part.mediaType || "application/octet-stream"),
             folder: form.folder ?? null,
-            languages: form.languages,
             metadata: form.metadata,
         };
     }
@@ -130,9 +128,8 @@ export class FormUploadService {
     }
 
     /**
-     * The fields of the form as values: `languages` as a list, whether it came
-     * as several fields or as one separated by commas, `metadata` as the object
-     * its JSON says, and the last value of any other field.
+     * The fields of the form as values: `metadata` as the object its JSON
+     * says, and the last value of any other field.
      *
      * @param fields - The fields as read.
      * @returns The values, not yet validated.
@@ -142,9 +139,7 @@ export class FormUploadService {
         const raw: Record<string, unknown> = {};
 
         for (const [name, values] of fields) {
-            if (name === "languages") {
-                raw.languages = values.flatMap((value) => value.split(",")).map((value) => value.trim()).filter((value) => value.length > 0);
-            } else if (name === "metadata") {
+            if (name === "metadata") {
                 raw.metadata = FormUploadService.json(values.at(-1) ?? "");
             } else {
                 raw[name] = values.at(-1);

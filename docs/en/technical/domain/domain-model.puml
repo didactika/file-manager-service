@@ -14,7 +14,6 @@ package "Level 1 - Core" <<level1>> {
     folder
     media_type
     size_bytes
-    languages
     status
     provider_ref
     metadata
@@ -23,6 +22,7 @@ package "Level 1 - Core" <<level1>> {
 
 package "Level 2 - Structural" <<level2>> {
   class Library {
+    key
     provider
     external_id
     name
@@ -30,6 +30,7 @@ package "Level 2 - Structural" <<level2>> {
   }
   class ProviderModule {
     name
+    terms
     capabilities
   }
   class Attachment {

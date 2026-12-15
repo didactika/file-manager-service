@@ -21,7 +21,7 @@ Design: [README](../../../design/use-cases/receiveProviderNotice/README.md)
 | --- | --- | --- | --- |
 | `WebhooksController.receive` | controller | `src/modules/webhooks/webhooks.controller.ts:25` | yes |
 | `WebhooksService.receive` | service | `src/modules/webhooks/webhooks.service.ts:32` | yes |
-| `BunnyStreamProvider.verifyNotice` | provider module | `src/modules/providers/bunny/bunny-stream.provider.ts:264` | yes |
+| `BunnyStreamProvider.verifyNotice` | provider module | `src/modules/providers/bunny/bunny-stream.provider.ts:267` | yes |
 | `ProviderNotificationRunner.run` | job runner | `src/modules/worker/runners/provider-notification.runner.ts:28` | yes |
 | `FileStateService.apply` | service | `src/modules/files/file-state.service.ts:33` | yes |
 
@@ -29,6 +29,6 @@ Design: [README](../../../design/use-cases/receiveProviderNotice/README.md)
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "turns a signed notice of Bunny Stream into the state read from Bunny" | main flow, RN-015 | `tests/integration/worker.spec.ts:126` |
+| "turns a signed notice of Bunny Stream into the state read from Bunny" | main flow, RN-015 | `tests/integration/worker.spec.ts:135` |
 | "accepts only notices signed for its library" | A1 | `tests/providers/bunny.spec.ts:123` |
-| "writes every refusal to the audit log" | A1 | `tests/integration/api-flow.spec.ts:308` |
+| "writes every refusal to the audit log" | A1 | `tests/integration/api-flow.spec.ts:466` |

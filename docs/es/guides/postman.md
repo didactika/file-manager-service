@@ -39,8 +39,9 @@ La colección ya usa la autorización **Bearer Token** con `{{key}}` como token,
 
 | Carpeta | Peticiones | Ámbito |
 |---|---|---|
-| `providers` | Módulos de proveedor instalados y sus capacidades (`GET /v1/providers`) | `files:read` |
+| `providers` | Los módulos de proveedor activados y lo que pide cada uno (`GET /v1/providers`), y un módulo con el esquema de su bloque (`GET /v1/providers/:provider`) | `files:read` |
 | `libraries` | Listar, registrar, leer, cambiar y eliminar bibliotecas; fijar o rotar credenciales; pedir una sincronización | `files:read`, `libraries:admin` |
+| `bunny` | Con `BUNNY_ACCOUNT_KEY`: listar las bibliotecas de vídeo de la cuenta de Bunny, crear o registrar una, hacer que Bunny avise al servicio de una, y crear una zona de almacenamiento (rutas bajo `/v1/providers/bunny-stream` y `/v1/providers/bunny-storage`) | `libraries:admin` |
 | `files` | Crear un archivo (con una subida, o copiado desde una dirección), listar, leer, cambiar (tres cuerpos de ejemplo), borrar, actualizar, los tres lotes y enviar el contenido a través del servicio (`PUT /v1/uploads/:token`) | `files:read`, `files:write`, `files:delete`; ninguno para la subida |
 | `folders` | Listar, crear y borrar carpetas | `files:read`, `files:write`, `files:delete` |
 | `attachments` | Listar, leer, guardar, eliminar y guardar varios a la vez | `files:read`, `attachments:write` |
@@ -49,7 +50,7 @@ La colección ya usa la autorización **Bearer Token** con `{{key}}` como token,
 | `tasks` | Estado de una tarea larga | `files:read` |
 | `operations` | La cola, las métricas y las dos rutas de estado de salud | `operations:read`; ninguno para el estado de salud |
 
-Las variables de ruta de cada petición, como `library`, `uuid` o `token`, están en su pestaña **Params** y contienen los valores de los ejemplos del contrato, como `bunny-stream:100001`. Sustitúyalos por los suyos antes de enviar. Para no copiar valores en cada petición, añada variables de colección como `library` y `file` y escriba `{{library}}` y `{{file}}` como valores de las variables de ruta.
+Las variables de ruta de cada petición, como `library`, `uuid` o `token`, están en su pestaña **Params** y contienen los valores de los ejemplos del contrato, como la biblioteca `example-library`. Sustitúyalos por los suyos antes de enviar. Para no copiar valores en cada petición, añada variables de colección como `library` y `file` y escriba `{{library}}` y `{{file}}` como valores de las variables de ruta.
 
 Las respuestas de ejemplo del contrato están guardadas bajo cada petición, como `201 directUpload` o `501 notSupported`: ábralas para ver cómo es una respuesta antes de enviar nada.
 
@@ -61,19 +62,19 @@ Envíe **The process can serve**. No necesita clave:
 { "status": "ok", "checks": { "database": "ok" } }
 ```
 
-Después envíe **Provider modules installed and their capabilities**. Un `200` confirma que la clave funciona. Un `401` significa que la variable `key` está vacía o es incorrecta, o que se rechazó el archivo de claves.
+Después envíe **Provider modules turned on and what each one takes**. Un `200` confirma que la clave funciona. Un `401` significa que la variable `key` está vacía o es incorrecta, o que se rechazó el archivo de claves.
 
 ## 5. Registrar una biblioteca y guardar un archivo
 
 1. **Register a library**: sustituya el cuerpo por una biblioteca de un módulo de su despliegue, por ejemplo:
 
    ```json
-   { "provider": "local", "external_id": "media", "name": "Media" }
+   { "key": "media", "provider": "local", "name": "Media", "local": { "directory": "media" } }
    ```
 
-   La respuesta es `201`. Para un módulo con credenciales, envíe a continuación **Set or rotate the credentials of a library**, con la variable de ruta `library` fijada a su nombre.
+   La respuesta es `201`. Para un módulo con credenciales, envíe a continuación **Set or rotate the credentials of a library**, con la variable de ruta `library` fijada a su `key`.
 
-2. **Create a file and get its upload grant…**: fije `library` a `local:media` y envíe un cuerpo como:
+2. **Create a file and get its upload grant…**: fije `library` a `media` y envíe un cuerpo como:
 
    ```json
    { "name": "lesson-01.mp4", "media_type": "video/mp4", "folder": "courses/2026" }
@@ -102,7 +103,7 @@ Los parámetros de consulta de las peticiones de listado están todos desactivad
 
 | Petición | Parámetros |
 |---|---|
-| **List the files of a library** | `folder`, `status`, `media_type`, `language`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (nunca `page` junto con `cursor`) |
+| **List the files of a library** | `folder`, `status`, `media_type`, `q`, `updated_since`, `include`, `page`, `limit`, `cursor` (nunca `page` junto con `cursor`) |
 | **List the libraries** | `page`, `limit` |
 | **List the folders of a library** | `parent`: solo las carpetas que están directamente dentro de ella; `page`, `limit` |
 | **List the attachments of a file** | `kind`: solo los adjuntos de ese tipo; `page`, `limit` |

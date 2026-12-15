@@ -11,8 +11,8 @@ state "registerLibrary" as registerLibrary {
   state " " as Ready
 
   [*] --> Start
-  Start --> Checking : Operator registers provider, external id, name and settings
-  Checking --> Start : System reports an unknown module, an existing library or a wrong setting
+  Start --> Checking : Operator registers key, provider, name and the block of the provider
+  Checking --> Start : System reports an unknown module, an existing library, a taken key or a wrong setting
   Checking --> Registered : System saves the library and writes library_registered
   Registered --> Opening : Operator sets the credentials
   Opening --> Registered : System reports unknown, missing or refused credentials

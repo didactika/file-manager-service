@@ -6,7 +6,7 @@ import MediaTypes from "../core/media-types";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, ObjectContent } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, ObjectContent, ProviderTerms } from "../../../types/providers/provider.types";
 
 /**
  * Any WebDAV server: Nextcloud, ownCloud, Apache, nginx, rclone… The library is
@@ -20,6 +20,8 @@ export class WebdavProvider extends ObjectStoreProvider {
     public readonly name = "webdav";
 
     public readonly title = "WebDAV";
+
+    public readonly terms: ProviderTerms = { block: "webdav", library: "base_path", file: "path" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["attachments", "listing"]);
 
@@ -174,7 +176,7 @@ export class WebdavProvider extends ObjectStoreProvider {
     private async request(library: LibraryContext, operation: string, subject: string | null, key: string, init: RequestInit & { accept?: number[]; timeoutMs?: number | null }, retry = true): Promise<Response> {
         const authorization = `Basic ${Buffer.from(`${library.credentials.username ?? ""}:${library.credentials.password ?? ""}`).toString("base64")}`;
 
-        return await this.calls.fetch({ provider: this.name, operation, library: library.name, subject, retry }, this.urlOf(library, key), {
+        return await this.calls.fetch({ provider: this.name, operation, library: library.key, subject, retry }, this.urlOf(library, key), {
             ...init,
             // Identity encoding: a compressed answer announces its compressed size,
             // which would be taken for the size of the file.

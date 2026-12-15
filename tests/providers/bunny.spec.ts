@@ -22,7 +22,7 @@ describe("Bunny Storage", () => {
         setup: async () => ({
             provider: new BunnyStorageProvider(testCalls().calls),
             library: {
-                name: `bunny-storage:${FAKE_BUNNY.zone}`,
+                key: `${FAKE_BUNNY.zone}`,
                 externalId: FAKE_BUNNY.zone,
                 settings: { storage_endpoint: `${fake.base}/storage`, pull_zone_url: `${fake.base}/storage-cdn` },
                 credentials: { password: FAKE_BUNNY.storagePassword, token_key: FAKE_BUNNY.tokenKey },
@@ -33,14 +33,14 @@ describe("Bunny Storage", () => {
     it("refuses a library whose password is wrong", async () => {
         const provider = new BunnyStorageProvider(testCalls().calls);
 
-        await expect(provider.verifyLibrary({ name: "bunny-storage:x", externalId: FAKE_BUNNY.zone, settings: { storage_endpoint: `${fake.base}/storage` }, credentials: { password: "wrong" } })).rejects.toMatchObject({ code: "provider_error" });
+        await expect(provider.verifyLibrary({ key: "x", externalId: FAKE_BUNNY.zone, settings: { storage_endpoint: `${fake.base}/storage` }, credentials: { password: "wrong" } })).rejects.toMatchObject({ code: "provider_error" });
     });
 });
 
 describe("Bunny Stream", () => {
     const provider = (): BunnyStreamProvider => new BunnyStreamProvider(testCalls().calls);
     const library = (): LibraryContext => ({
-        name: `bunny-stream:${FAKE_BUNNY.libraryId}`,
+        key: `${FAKE_BUNNY.libraryId}`,
         externalId: FAKE_BUNNY.libraryId,
         settings: { api_url: `${fake.base}/stream-api`, tus_url: `${fake.base}/tusupload`, cdn_hostname: fake.base.replace("http://", ""), cdn_scheme: "http" },
         credentials: { api_key: FAKE_BUNNY.streamApiKey, token_key: FAKE_BUNNY.tokenKey, webhook_secret: "webhook-secret-example" },

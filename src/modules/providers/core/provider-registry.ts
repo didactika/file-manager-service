@@ -37,6 +37,16 @@ export class ProviderRegistry {
     }
 
     /**
+     * A module by name, when it is turned on.
+     *
+     * @param name - The name.
+     * @returns The module, or undefined.
+     */
+    public find(name: string): StorageProvider | undefined {
+        return this.byName.get(name);
+    }
+
+    /**
      * A module by name.
      *
      * @param name - The name.

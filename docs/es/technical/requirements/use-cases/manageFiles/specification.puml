@@ -12,7 +12,7 @@ state "manageFiles" as manageFiles {
 
   [*] --> Start
   Start --> Found : Application lists, filters or reads files
-  Found --> Changing : Application changes name, folder, languages or metadata
+  Found --> Changing : Application changes name, folder or metadata
   Changing --> Found : System saves what differs and writes file_updated
   Found --> Deleting : Application deletes a file
   Deleting --> Found : System deletes it at the provider and here, and writes file_deleted

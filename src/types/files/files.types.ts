@@ -21,8 +21,6 @@ export interface NewFileFields {
     readonly size_bytes?: number;
     /** Its folder, if any. */
     readonly folder?: string | null;
-    /** Its languages, the main one first. */
-    readonly languages: string[];
     /** Its metadata. */
     readonly metadata: Record<string, string>;
 }

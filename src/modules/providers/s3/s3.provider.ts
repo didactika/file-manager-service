@@ -17,7 +17,7 @@ import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, NewObject, ObjectContent, UploadGrant } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
 
 const SINGLE_PUT_LIMIT = 5 * 1024 ** 3;
 
@@ -37,6 +37,8 @@ export class S3Provider extends ObjectStoreProvider {
     public readonly name = "s3";
 
     public readonly title = "S3 and compatible object stores";
+
+    public readonly terms: ProviderTerms = { block: "s3", library: "bucket", file: "key" };
 
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>(["direct_upload", "signed_urls", "attachments", "batch_delete", "listing"]);
 
@@ -171,7 +173,7 @@ export class S3Provider extends ObjectStoreProvider {
     private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (client: S3Client) => Promise<T>, retry = true): Promise<T> {
         const client = this.clientOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.name, subject, retry }, () => task(client));
+        return await this.calls.run({ provider: this.name, operation, library: library.key, subject, retry }, () => task(client));
     }
 
     /**
@@ -182,7 +184,7 @@ export class S3Provider extends ObjectStoreProvider {
      */
     private clientOf(library: LibraryContext): S3Client {
         const settings = this.settingsSchema.parse(library.settings);
-        const identity = HashUtils.sha256(JSON.stringify([library.name, settings, library.credentials]));
+        const identity = HashUtils.sha256(JSON.stringify([library.key, settings, library.credentials]));
         let client = this.clients.get(identity);
 
         if (!client) {

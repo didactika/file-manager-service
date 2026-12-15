@@ -103,7 +103,7 @@ The worker validates every variable of this group but uses only those its jobs n
 
 | Variable | Default | Read by | Values | What it does |
 |---|---|---|---|---|
-| `BUNNY_ACCOUNT_KEY` | None | `api` | The account API key, or `secret:<name>` of `SECRETS_DIR` | The key of a Bunny account. Only the routes under `/v1/bunny` use it, to create or find video libraries and storage zones and register them; each library keeps working with its own key. Without it those routes answer `422 bunny_account_not_configured` |
+| `BUNNY_ACCOUNT_KEY` | None | `api` | The account API key, or `secret:<name>` of `SECRETS_DIR` | The key of a Bunny account. Only the Bunny routes under `/v1/providers` use it, to create or find video libraries and storage zones and register them; each library keeps working with its own key. Without it those routes answer `422 bunny_account_not_configured` |
 | `BUNNY_ACCOUNT_API_URL` | `https://api.bunny.net` | `api` | An `http://` or `https://` address | The address of the account API of Bunny. A trailing slash is removed |
 
 ## Events

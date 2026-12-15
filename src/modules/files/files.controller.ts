@@ -22,7 +22,7 @@ export class FilesController {
      * Creates a file and hands out its upload grant.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param body - The file.
      * @returns The file and its upload grant.
      */
@@ -37,7 +37,7 @@ export class FilesController {
      * One page of the files of a library.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param query - Filters and page.
      * @param request - The request, for the links.
      * @returns The page in HAL.

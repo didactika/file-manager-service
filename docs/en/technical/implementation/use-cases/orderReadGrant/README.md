@@ -19,8 +19,8 @@ Design: [README](../../../design/use-cases/orderReadGrant/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| `OrderSubscriberService.handlers` | subscriber | `src/modules/orders/order-subscriber.service.ts:124` | yes |
-| `OrderSubscriberService.queueGrant` | subscriber | `src/modules/orders/order-subscriber.service.ts:141` | yes |
+| `OrderSubscriberService.handlers` | subscriber | `src/modules/orders/order-subscriber.service.ts:125` | yes |
+| `OrderSubscriberService.queueGrant` | subscriber | `src/modules/orders/order-subscriber.service.ts:142` | yes |
 | `IssueReadGrantRunner.run` | job runner | `src/modules/grants/issue-read-grant.runner.ts:44` | yes |
 | `RenditionChoice.lightestWithAudio` | rule | `src/modules/grants/rendition-choice.ts:16` | yes |
 | `OrderAnswers.uuidOf` | service | `src/modules/orders/order-answers.ts:37` | yes |
@@ -31,10 +31,10 @@ Design: [README](../../../design/use-cases/orderReadGrant/README.md)
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "queues one job per issue_read_grant however often it arrives and answers it once, with an address sealed for the requester that works" | main flow, A3, RN-016, RN-022 | `tests/integration/orders.spec.ts:132` |
-| "chooses the lightest rendition with audio and leaves the address in clear for a requester without a key" | step 4, step 5 | `tests/integration/orders.spec.ts:176` |
-| "refuses a grant with the reason: no audio, a file that is not there, content that has not arrived" | A4, A5 | `tests/integration/orders.spec.ts:190` |
-| "answers an order whose job ran out of attempts, once" | A7, RN-018 | `tests/integration/worker.spec.ts:223` |
+| "queues one job per issue_read_grant however often it arrives and answers it once, with an address sealed for the requester that works" | main flow, A3, RN-016, RN-022 | `tests/integration/orders.spec.ts:134` |
+| "chooses the lightest rendition with audio and leaves the address in clear for a requester without a key" | step 4, step 5 | `tests/integration/orders.spec.ts:178` |
+| "refuses a grant with the reason: no audio, a file that is not there, content that has not arrived" | A4, A5 | `tests/integration/orders.spec.ts:192` |
+| "answers an order whose job ran out of attempts, once" | A7, RN-018 | `tests/integration/worker.spec.ts:233` |
 | "chooses the lightest rendition with audio: audio-only first, then the smallest size" | step 4 | `tests/unit/orders.spec.ts:12` |
 | "derives the same version 5 uuid for the same order and purpose, and a different one otherwise" | RN-016 | `tests/unit/orders.spec.ts:35` |
 | "acts as the signing key when there is one and as the requester otherwise, on every library" | step 3 | `tests/unit/orders.spec.ts:44` |

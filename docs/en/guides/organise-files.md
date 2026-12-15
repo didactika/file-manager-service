@@ -1,6 +1,6 @@
 ---
 title: Organise files
-summary: How to list and filter the files of a library, page through them, work with folders, rename and move files, set languages and metadata, change, read and delete many files at once, follow a batch as a task, refresh a file and delete it.
+summary: How to list and filter the files of a library, page through them, work with folders, rename and move files, set their metadata, change, read and delete many files at once, follow a batch as a task, refresh a file and delete it.
 order: 50
 ---
 
@@ -14,7 +14,7 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 ## List the files of a library
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&media_type=video/*&limit=50"
+curl -H "$AUTH" "$FM/v1/libraries/course-videos/files?folder=courses/2026&media_type=video/*&limit=50"
 ```
 
 ```json
@@ -24,9 +24,9 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
   ],
   "pagination": { "page": 1, "limit": 50, "total": 1, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/course-videos/files?folder=courses%2F2026&media_type=video%2F*&page=1&limit=50" }
   }
 }
 ```
@@ -36,7 +36,6 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/files?folder=courses/2026&med
 | `folder` | Only the files directly in this folder |
 | `status` | `pending` or `available` |
 | `media_type` | Only this media type; `video/*` takes every subtype |
-| `language` | Only the files that have this BCP 47 tag among their languages |
 | `q` | Only the files whose name contains this text, whatever the case |
 | `updated_since` | Only the files changed at or after this ISO 8601 time, with its time zone |
 | `include` | `renditions`, `attachments` or both, separated by commas |
@@ -51,7 +50,7 @@ Filters combine: a file must match every one given. A parameter the contract doe
 A folder is a path inside a library, such as `courses/2026`. It exists when it was created or when a file is in it. Folders live in the service: at the provider nothing moves when a file changes folder.
 
 ```bash
-curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/folders"
+curl -H "$AUTH" "$FM/v1/libraries/course-videos/folders"
 ```
 
 ```json
@@ -59,9 +58,9 @@ curl -H "$AUTH" "$FM/v1/libraries/s3:media-example/folders"
   "data": [{ "path": "courses/2026", "files": 42 }, { "path": "courses/2027", "files": 0 }],
   "pagination": { "page": 1, "limit": 50, "total": 2, "totalPages": 1, "hasNext": false, "hasPrev": false },
   "_links": {
-    "self": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
-    "first": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" },
-    "last": { "href": "https://files.example.org/v1/libraries/s3:media-example/folders?page=1&limit=50" }
+    "self": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
+    "first": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" },
+    "last": { "href": "https://files.example.org/v1/libraries/course-videos/folders?page=1&limit=50" }
   }
 }
 ```
@@ -79,7 +78,7 @@ A path is relative, with parts separated by `/`, without empty, `.` or `..` part
 
 ```bash
 curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e -d '{
-  "folder": "courses/2027", "name": "Lesson 01 (2027)", "languages": ["es", "en"]
+  "folder": "courses/2027", "name": "Lesson 01 (2027)", "metadata": { "unit": "01" }
 }'
 ```
 
@@ -87,10 +86,9 @@ curl -H "$AUTH" -H "content-type: application/json" -X PATCH $FM/v1/files/0d0f4a
 |---|---|
 | `name` | Renames the file in the service. At the provider, nothing changes |
 | `folder` | Moves the file to another folder, created if new; `null` moves it to the root |
-| `languages` | Replaces the list of languages: BCP 47 tags, the main one first, at most 16, without repeats |
 | `metadata` | Replaces the metadata whole: at most 64 pairs and 4 KiB |
 
-At least one field is required. The answer is the file after the change, and `file_updated` is published with only the fields that really changed. Sending the values the file already has changes nothing and publishes nothing.
+At least one field is required, and any other field, `languages` among them, answers `400 invalid_request`: a file has no language of its own. The answer is the file after the change, and `file_updated` is published with only the fields that really changed. Sending the values the file already has changes nothing and publishes nothing.
 
 Files cannot be copied, nor moved from one library to another: a library is a container at a provider. To have a file in another library, upload it there, or create it there with `source_url` when the module can copy.
 

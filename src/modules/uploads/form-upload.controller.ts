@@ -17,7 +17,7 @@ export class FormUploadController {
      * fields that describe it in any order.
      *
      * @param identity - The caller.
-     * @param library - `<provider>:<external_id>`.
+     * @param library - The key of the library.
      * @param type - The `Content-Type` header.
      * @param request - The request, whose body is the form.
      * @returns The file.

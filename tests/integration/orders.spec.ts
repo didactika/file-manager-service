@@ -68,7 +68,7 @@ describe("the orders", () => {
     };
 
     const file = async (name: string, mediaType: string, content?: string): Promise<string> => {
-        const created = await request("POST", "/v1/libraries/local:media/files", { name, media_type: mediaType });
+        const created = await request("POST", "/v1/libraries/media/files", { name, media_type: mediaType });
 
         if (content !== undefined) await request("PUT", new URL((created.upload as { url: string }).url).pathname, Buffer.from(content), { "content-type": mediaType });
 
@@ -124,7 +124,7 @@ describe("the orders", () => {
 
     beforeEach(async () => {
         await resetDatabase(app);
-        await request("POST", "/v1/libraries", { provider: "local", external_id: "media", name: "Media" });
+        await request("POST", "/v1/libraries", { key: "media", provider: "local", name: "Media", local: { directory: "media" } });
     });
 
     afterEach(async () => {

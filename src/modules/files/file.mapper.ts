@@ -1,10 +1,13 @@
 import type { Attachment, Library } from "@prisma/client";
+import ProviderBlock from "../providers/core/provider-block";
+import type { StorageProvider } from "../providers/core/storage-provider";
 import type { Rendition } from "../../types/providers/provider.types";
 import type {
     AttachmentReferenceBody,
     FileReferenceBody,
     FileSheetBody,
     LibraryReferenceBody,
+    MediaBody,
     RenditionSummaryBody,
 } from "../../types/events/event.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
@@ -20,8 +23,8 @@ export default class FileMapper {
      * @param library - The library row.
      * @returns The reference.
      */
-    public static library(library: Pick<Library, "provider" | "externalId">): LibraryReferenceBody {
-        return { provider: library.provider, external_id: library.externalId };
+    public static library(library: Pick<Library, "key" | "provider">): LibraryReferenceBody {
+        return { key: library.key, provider: library.provider };
     }
 
     /**
@@ -47,20 +50,33 @@ export default class FileMapper {
             name: file.name,
             media_type: file.mediaType,
             size_bytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
-            duration_seconds: file.durationSeconds,
-            languages: file.languages,
             metadata: file.metadata as Record<string, string>,
+            ...FileMapper.media(file),
         };
     }
 
     /**
-     * A file, as the API answers it.
+     * What is known of a file as audio or video: `media`, absent while the
+     * provider has told nothing of it.
+     *
+     * @param file - The file row.
+     * @returns The block, or nothing.
+     */
+    public static media(file: Pick<FileWithLibrary, "durationSeconds">): { media?: MediaBody } {
+        return file.durationSeconds === null ? {} : { media: { duration_seconds: file.durationSeconds } };
+    }
+
+    /**
+     * A file, as the API answers it: what every file has, `media` when it is
+     * audio or video and the provider told something of it, and, under the
+     * name of its provider, what is the provider's own.
      *
      * @param file - The file row with its library.
+     * @param provider - The module of its provider, or undefined when it is not turned on.
      * @param extras - Renditions and attachments, when asked for.
      * @returns The file.
      */
-    public static toApi(file: FileWithLibrary, extras: { renditions?: Rendition[]; attachments?: Attachment[] } = {}): Record<string, unknown> {
+    public static toApi(file: FileWithLibrary, provider: StorageProvider | undefined, extras: { renditions?: Rendition[]; attachments?: Attachment[] } = {}): Record<string, unknown> {
         return {
             uuid: file.uuid,
             library: FileMapper.library(file.library),
@@ -68,12 +84,11 @@ export default class FileMapper {
             name: file.name,
             media_type: file.mediaType,
             size_bytes: file.sizeBytes === null ? null : Number(file.sizeBytes),
-            duration_seconds: file.durationSeconds,
-            languages: file.languages,
             status: file.status,
             metadata: file.metadata,
             sha256: file.sha256,
-            provider: file.providerData,
+            ...FileMapper.media(file),
+            ...(provider ? { [provider.terms.block]: ProviderBlock.ofFile(provider, file) } : {}),
             created_at: file.createdAt.toISOString(),
             updated_at: file.updatedAt.toISOString(),
             ...(extras.renditions ? { renditions: extras.renditions.map((one) => FileMapper.renditionToApi(one)) } : {}),

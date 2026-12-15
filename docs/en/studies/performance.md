@@ -88,7 +88,7 @@ The figures support the defaults. The memory of the API process streaming 1 GiB,
 
 ## How to repeat it
 
-`tools/bench.mjs` measures a running service. It registers its own library on the local disk module, `local:bench-<time>`, and leaves it behind, so run it against a test deployment, never against production.
+`tools/bench.mjs` measures a running service. It registers its own library on the local disk module, with the key `bench-<time>`, and leaves it behind, so run it against a test deployment, never against production.
 
 1. Run one API and one worker of the version to measure, with PostgreSQL, the local disk module turned on and `SERVICE_LOG_LEVEL=WARN`.
 2. Create a service key with every scope and `"libraries": "*"`; see [Authentication](page:guides/authentication).

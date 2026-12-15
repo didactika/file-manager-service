@@ -11,22 +11,23 @@ Un *archivo* es el registro que guarda el servicio de un contenido en un proveed
 | Campo | Significado |
 |---|---|
 | `uuid` | El identificador del archivo, asignado por el servicio |
-| `library` | La biblioteca, como `provider` y `external_id` |
+| `library` | La biblioteca, como su `key` y su `provider` |
 | `folder` | Su carpeta dentro de la biblioteca, como `courses/2026`, o `null` |
 | `name` | Su nombre para las personas, como máximo 1024 caracteres |
 | `media_type` | El tipo de medio del contenido, como `video/mp4` |
 | `size_bytes` | El tamaño, tal como se indicó al crearlo y después tal como lo comunica el proveedor; `null` mientras se desconoce |
-| `duration_seconds` | La duración, cuando la comunica el proveedor (Bunny Stream); `null` en los demás casos |
-| `languages` | Los idiomas del contenido, etiquetas BCP 47, la principal primero, como máximo 16 y sin repeticiones; vacía cuando se desconocen |
 | `status` | `pending` o `available` |
 | `metadata` | Hasta 64 pares de una clave y un valor de texto, 4 KiB en total. Las claves usan letras, dígitos, `_`, `.`, `:` y `-`, hasta 128 caracteres; los valores, hasta 1024 |
 | `sha256` | La huella del contenido, cuando el proveedor la da (Bunny Storage); `null` en los demás casos |
-| `provider` | Lo que el módulo quiera mostrar, como el estado y las resoluciones de Bunny. Un cliente puede ignorarlo |
+| `media` | Solo en audio y vídeo, cuando el proveedor ha dicho algo de él: `duration_seconds` (Bunny Stream). Ausente en los demás casos |
+| El bloque del proveedor | Lo que es propio del proveedor, bajo el nombre del proveedor: dónde está el archivo allí (`bunny_stream.video_id`, `s3.key`, `gcs.object`, `azure_blob.blob`, `path` en los demás) y lo que el módulo quiera mostrar además, como el estado y las resoluciones de Bunny. Un cliente puede ignorarlo |
 | `created_at`, `updated_at` | Cuándo se creó y cuándo cambió por última vez |
 | `renditions` | Solo con `include=renditions`: las versiones que ofrece el proveedor, leídas del proveedor en ese momento |
 | `attachments` | Solo con `include=attachments`: las fichas de sus adjuntos |
 
 Nunca se devuelve ningún identificador interno de la base de datos; todo identificador que es un uuid se llama `uuid`.
+
+Un archivo no tiene idioma propio: en qué idioma está un vídeo o un documento es asunto de quien lo usa, y va en `metadata` si hay que guardarlo. `languages` se rechaza en un archivo nuevo y en un cambio. Un adjunto sí tiene `language`, que es como un proveedor distingue una pista de subtítulos de otra.
 
 ## Tres formas de que llegue el contenido
 
@@ -79,7 +80,7 @@ Un archivo `pending` nunca se da por borrado porque el proveedor todavía no ten
 
 ## Cambiar un archivo
 
-`PATCH /v1/files/{uuid}` cambia `name`, `folder`, `languages` y `metadata`. `metadata` se sustituye entero, no se combina. Mover un archivo a otra carpeta es cambiar su `folder`; `null` lo mueve a la raíz de la biblioteca. La carpeta se crea en el servicio cuando es nueva; en el proveedor no se mueve nada, porque la carpeta de un archivo solo vive en el servicio. Se publica `file_updated` solo con los campos que han cambiado de verdad, cada uno con su nuevo valor completo.
+`PATCH /v1/files/{uuid}` cambia `name`, `folder` y `metadata`. `metadata` se sustituye entero, no se combina. Mover un archivo a otra carpeta es cambiar su `folder`; `null` lo mueve a la raíz de la biblioteca. La carpeta se crea en el servicio cuando es nueva; en el proveedor no se mueve nada, porque la carpeta de un archivo solo vive en el servicio. Se publica `file_updated` solo con los campos que han cambiado de verdad, cada uno con su nuevo valor completo.
 
 Los lotes cambian o borran hasta 10,000 archivos en una sola llamada; hasta 100 se hacen dentro de la llamada y, si son más, se convierten en una tarea. [Organizar archivos](page:guides/organise-files) los muestra.
 
@@ -100,7 +101,7 @@ Un archivo también desaparece sin ninguna llamada cuando su proveedor ya no lo 
 | Evento | Se publica cuando | Lleva |
 |---|---|---|
 | `file_imported` | Una sincronización encuentra un archivo que ya estaba en el proveedor | La ficha con su `status`, y las variantes y los adjuntos cuando está `available` |
-| `file_created` | Se crea un archivo a través de la API | La ficha del archivo: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| `file_created` | Se crea un archivo a través de la API | La ficha del archivo: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `metadata`, y `media` cuando el proveedor lo ha dicho |
 | `file_available` | El contenido está en el proveedor y se puede leer | La ficha, hasta 16 variantes (`key`, `kind`, `has_audio`, `has_video`, `size_bytes`) y los adjuntos (`kind`, `key`, `language`, `origin`) |
 | `file_updated` | Un cambio a través de la API, o un tamaño o una duración nuevos comunicados por el proveedor para un archivo disponible | El `uuid` y la `library` del archivo y `changes`: solo lo que ha cambiado, con su nuevo valor |
 | `file_deleted` | El archivo se borró, a través de la API, de un lote o porque el proveedor ya no lo tiene | El `uuid` y la `library` del archivo |

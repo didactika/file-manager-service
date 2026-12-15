@@ -14,7 +14,7 @@ export AUTH="authorization: Bearer fmk_admin.…"
 ## 1. Pedirla
 
 ```bash
-curl -H "$AUTH" -X POST $FM/v1/libraries/s3:media-example/sync
+curl -H "$AUTH" -X POST $FM/v1/libraries/course-videos/sync
 ```
 
 ```json
@@ -87,7 +87,7 @@ Un estudio sincronizó una biblioteca de 2000 archivos creados fuera del servici
 | Qué ve | Causa | Qué hacer |
 |---|---|---|
 | `501 not_supported` | El módulo no tiene `listing` | No es el caso de ningún módulo de esta versión |
-| `404 not_found` | La biblioteca no está registrada, o la credencial no puede verla | Compruebe el nombre |
+| `404 not_found` | La biblioteca no está registrada, o la credencial no puede verla | Compruebe la `key` |
 | La tarea termina en `failed` con `reason: retries_exhausted` | Una página falló en todos sus intentos, normalmente porque el proveedor no respondió | Consulte el registro de llamadas a los proveedores; vuelva a pedirla |
 | La tarea termina en `failed` con `reason: the library was removed` | La biblioteca se eliminó mientras se ejecutaba | No hay nada que hacer |
 | La tarea se queda en `queued` | No hay ningún `worker` en marcha, o el `worker` está ocupado con otras sincronizaciones: se ejecuta un inicio cada vez | Compruebe el `worker` y la cola |

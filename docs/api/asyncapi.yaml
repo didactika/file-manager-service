@@ -40,7 +40,7 @@ info:
 
     **Facts, not instructions.** An event tells what happened to a library, a file or an
     attachment. It tells nobody what to do with it, and it carries no concept of a concrete
-    provider: a library is named by its provider and its identifier in it.
+    provider: a library is named by its key, and what is the provider's own stays in the API.
 
     **Light events.** An event carries the identity and what changed, not copies. `file_updated`
     carries only the fields that changed and `file_deleted` only the library and the `uuid`.
@@ -48,9 +48,9 @@ info:
     sheets of its attachments, never their content or their fingerprint. The metadata of a file
     are at most 64 pairs and 4 KiB in total.
 
-    **Languages.** A file has `languages`: a list of BCP 47 tags whose first item is the main
-    language, empty when they are not known. An attachment has one `language`, which can be
-    `mul` when it mixes several.
+    **Languages.** A file has no language: what a video or a document is in is the business
+    of whoever uses it. An attachment has one `language`, a BCP 47 tag which can be `mul`
+    when it mixes several: that is how a provider tells one caption track from another.
 
     **No secrets.** No message carries a credential of a storage provider or an address signed
     by one. To read the content of a file a consumer asks for a read grant, through the API or
@@ -511,8 +511,8 @@ components:
             uuid: c6c5b378-fac2-4d82-b22b-c4fbf1069668
             fired_at: '2026-12-11T08:00:00.000Z'
             library:
+              key: example-library
               provider: bunny-stream
-              external_id: '100001'
               name: Example library
               capabilities:
                 - direct_upload
@@ -561,7 +561,7 @@ components:
           payload:
             uuid: 0723d178-1304-4a76-a9cf-140038e15d7a
             fired_at: '2026-12-11T08:05:00.000Z'
-            library: { provider: bunny-stream, external_id: '100001' }
+            library: { key: example-library, provider: bunny-stream }
             changes: { name: Example library 2026 }
     LibraryRemoved:
       name: library_removed
@@ -580,7 +580,7 @@ components:
           payload:
             uuid: 20f361d6-d3f9-4fdf-a5dd-ea094708f9ca
             fired_at: '2026-12-11T18:00:00.000Z'
-            library: { provider: bunny-stream, external_id: '100001' }
+            library: { key: example-library, provider: bunny-stream }
     FileCreated:
       name: file_created
       title: File created
@@ -598,13 +598,11 @@ components:
             fired_at: '2026-12-11T08:58:00.000Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
               folder: courses/2026
               name: Lesson 01
               media_type: video/mp4
               size_bytes: null
-              duration_seconds: null
-              languages: []
               metadata: { unit: '01' }
     FileAvailable:
       name: file_available
@@ -636,14 +634,13 @@ components:
             fired_at: '2026-12-11T09:00:00.000Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
               folder: courses/2026
               name: Lesson 01
               media_type: video/mp4
               size_bytes: 734003200
-              duration_seconds: 3605.2
-              languages: []
               metadata: { unit: '01' }
+              media: { duration_seconds: 3605.2 }
             renditions:
               - { key: original, kind: original, has_audio: true, has_video: true, size_bytes: 734003200 }
               - { key: play_240p, kind: video, has_audio: true, has_video: true, size_bytes: null }
@@ -685,13 +682,11 @@ components:
             fired_at: '2026-12-11T09:00:00.000Z'
             file:
               uuid: 7c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b
-              library: { provider: local, external_id: example-documents }
+              library: { key: example-documents, provider: local }
               folder: handbooks
               name: handbook.pdf
               media_type: application/pdf
               size_bytes: 482113
-              duration_seconds: null
-              languages: []
               metadata: {}
               status: available
             renditions:
@@ -719,19 +714,18 @@ components:
                   folder: { type: [string, 'null'] }
                   media_type: { type: string }
                   size_bytes: { type: [integer, 'null'] }
-                  duration_seconds: { type: [number, 'null'] }
-                  languages: { $ref: '#/components/schemas/Languages' }
+                  media: { $ref: '#/components/schemas/Media' }
                   metadata: { $ref: '#/components/schemas/Metadata' }
       examples:
-        - name: languages
-          summary: The languages of the file were set
+        - name: measured
+          summary: The provider told how long the video lasts
           payload:
             uuid: 39ce9dbf-6d13-474d-b733-92aaec49cf44
             fired_at: '2026-12-11T09:00:40.200Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
-            changes: { languages: [es] }
+              library: { key: example-library, provider: bunny-stream }
+            changes: { media: {duration_seconds: 3605.2} }
         - name: moved
           summary: New folder and new metadata
           payload:
@@ -739,7 +733,7 @@ components:
             fired_at: '2026-12-11T12:10:00.000Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
             changes: { folder: courses/2027, metadata: {unit: '01', year: '2027'} }
     FileDeleted:
       name: file_deleted
@@ -758,7 +752,7 @@ components:
             fired_at: '2026-12-11T09:03:09.000Z'
             file:
               uuid: 287c8838-4a49-47bc-9ac3-f7ef3efdd169
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
     AttachmentStored:
       name: attachment_stored
       title: Attachment stored
@@ -804,7 +798,7 @@ components:
             fired_at: '2026-12-11T09:02:18.300Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
             attachment:
               kind: caption
               key: es-auto
@@ -818,7 +812,7 @@ components:
             fired_at: '2026-12-11T09:40:01.400Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
             attachment:
               kind: caption
               key: caption-es
@@ -848,7 +842,7 @@ components:
             fired_at: '2026-12-11T10:15:00.000Z'
             file:
               uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
-              library: { provider: bunny-stream, external_id: '100001' }
+              library: { key: example-library, provider: bunny-stream }
             attachment: { kind: caption, key: en-auto, language: en, origin: generated }
     LibrarySynchronised:
       name: library_synchronised
@@ -880,7 +874,7 @@ components:
           payload:
             uuid: 75eabd12-3279-43ee-86c8-91d2220be298
             fired_at: '2026-12-11T08:30:12.000Z'
-            library: { provider: bunny-stream, external_id: '100001' }
+            library: { key: example-library, provider: bunny-stream }
             task: { uuid: 84655405-73b4-40cc-8774-c8105ffd94ce }
             counts: { created: 12, updated: 3, deleted: 1 }
     NotificationGenerated:
@@ -1007,24 +1001,30 @@ components:
         severity: { type: string, enum: [warning, error] }
         details_version: { type: integer }
         details: { type: object, additionalProperties: true }
+    LibraryKey:
+      type: string
+      pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])$'
+      description: >-
+        The short name a library is known by: 2 to 63 lower-case letters, digits and hyphens.
+        Chosen when the library is registered and never changed.
     LibraryReference:
       type: object
-      required: [provider, external_id]
-      description: A library is named by its provider and its identifier in it.
+      required: [key, provider]
+      description: A library is named by its key; the provider that holds it comes along.
       properties:
+        key: { $ref: '#/components/schemas/LibraryKey' }
         provider: { type: string, description: Name of the provider module. }
-        external_id: { type: string, description: Identifier the provider gives the library. }
     FileReference:
       type: object
       required: [uuid, library]
       description: Identity of a file.
       properties: { uuid: {type: string, format: uuid}, library: {$ref: '#/components/schemas/LibraryReference'} }
-    Languages:
-      type: array
-      description: >-
-        Languages of the content, as BCP 47 tags. The first one is the main language. Empty
-        when they are not known.
-      items: { type: string }
+    Media:
+      type: object
+      required: [duration_seconds]
+      description: What is known of a file as audio or video. Absent while the provider has told nothing of it.
+      properties:
+        duration_seconds: { type: number }
     Metadata:
       type: object
       additionalProperties: { type: string }
@@ -1032,7 +1032,7 @@ components:
       description: Key and value pairs set by whoever manages the file. At most 64 pairs and 4 KiB in total.
     FileSheet:
       type: object
-      required: [uuid, library, name, media_type, languages, metadata]
+      required: [uuid, library, name, media_type, metadata]
       description: What an event says of a file.
       properties:
         uuid: { type: string, format: uuid }
@@ -1041,9 +1041,8 @@ components:
         name: { type: string }
         media_type: { type: string, description: 'Media type of the content, for example `video/mp4`.' }
         size_bytes: { type: [integer, 'null'], description: Size of the content. }
-        duration_seconds: { type: [number, 'null'] }
-        languages: { $ref: '#/components/schemas/Languages' }
         metadata: { $ref: '#/components/schemas/Metadata' }
+        media: { $ref: '#/components/schemas/Media' }
     RenditionSummary:
       type: object
       required: [key, kind, has_audio, has_video]
@@ -1070,11 +1069,11 @@ components:
           enum: [manual, generated]
     Library:
       type: object
-      required: [provider, external_id, name, capabilities]
-      description: Never carries the credentials of the provider.
+      required: [key, provider, name, capabilities]
+      description: Never carries the credentials of the provider, nor where the library is there.
       properties:
+        key: { $ref: '#/components/schemas/LibraryKey' }
         provider: { type: string }
-        external_id: { type: string }
         name: { type: string }
         capabilities:
           type: array

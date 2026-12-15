@@ -16,8 +16,8 @@ export AUTH="authorization: Bearer fmk_ingest.…"
 `POST /v1/libraries/{library}/files/upload` creates the file and takes its content in the same `multipart/form-data` request, with any module: the content goes through the service, which passes it on as it arrives and never stores it. It is the simplest way when the client is a form, Postman or a script that does not speak TUS.
 
 ```bash
-curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream:100001/files/upload \
-  -F name="Lesson 01" -F languages=es,en -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
+curl -H "$AUTH" -X POST $FM/v1/libraries/example-library/files/upload \
+  -F name="Lesson 01" -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
   -F file=@lesson-01.mp4
 ```
 
@@ -27,7 +27,6 @@ curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream:100001/files/upload \
 | `name` | No | The name of the file; the name of the file sent when absent |
 | `media_type` | No | Its media type; the one the client declared for `file` when absent |
 | `folder` | No | A folder path such as `courses/2026` |
-| `languages` | No | BCP 47 tags, the main one first, separated by commas or sent as several fields |
 | `metadata` | No | A JSON object of up to 64 pairs of text, 4 KiB in total |
 
 The answer is `201` with `{ "file": … }` once the content is at the provider: `available`, or `pending` while the provider still processes it, as Bunny Stream does while it encodes (see step 3). Nothing has to be computed beforehand, not even the size.
@@ -44,9 +43,9 @@ The other ways below send the content straight to the provider and resume a cut 
 ## 1. Ask for the file
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3:media-example/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/course-videos/files -d '{
   "name": "lesson-01.mp4", "media_type": "video/mp4", "size_bytes": 734003200,
-  "folder": "courses/2026", "languages": ["es"], "metadata": { "unit": "01" }
+  "folder": "courses/2026", "metadata": { "unit": "01" }
 }'
 ```
 
@@ -56,7 +55,6 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3:
 | `media_type` | Yes | Its media type, such as `video/mp4` or `application/pdf`. Signed uploads require the same `content-type` |
 | `size_bytes` | No | Its size, when known. It lets the service refuse at once what is too large |
 | `folder` | No | A folder path such as `courses/2026`; created if it is new |
-| `languages` | No | BCP 47 tags, the main one first |
 | `metadata` | No | Up to 64 pairs of text, 4 KiB in total |
 | `source_url` | No | Copy the content from this address instead of uploading it (fourth way below) |
 
@@ -157,7 +155,7 @@ If the upload is cut before it ends, the file stays `pending` and the same addre
 When the content is already on the web, give `source_url` instead of uploading:
 
 ```bash
-curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/bunny-stream:100001/files -d '{
+curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/example-library/files -d '{
   "name": "Lesson 02", "media_type": "video/mp4", "folder": "courses/2026",
   "source_url": "https://archive.example.org/media/lesson-02.mp4"
 }'
@@ -188,8 +186,8 @@ The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hour
 
 | Answer | Cause | What to do |
 |---|---|---|
-| `400 invalid_request` | A field does not follow the contract: a media type, a folder with `..`, a repeated language, too much metadata | `detail` names the field |
-| `404 not_found` | The library is not registered, or the credential may not see it | Check the name and the libraries of the credential |
+| `400 invalid_request` | A field does not follow the contract: a media type, a folder with `..`, too much metadata, or a field the body does not have, such as `languages` | `detail` names the field |
+| `404 not_found` | The library is not registered, or the credential may not see it | Check the `key` and the libraries of the credential |
 | `422 upload_too_large` | `size_bytes` is over the limit of the provider or of `PROXY_UPLOAD_MAX_BYTES` | Split the content, or raise the limit for uploads through the service |
 | `422 provider_not_available` | The module of the library is not turned on | Turn it on in `PROVIDERS` |
 | `501 not_supported` | `source_url` with a module that cannot copy | Upload the content instead |

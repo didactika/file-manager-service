@@ -13,7 +13,8 @@ export class FormUploadController {
     public constructor(private readonly uploads: FormUploadService) {}
 
     /**
-     * Creates a file from a form whose last field, `file`, is its content.
+     * Creates a file from a form: its content in the field `file`, and the
+     * fields that describe it in any order.
      *
      * @param identity - The caller.
      * @param library - `<provider>:<external_id>`.

@@ -21,6 +21,14 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- **Breaking:** a synchronisation announces each file it finds at the provider with the new
+  fact `file_imported` (the sheet with its `status`, and the renditions and attachments when it
+  is `available`), no longer with `file_created` and `file_available`. Whoever acts on new files
+  was taking a whole catalogue for new. A file imported as `pending` still publishes
+  `file_available` when its content is ready.
+- `POST /v1/libraries/{library}/files/upload` takes the fields of the form in any order, before
+  or after `file`; those that come after it are applied once the content is in. Only
+  `media_type` still has to come before the file.
 - **Breaking:** every list answers HAL as @didactika/prisma-autoread writes it, `{ data,
   pagination, _links }`, instead of `{ items, next_cursor }`: the files, the libraries, the
   folders and the attachments of a file. Every list takes `page` and `limit`; the files of a

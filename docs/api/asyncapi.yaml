@@ -109,6 +109,10 @@ channels:
     address: file-manager.file_created
     messages: { FileCreated: {$ref: '#/components/messages/FileCreated'} }
     bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileImported:
+    address: file-manager.file_imported
+    messages: { FileImported: {$ref: '#/components/messages/FileImported'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
   fileAvailable:
     address: file-manager.file_available
     messages: { FileAvailable: {$ref: '#/components/messages/FileAvailable'} }
@@ -192,6 +196,15 @@ operations:
     channel: { $ref: '#/channels/fileCreated' }
     summary: 'Published when a file is created, before it has content.'
     messages: [{$ref: '#/channels/fileCreated/messages/FileCreated'}]
+  sendFileImported:
+    action: send
+    channel: { $ref: '#/channels/fileImported' }
+    summary: Published when a synchronisation finds a file that was already at the provider.
+    description: >-
+      The file was not created through the service, so neither `file_created` nor
+      `file_available` is published for it: a consumer that acts on new files never takes a
+      whole catalogue for new.
+    messages: [{$ref: '#/channels/fileImported/messages/FileImported'}]
   sendFileAvailable:
     action: send
     channel: { $ref: '#/channels/fileAvailable' }
@@ -636,6 +649,54 @@ components:
               - { key: play_240p, kind: video, has_audio: true, has_video: true, size_bytes: null }
               - { key: play_360p, kind: video, has_audio: true, has_video: true, size_bytes: null }
             attachments: [{kind: caption, key: es-auto, language: es, origin: generated}]
+    FileImported:
+      name: file_imported
+      title: File imported
+      summary: A synchronisation found a file that was already at the provider and the service now knows it.
+      description: >-
+        One per file adopted. It carries the sheet of the file with its `status`, and, when the
+        file is `available`, the same summary of renditions and attachments as `file_available`.
+        A file imported as `pending` publishes `file_available` later, when its content is ready.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, renditions, attachments]
+            properties:
+              file:
+                allOf:
+                  - { $ref: '#/components/schemas/FileSheet' }
+                  - type: object
+                    required: [status]
+                    properties:
+                      status: { type: string, enum: [pending, available], description: Whether the content can already be read. }
+              renditions:
+                type: array
+                maxItems: 16
+                description: As the provider listed them; empty while the file is `pending`.
+                items: { $ref: '#/components/schemas/RenditionSummary' }
+              attachments: { type: array, items: {$ref: '#/components/schemas/AttachmentReference'} }
+      examples:
+        - name: document
+          payload:
+            uuid: 5e0c1d7a-9b42-4c3e-8f61-2a7d9c0b4e15
+            fired_at: '2026-12-11T09:00:00.000Z'
+            file:
+              uuid: 7c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b
+              library: { provider: local, external_id: example-documents }
+              folder: handbooks
+              name: handbook.pdf
+              media_type: application/pdf
+              size_bytes: 482113
+              duration_seconds: null
+              languages: []
+              metadata: {}
+              status: available
+            renditions:
+              - { key: original, kind: original, has_audio: false, has_video: false, size_bytes: 482113 }
+            attachments: []
     FileUpdated:
       name: file_updated
       title: File updated
@@ -794,7 +855,7 @@ components:
       title: Library synchronised
       summary: 'A synchronisation with the provider, asked for through the API, has finished.'
       description: >-
-        The facts of each file that really differed (`file_created`, `file_available`,
+        The facts of each file that really differed (`file_imported`, `file_available`,
         `file_updated`, `file_deleted`) are published on their own.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]

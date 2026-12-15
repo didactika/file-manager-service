@@ -157,7 +157,27 @@ describe("the API with the local provider", () => {
         expect(answer.body).toMatchObject({ file: { name: "lesson-02.mp4", media_type: "video/mp4", languages: [], status: "available" } });
     });
 
-    it("refuses a form without its file, with a field after it or with wrong fields, and leaves nothing behind", async () => {
+    it("takes the fields of the form in any order, also after the file", async () => {
+        await registerLibrary();
+
+        const content = Buffer.from("example content sent before its description");
+        const form = multipartForm([
+            { name: "folder", value: "courses/2026" },
+            { name: "file", filename: "lesson-03.mp4", type: "video/mp4", content },
+            { name: "metadata", value: JSON.stringify({ unit: "03" }) },
+            { name: "name", value: "Lesson 03" },
+        ]);
+        const answer = await request("POST", "/v1/libraries/local:media/files/upload", keys.admin!, form.body, { "content-type": form.type });
+
+        expect(answer.status).toBe(201);
+        expect(answer.body).toMatchObject({ file: { name: "Lesson 03", media_type: "video/mp4", status: "available", size_bytes: content.length, folder: "courses/2026", metadata: { unit: "03" } } });
+
+        const uuid = (answer.body as { file: { uuid: string } }).file.uuid;
+
+        expect((await request("GET", `/v1/files/${uuid}`, keys.reader!)).body).toMatchObject({ name: "Lesson 03", metadata: { unit: "03" } });
+    });
+
+    it("refuses a form without its file, with wrong fields before or after it or with the media type after it, and leaves nothing behind", async () => {
         await registerLibrary();
 
         const file = { name: "file", filename: "a.mp4", type: "video/mp4", content: Buffer.from("x") };
@@ -168,7 +188,9 @@ describe("the API with the local provider", () => {
         };
 
         expect((await send([{ name: "name", value: "a" }])).body).toMatchObject({ status: 400, code: "invalid_request", detail: expect.stringContaining("no file") });
-        expect((await send([file, { name: "name", value: "late" }])).body).toMatchObject({ status: 400, detail: expect.stringContaining("after the file") });
+        expect((await send([file, { name: "media_type", value: "audio/mpeg" }])).body).toMatchObject({ status: 400, detail: expect.stringContaining("media_type") });
+        expect((await send([file, { name: "owner", value: "someone" }])).status).toBe(400);
+        expect((await send([file, { name: "metadata", value: "not json" }])).body).toMatchObject({ status: 400, detail: expect.stringContaining("JSON") });
         expect((await send([{ name: "owner", value: "someone" }, file])).status).toBe(400);
         expect((await send([{ name: "metadata", value: "not json" }, file])).body).toMatchObject({ status: 400, detail: expect.stringContaining("JSON") });
         expect((await send([{ name: "languages", value: "es,es" }, file])).status).toBe(400);

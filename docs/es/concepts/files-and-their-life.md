@@ -99,7 +99,8 @@ Un archivo también desaparece sin ninguna llamada cuando su proveedor ya no lo 
 
 | Evento | Se publica cuando | Lleva |
 |---|---|---|
-| `file_created` | Se crea un archivo a través de la API, o lo adopta una sincronización | La ficha del archivo: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
+| `file_imported` | Una sincronización encuentra un archivo que ya estaba en el proveedor | La ficha con su `status`, y las variantes y los adjuntos cuando está `available` |
+| `file_created` | Se crea un archivo a través de la API | La ficha del archivo: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `duration_seconds`, `languages`, `metadata` |
 | `file_available` | El contenido está en el proveedor y se puede leer | La ficha, hasta 16 variantes (`key`, `kind`, `has_audio`, `has_video`, `size_bytes`) y los adjuntos (`kind`, `key`, `language`, `origin`) |
 | `file_updated` | Un cambio a través de la API, o un tamaño o una duración nuevos comunicados por el proveedor para un archivo disponible | El `uuid` y la `library` del archivo y `changes`: solo lo que ha cambiado, con su nuevo valor |
 | `file_deleted` | El archivo se borró, a través de la API, de un lote o porque el proveedor ya no lo tiene | El `uuid` y la `library` del archivo |

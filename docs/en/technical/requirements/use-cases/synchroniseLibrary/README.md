@@ -51,7 +51,7 @@ A library may already hold files when it is registered, and files can be added o
 | 1 | Asks for a synchronisation of a library (`POST /v1/libraries/{library}/sync`). | Requires the capability `listing`; creates a `library_sync` task and queues `LIBRARY_SYNC` in one transaction, and answers `202` with the task. |
 | 2 |  | The worker marks the task `running` and queues the first page, with the time the synchronisation started. |
 | 3 |  | For each page, of the largest size the provider lists, brings known files in line through the file state keeper and records the attachments it did not know. |
-| 4 |  | Adopts the files it did not know, in one transaction per page with `file_created` and, for those already ready, `file_available`; moves the counters and queues the next page. |
+| 4 |  | Adopts the files it did not know, in one transaction per page with one `file_imported` each; moves the counters and queues the next page. |
 | 5 |  | After the last page, removes in batches of 500 the `available` files created before the start that no page listed, each with its deletion mark and `file_deleted`. |
 | 6 |  | Closes the task with the counts and writes `library_synchronised` in one transaction. |
 | 7 | Follows the task (`GET /v1/tasks/{uuid}`). | Answers its status, counters and result. |

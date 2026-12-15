@@ -110,6 +110,9 @@ export class LibrarySyncPageRunner implements ProcessRunner {
      * Adopts the files of a page created outside the service, all in one
      * transaction: one insert for the files, one for their attachments and one
      * for their facts. No call goes to the provider: the listing told everything.
+     * Each file is announced as `file_imported`, never as `file_created` nor
+     * `file_available`: it was already in the provider, and whoever acts on new
+     * files must not take a whole catalogue for new.
      *
      * @param library - The open library.
      * @param items - The files as listed.
@@ -144,15 +147,17 @@ export class LibrarySyncPageRunner implements ProcessRunner {
 
             for (const file of created) {
                 const item = byRef.get(file.providerRef)!;
+                const available = file.status === "available";
+                const renditions = item.renditions ?? [StorageProvider.original(file.mediaType, file.sizeBytes === null ? null : Number(file.sizeBytes))];
 
-                events.push({ name: "file_created", body: { file: FileMapper.sheet(file) } });
-
-                if (file.status === "available") {
-                    events.push(await this.state.availableEvent(library, file, {
-                        renditions: item.renditions ?? [StorageProvider.original(file.mediaType, file.sizeBytes === null ? null : Number(file.sizeBytes))],
-                        attachments: item.attachments.map((attachment) => LibrarySyncPageRunner.attachmentRow(file.id, attachment)),
-                    }));
-                }
+                events.push({
+                    name: "file_imported",
+                    body: {
+                        file: { ...FileMapper.sheet(file), status: available ? "available" : "pending" },
+                        renditions: available ? renditions.slice(0, 16).map((one) => FileMapper.renditionSummary(one)) : [],
+                        attachments: item.attachments.map((attachment) => FileMapper.attachmentReference(LibrarySyncPageRunner.attachmentRow(file.id, attachment))),
+                    },
+                });
             }
 
             await this.outbox.record(events);

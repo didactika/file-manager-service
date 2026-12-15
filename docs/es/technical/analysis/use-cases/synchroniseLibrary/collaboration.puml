@@ -22,7 +22,7 @@ worker --> sync : 4: one page per job
 sync --> gateway : 5: list(cursor)
 sync --> state : 6: apply known files
 sync --> file : 7: adopt unknown files
-sync --> event : 8: file_created, file_available
+sync --> event : 8: file_imported
 sync --> task : 9: counters, close
 sync --> event : 10: library_synchronised
 

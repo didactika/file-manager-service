@@ -23,7 +23,7 @@ start -> db : task running, queue page 1 with startedAt
 loop each page
   page -> provider : list(cursor, maxPageSize)
   page -> state : apply(known file, listed state)
-  page -> db : adopt unknown files without a mark, file_created, file_available (one transaction)
+  page -> db : adopt unknown files without a mark, file_imported (one transaction)
   page -> db : synced_at, counters
   opt next cursor
     page -> db : queue the next page

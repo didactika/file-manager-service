@@ -157,7 +157,7 @@ Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the
 
 ### `POST /v1/libraries/{library}/files/upload`
 
-`multipart/form-data` with `name`, `media_type`, `folder`, `languages` (comma separated or repeated) and `metadata` (a JSON object), all optional and all before `file`, the content, which is the last field. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `pending` while the provider processes it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
+`multipart/form-data` with `name`, `media_type`, `folder`, `languages` (comma separated or repeated) and `metadata` (a JSON object), all optional and in any order around `file`, the content; only `media_type` has to come before it. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `pending` while the provider processes it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
 
 ### The file
 

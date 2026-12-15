@@ -44,7 +44,7 @@ describe("the background work", () => {
         writeFileSync(target, content);
     };
 
-    it("adopts what was created outside, publishes only real differences and does not bring back deleted files", async () => {
+    it("adopts what was created outside as imported, never as created or newly available, publishes only real differences and does not bring back deleted files", async () => {
         await request("POST", "/v1/libraries", { provider: "local", external_id: "sync", name: "Synchronised" });
         writeOutside("sync", "lectures/intro.mp4", "intro");
         writeOutside("sync", "notes.pdf", "notes");
@@ -76,8 +76,13 @@ describe("the background work", () => {
         const names = (await outboxEvents(app)).map((event) => event.name);
 
         expect(names.filter((name) => name === "library_synchronised")).toHaveLength(2);
-        expect(names.filter((name) => name === "file_created")).toHaveLength(2);
+        expect(names.filter((name) => name === "file_imported")).toHaveLength(2);
+        expect(names.filter((name) => name === "file_created" || name === "file_available")).toHaveLength(0);
         expect(names.filter((name) => name === "file_deleted")).toHaveLength(2);
+
+        const imported = (await outboxEvents(app)).filter((event) => event.name === "file_imported").map((event) => event.payload as { file: { name: string } });
+
+        expect(imported.find((one) => one.file.name === "notes.pdf")).toMatchObject({ file: { name: "notes.pdf", status: "available" }, renditions: [{ kind: "original" }], attachments: [] });
     });
 
     it("keeps a pending file that the synchronisation does not find, because its content is still arriving", async () => {

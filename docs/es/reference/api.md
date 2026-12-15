@@ -157,7 +157,7 @@ Cuerpo `{ "name", "region"?, "settings"? }`, `region` `DE` por defecto. Crea la 
 
 ### `POST /v1/libraries/{library}/files/upload`
 
-`multipart/form-data` con `name`, `media_type`, `folder`, `languages` (separadas por comas o repetidas) y `metadata` (un objeto JSON), todos opcionales y todos antes de `file`, el contenido, que es el último campo. `name` y `media_type` toman por defecto los del archivo enviado. `201` con `{ "file": … }` cuando el contenido ya está en el proveedor (`available`, o `pending` mientras el proveedor lo procesa). Errores: `400 invalid_request` (no es un formulario, falta `file`, un campo después de él, un campo incorrecto), `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; el archivo se borra cuando la subida falla. Publica `file_created`, y `file_available` cuando el contenido se puede leer. Véase [Subir un archivo](page:guides/upload-a-file).
+`multipart/form-data` con `name`, `media_type`, `folder`, `languages` (separadas por comas o repetidas) y `metadata` (un objeto JSON), todos opcionales y en cualquier orden alrededor de `file`, el contenido; solo `media_type` tiene que ir antes. `name` y `media_type` toman por defecto los del archivo enviado. `201` con `{ "file": … }` cuando el contenido ya está en el proveedor (`available`, o `pending` mientras el proveedor lo procesa). Errores: `400 invalid_request` (no es un formulario, falta `file`, un campo después de él, un campo incorrecto), `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; el archivo se borra cuando la subida falla. Publica `file_created`, y `file_available` cuando el contenido se puede leer. Véase [Subir un archivo](page:guides/upload-a-file).
 
 ### El archivo
 

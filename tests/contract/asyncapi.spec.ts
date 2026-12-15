@@ -1,7 +1,7 @@
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { ProcessStatus, ProcessType } from "@prisma/client";
@@ -89,6 +89,10 @@ describe("the AsyncAPI contract", () => {
         await call("PATCH", `/v1/files/${uuid}`, { languages: ["es", "en"] });
         await call("PUT", `/v1/files/${uuid}/attachments/caption/es`, { media_type: "text/vtt", language: "es", origin: "generated", content: "WEBVTT\n" });
         await call("DELETE", `/v1/files/${uuid}/attachments/caption/es`);
+        const outside = path.join(process.env.LOCAL_STORAGE_ROOT!, "events", "handbooks", "handbook.pdf");
+
+        mkdirSync(path.dirname(outside), { recursive: true });
+        writeFileSync(outside, "handbook");
         await call("POST", "/v1/libraries/local:events/sync");
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
 

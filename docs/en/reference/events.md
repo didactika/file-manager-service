@@ -28,7 +28,8 @@ This page lists every message of the service on the bus. The [AsyncAPI document]
 | `file-manager.library_registered` | Event | A library is registered |
 | `file-manager.library_updated` | Event | A library is renamed |
 | `file-manager.library_removed` | Event | A library is removed |
-| `file-manager.file_created` | Event | A file is created or adopted |
+| `file-manager.file_created` | Event | A file is created |
+| `file-manager.file_imported` | Event | A synchronisation found a file that was already at the provider |
 | `file-manager.file_available` | Event | Its content can be read |
 | `file-manager.file_updated` | Event | Its sheet changed |
 | `file-manager.file_deleted` | Event | It was deleted |
@@ -88,7 +89,7 @@ A library was removed from the service. No `file_deleted` is published for its f
 
 ### `file-manager.file_created`
 
-A file exists and its content has not arrived: created through the API, or adopted by a synchronisation (then followed by `file_available` when the provider already has the content). `file` is the sheet.
+A file exists and its content has not arrived: it was created through the API. `file` is the sheet. A file found by a synchronisation publishes `file_imported` instead.
 
 ```json
 {
@@ -108,9 +109,40 @@ A file exists and its content has not arrived: created through the API, or adopt
 }
 ```
 
+### `file-manager.file_imported`
+
+A synchronisation found a file that was already at the provider, and the service now knows it. It is published instead of `file_created` and `file_available`, so that whoever acts on new files does not take a whole catalogue for new. A file imported as `pending` publishes `file_available` later, when its content is ready.
+
+| Field | Meaning |
+|---|---|
+| `file` | The sheet, with `status`: `pending` or `available` |
+| `renditions` | Up to 16, as the provider listed them; empty while the file is `pending` |
+| `attachments` | The attachment references of the file |
+
+```json
+{
+  "uuid": "5e0c1d7a-9b42-4c3e-8f61-2a7d9c0b4e15",
+  "fired_at": "2026-12-11T09:00:00.000Z",
+  "file": {
+    "uuid": "7c1e2f3a-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
+    "library": { "provider": "local", "external_id": "example-documents" },
+    "folder": "handbooks",
+    "name": "handbook.pdf",
+    "media_type": "application/pdf",
+    "size_bytes": 482113,
+    "duration_seconds": null,
+    "languages": [],
+    "metadata": {},
+    "status": "available"
+  },
+  "renditions": [{ "key": "original", "kind": "original", "has_audio": false, "has_video": false, "size_bytes": 482113 }],
+  "attachments": []
+}
+```
+
 ### `file-manager.file_available`
 
-The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh or a synchronisation; the state is always read from the provider first.
+The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh, or a synchronisation that finds ready a file the service already knew as `pending`; the state is always read from the provider first.
 
 | Field | Meaning |
 |---|---|

@@ -5735,6 +5735,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "uuid",
+                  "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                  "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                  "disabled": true
+                },
+                {
                   "key": "status",
                   "value": "available",
                   "description": "Only the files in this status.",
@@ -5749,7 +5755,7 @@
                 {
                   "key": "q",
                   "value": "Lesson",
-                  "description": "Only the files whose name contains this text, whatever the case.",
+                  "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                   "disabled": true
                 },
                 {
@@ -5824,6 +5830,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "available",
                       "description": "Only the files in this status.",
@@ -5838,7 +5850,7 @@
                     {
                       "key": "q",
                       "value": "Lesson",
-                      "description": "Only the files whose name contains this text, whatever the case.",
+                      "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                       "disabled": true
                     },
                     {
@@ -5923,6 +5935,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "available",
                       "description": "Only the files in this status.",
@@ -5937,7 +5955,7 @@
                     {
                       "key": "q",
                       "value": "Lesson",
-                      "description": "Only the files whose name contains this text, whatever the case.",
+                      "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                       "disabled": true
                     },
                     {
@@ -6022,6 +6040,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "available",
                       "description": "Only the files in this status.",
@@ -6036,7 +6060,7 @@
                     {
                       "key": "q",
                       "value": "Lesson",
-                      "description": "Only the files whose name contains this text, whatever the case.",
+                      "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                       "disabled": true
                     },
                     {
@@ -6121,6 +6145,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "available",
                       "description": "Only the files in this status.",
@@ -6135,7 +6165,7 @@
                     {
                       "key": "q",
                       "value": "Lesson",
-                      "description": "Only the files whose name contains this text, whatever the case.",
+                      "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                       "disabled": true
                     },
                     {
@@ -6220,6 +6250,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "available",
                       "description": "Only the files in this status.",
@@ -6234,7 +6270,7 @@
                     {
                       "key": "q",
                       "value": "Lesson",
-                      "description": "Only the files whose name contains this text, whatever the case.",
+                      "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                       "disabled": true
                     },
                     {
@@ -6319,6 +6355,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "Only these files. Repeat the parameter or separate the uuids with commas; at most 200.",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "available",
                       "description": "Only the files in this status.",
@@ -6333,7 +6375,7 @@
                     {
                       "key": "q",
                       "value": "Lesson",
-                      "description": "Only the files whose name contains this text, whatever the case.",
+                      "description": "Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.",
                       "disabled": true
                     },
                     {

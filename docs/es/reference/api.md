@@ -212,7 +212,8 @@ Cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`. `
 | `folder` | Solo los archivos que están directamente en esta carpeta |
 | `status` | `pending` o `available` |
 | `media_type` | Un tipo de medio; `type/*` abarca todos los subtipos |
-| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas |
+| `uuid` | Uno de estos uuid: el parámetro repetido o una lista separada por comas, hasta 200 |
+| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas, o el uuid o el id en el proveedor es este texto |
 | `updated_since` | Cambiado en esta hora ISO 8601 con zona horaria, o después |
 | `include` | `renditions`, `attachments`, separados por comas |
 | `page`, `limit`, `cursor` | Paginación, por página o por cursor; no `page` junto con `cursor` |

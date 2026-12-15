@@ -212,7 +212,8 @@ Any other field, `languages` among them, answers `400 invalid_request`. `201` wi
 | `folder` | Only the files directly in this folder |
 | `status` | `pending` or `available` |
 | `media_type` | A media type; `type/*` takes every subtype |
-| `q` | The name contains this text, whatever the case |
+| `uuid` | One of these uuids: the parameter repeated or a list separated by commas, up to 200 |
+| `q` | The name contains this text, whatever the case, or the uuid or the id at the provider is this text |
 | `updated_since` | Changed at or after this ISO 8601 time with a time zone |
 | `include` | `renditions`, `attachments`, separated by commas |
 | `page`, `limit`, `cursor` | Paging, by page or by cursor; not `page` with `cursor` |

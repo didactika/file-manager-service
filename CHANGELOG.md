@@ -8,6 +8,10 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `GET /v1/libraries/{provider}/{external_id}/files` takes `uuid`, one or several (repeated or
+  separated by commas, up to 200), and `q` also finds a file by its uuid or by its id at the
+  provider, such as the video id of Bunny Stream.
+
 - `GET /v1/openapi.json`, `/v1/openapi.yaml`, `/v1/asyncapi.json` and `/v1/asyncapi.yaml` serve the
   contracts of the service, the files kept in `docs/api`, to whoever has the scope `files:read`.
   The OpenAPI document comes with the address of the deployment as its server. The image now

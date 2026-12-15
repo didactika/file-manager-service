@@ -1,15 +1,45 @@
 ---
 title: Subir un archivo
-summary: Cómo crear un archivo y enviar su contenido de cada una de las tres formas, directamente al proveedor con un permiso firmado, a través del servicio o copiado por el proveedor desde una dirección, y cómo saber cuándo está disponible.
+summary: Cómo crear un archivo y enviar su contenido, en una sola petición de formulario o en dos pasos (directamente al proveedor con un permiso firmado, a través del servicio o copiado por el proveedor desde una dirección), y cómo saber cuándo está disponible.
 order: 30
 ---
 
-Subir un archivo lleva dos pasos: pedir el archivo al servicio y después enviar el contenido como indica la respuesta. Por dónde viaja el contenido depende del módulo de la biblioteca, y lo indica la respuesta del primer paso. Las llamadas necesitan `files:write`.
+La forma más sencilla es una sola petición de formulario con el archivo dentro. Si no, subir un archivo lleva dos pasos: pedir el archivo al servicio y después enviar el contenido como indica la respuesta. Por dónde viaja el contenido depende del módulo de la biblioteca, y lo indica la respuesta del primer paso. Las llamadas necesitan `files:write`.
 
 ```bash
 export FM=https://files.example.org
 export AUTH="authorization: Bearer fmk_ingest.…"
 ```
+
+## En una sola petición
+
+`POST /v1/libraries/{library}/files/upload` crea el archivo y recibe su contenido en la misma petición `multipart/form-data`, con cualquier módulo: el contenido pasa por el servicio, que lo reenvía según llega y nunca lo guarda. Es la forma más sencilla cuando el cliente es un formulario, Postman o un script que no habla TUS.
+
+```bash
+curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream:100001/files/upload \
+  -F name="Lesson 01" -F languages=es,en -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
+  -F file=@lesson-01.mp4
+```
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `file` | Sí | El contenido. Debe ser el **último** campo del formulario |
+| `name` | No | El nombre del archivo; si falta, el nombre del archivo enviado |
+| `media_type` | No | Su tipo de medio; si falta, el que el cliente declaró para `file` |
+| `folder` | No | Una ruta de carpeta como `courses/2026` |
+| `languages` | No | Etiquetas BCP 47, la principal primero, separadas por comas o enviadas como varios campos |
+| `metadata` | No | Un objeto JSON de hasta 64 pares de texto, 4 KiB en total |
+
+La respuesta es `201` con `{ "file": … }` cuando el contenido ya está en el proveedor: `available`, o `pending` mientras el proveedor aún lo procesa, como hace Bunny Stream mientras codifica (véase el paso 3). No hay que calcular nada antes, ni siquiera el tamaño.
+
+| Regla | Respuesta si no se cumple |
+|---|---|
+| El cuerpo es `multipart/form-data` con un archivo en el campo `file` | `400 invalid_request` |
+| Ningún campo va después de `file`: el servicio reenvía el contenido en cuanto empieza, así que debe conocer el archivo para entonces | `400 invalid_request`, y el archivo se borra |
+| Los campos siguen las mismas reglas que en el paso 1 | `400 invalid_request` |
+| El contenido es como mucho `PROXY_UPLOAD_MAX_BYTES` (5 GiB) | `413 payload_too_large`, y el archivo se borra |
+
+Las demás formas, más abajo, envían el contenido directamente al proveedor y reanudan una subida cortada; esta no, así que para archivos muy grandes en redes poco fiables es mejor TUS o un `PUT` firmado.
 
 ## 1. Pedir el archivo
 

@@ -45,15 +45,17 @@ function request(method, path, operation, shared, body) {
     const variable = parameters.filter((one) => one.in === "path").map((one) => ({ key: one.name, value: sample(one), description: one.description ?? "" }));
     const segments = path.split("/").filter(Boolean).map((part) => part.replace(/^\{(.+)\}$/, ":$1"));
     const enabled = query.filter((one) => !one.disabled).map((one) => `${one.key}=${one.value}`).join("&");
+    const form = body !== undefined && body.type === "multipart/form-data";
     const built = {
         method: method.toUpperCase(),
-        header: body === undefined ? [] : [{ key: "Content-Type", value: body.type }],
+        header: body === undefined || form ? [] : [{ key: "Content-Type", value: body.type }],
         url: { raw: `{{baseUrl}}/${segments.join("/")}${enabled ? `?${enabled}` : ""}`, host: ["{{baseUrl}}"], path: segments, ...(query.length ? { query } : {}), ...(variable.length ? { variable } : {}) },
         description: [operation.description ?? "", operation.security?.[0]?.bearer?.length ? `Scope: ${operation.security[0].bearer.join(", ")}.` : ""].filter(Boolean).join("\n\n"),
     };
 
     if (Array.isArray(operation.security) && operation.security.length === 0) built.auth = { type: "noauth" };
-    if (body !== undefined) built.body = { mode: "raw", raw: typeof body.value === "string" ? body.value : JSON.stringify(body.value, null, 2), options: { raw: { language: body.type.includes("json") ? "json" : "text" } } };
+    if (form) built.body = { mode: "formdata", formdata: Object.entries(body.value).map(([key, value]) => (key === "file" ? { key, type: "file", src: [] } : { key, value: String(value), type: "text" })) };
+    else if (body !== undefined) built.body = { mode: "raw", raw: typeof body.value === "string" ? body.value : JSON.stringify(body.value, null, 2), options: { raw: { language: body.type.includes("json") ? "json" : "text" } } };
 
     return built;
 }

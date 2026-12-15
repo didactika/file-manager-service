@@ -86,6 +86,8 @@ Después envíe **Provider modules installed and their capabilities**. Un `200` 
    - con S3, Google Cloud Storage o Azure, cree una petición nueva `PUT` a la propia `upload.url`, con las cabeceras de `upload.headers`, el archivo como cuerpo **binary** y **No Auth**;
    - con Bunny Stream, use un cliente TUS: Postman no reanuda subidas TUS.
 
+   O sáltese los pasos 2 y 3 con **Create a file and send its content in one form**: fije `library`, elija el archivo en la fila `file` de **Body**, **form-data**, deje `file` como última fila y envíe. La respuesta es `201` con el archivo, con cualquier módulo.
+
 4. **Read a file** con `uuid` fijado al archivo: `status` es `available` en cuanto ha llegado el contenido. Active el parámetro de consulta `include` para ver `renditions` y `attachments`.
 
 ## 6. Compartirlo y leerlo

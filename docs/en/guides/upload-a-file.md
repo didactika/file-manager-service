@@ -1,15 +1,45 @@
 ---
 title: Upload a file
-summary: How to create a file and send its content in each of the three ways, straight to the provider with a signed grant, through the service, or copied by the provider from an address, and how to know when it is available.
+summary: How to create a file and send its content, in one form request or in two steps (straight to the provider with a signed grant, through the service, or copied by the provider from an address), and how to know when it is available.
 order: 30
 ---
 
-Uploading a file takes two steps: ask the service for the file, then send the content as the answer says. Which way the content travels depends on the module of the library, and the answer of the first step tells it. The calls need `files:write`.
+The simplest way is one form request with the file in it. Otherwise uploading a file takes two steps: ask the service for the file, then send the content as the answer says. Which way the content travels depends on the module of the library, and the answer of the first step tells it. The calls need `files:write`.
 
 ```bash
 export FM=https://files.example.org
 export AUTH="authorization: Bearer fmk_ingest.…"
 ```
+
+## In one request
+
+`POST /v1/libraries/{library}/files/upload` creates the file and takes its content in the same `multipart/form-data` request, with any module: the content goes through the service, which passes it on as it arrives and never stores it. It is the simplest way when the client is a form, Postman or a script that does not speak TUS.
+
+```bash
+curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream:100001/files/upload \
+  -F name="Lesson 01" -F languages=es,en -F folder=courses/2026 -F 'metadata={"unit":"01"}' \
+  -F file=@lesson-01.mp4
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `file` | Yes | The content. It must be the **last** field of the form |
+| `name` | No | The name of the file; the name of the file sent when absent |
+| `media_type` | No | Its media type; the one the client declared for `file` when absent |
+| `folder` | No | A folder path such as `courses/2026` |
+| `languages` | No | BCP 47 tags, the main one first, separated by commas or sent as several fields |
+| `metadata` | No | A JSON object of up to 64 pairs of text, 4 KiB in total |
+
+The answer is `201` with `{ "file": … }` once the content is at the provider: `available`, or `pending` while the provider still processes it, as Bunny Stream does while it encodes (see step 3). Nothing has to be computed beforehand, not even the size.
+
+| Rule | Answer when broken |
+|---|---|
+| The body is `multipart/form-data` with one file in the field `file` | `400 invalid_request` |
+| No field comes after `file`: the service sends the content on as soon as it starts, so it must know the file by then | `400 invalid_request`, and the file is deleted |
+| The fields follow the same rules as in step 1 | `400 invalid_request` |
+| The content is at most `PROXY_UPLOAD_MAX_BYTES` (5 GiB) | `413 payload_too_large`, and the file is deleted |
+
+The other ways below send the content straight to the provider and resume a cut upload; this one does not, so for very large files over unreliable networks prefer TUS or a signed `PUT`.
 
 ## 1. Ask for the file
 

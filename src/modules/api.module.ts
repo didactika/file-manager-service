@@ -11,7 +11,9 @@ import { GrantsController } from "./grants/grants.controller";
 import { LibrariesController } from "./libraries/libraries.controller";
 import { OperationsController } from "./operations/operations.controller";
 import { OperationsService } from "./operations/operations.service";
+import { FormUploadService } from "./uploads/form-upload.service";
 import { TasksController } from "./tasks/tasks.controller";
+import { FormUploadController } from "./uploads/form-upload.controller";
 import { UploadsController } from "./uploads/uploads.controller";
 import { WebhooksController } from "./webhooks/webhooks.controller";
 import { ProblemFilter } from "../shared/http/problem.filter";
@@ -44,12 +46,14 @@ import { ProblemFilter } from "../shared/http/problem.filter";
         AttachmentsController,
         GrantsController,
         UploadsController,
+        FormUploadController,
         WebhooksController,
         TasksController,
         OperationsController,
     ],
     providers: [
         OperationsService,
+        FormUploadService,
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_FILTER, inject: [ConfigService], useFactory: (config: ConfigService) => new ProblemFilter(config.getOrThrow<string>("PUBLIC_BASE_URL")) },
     ],

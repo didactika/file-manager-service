@@ -18,11 +18,12 @@ import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { TasksService } from "../tasks/tasks.service";
 import FileMapper from "./file.mapper";
-import type { FileWithLibrary, Include } from "../../types/files/files.types";
+import type { FileWithLibrary, Include, NewFileFields } from "../../types/files/files.types";
 import { FileStateService } from "./file-state.service";
 import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
-import type { NewObject, UploadGrant } from "../../types/providers/provider.types";
+import type { NewObject, ReservedObject, UploadGrant } from "../../types/providers/provider.types";
+import type { CreatedForUpload } from "../../types/uploads/uploads.types";
 
 /** Batches up to this size are done inside the call; larger ones become a task. */
 export const BATCH_SYNC_LIMIT = 100;
@@ -85,32 +86,7 @@ export class FilesService {
             upload = { protocol: "put", url: `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/uploads/${proxyToken}`, headers: { "content-type": body.media_type }, expiresAt };
         }
 
-        const file = await runTransaction(async (tx) => {
-            if (body.folder) await tx.folder.createMany({ data: [{ libraryId: library.row.id, path: body.folder }], skipDuplicates: true });
-
-            const created = await tx.file.create({
-                data: {
-                    uuid,
-                    libraryId: library.row.id,
-                    folder: body.folder ?? null,
-                    name: body.name,
-                    mediaType: body.media_type,
-                    sizeBytes: body.size_bytes === undefined ? null : BigInt(body.size_bytes),
-                    languages: body.languages,
-                    metadata: body.metadata,
-                    providerRef: reserved.providerRef,
-                    providerData: (reserved.providerData ?? {}) as object,
-                },
-                include: { library: true },
-            });
-
-            await tx.upload.create({ data: { fileId: created.id, protocol: upload?.protocol ?? "copy", tokenHash: proxyToken ? HashUtils.sha256(proxyToken) : null, expiresAt } });
-            await tx.deletedRecord.deleteMany({ where: { modelName: "file", key: FileStateService.markKey(library.row.id, reserved.providerRef) } });
-            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: new Date().toISOString() }, { availableAt: new Date(Date.now() + 15_000) });
-            await this.outbox.record([{ name: "file_created", body: { file: FileMapper.sheet(created) } }]);
-
-            return created;
-        });
+        const file = await this.record(library, uuid, body, reserved, upload?.protocol ?? "copy", proxyToken, expiresAt);
 
         this.audit.record({ subject: identity.subject, action: "create_file", target: libraryName, targetUuid: uuid, result: "ok" });
 
@@ -118,6 +94,70 @@ export class FilesService {
             file: FileMapper.toApi(file),
             upload: upload ? { protocol: upload.protocol, url: upload.url, headers: upload.headers, expires_at: upload.expiresAt.toISOString() } : null,
         };
+    }
+
+    /**
+     * Creates a file whose content comes through the service in the same
+     * request, as `POST /v1/libraries/{library}/files/upload` does: no upload
+     * grant is handed out, whatever the provider can sign.
+     *
+     * @param identity - The caller.
+     * @param libraryName - `<provider>:<external_id>`.
+     * @param fields - The file, as the form described it.
+     * @returns The open library and the file, pending its content.
+     */
+    public async createForUpload(identity: Identity, libraryName: string, fields: NewFileFields): Promise<CreatedForUpload> {
+        const library = await this.resolver.open(identity, libraryName);
+        const uuid = randomUUID();
+        const reserved = await library.provider.reserve(library.context, { uuid, name: fields.name, mediaType: fields.media_type, folder: fields.folder ?? null });
+        const expiresAt = new Date(Date.now() + this.config.getOrThrow<number>("UPLOAD_GRANT_SECONDS") * 1000);
+        const file = await this.record(library, uuid, fields, reserved, "multipart", null, expiresAt);
+
+        this.audit.record({ subject: identity.subject, action: "create_file", target: libraryName, targetUuid: uuid, result: "ok" });
+
+        return { library, file };
+    }
+
+    /**
+     * Records a new file, pending its content, with its upload, its first check
+     * and `file_created`, all in one transaction.
+     *
+     * @param library - The open library.
+     * @param uuid - The `uuid` of the file.
+     * @param fields - The file.
+     * @param reserved - What the provider reserved.
+     * @param protocol - How the content arrives.
+     * @param proxyToken - The token of an upload through the service, if any.
+     * @param expiresAt - When the upload expires.
+     * @returns The file with its library.
+     */
+    private async record(library: OpenLibrary, uuid: string, fields: NewFileFields, reserved: ReservedObject, protocol: string, proxyToken: string | null, expiresAt: Date): Promise<FileWithLibrary> {
+        return await runTransaction(async (tx) => {
+            if (fields.folder) await tx.folder.createMany({ data: [{ libraryId: library.row.id, path: fields.folder }], skipDuplicates: true });
+
+            const created = await tx.file.create({
+                data: {
+                    uuid,
+                    libraryId: library.row.id,
+                    folder: fields.folder ?? null,
+                    name: fields.name,
+                    mediaType: fields.media_type,
+                    sizeBytes: fields.size_bytes === undefined ? null : BigInt(fields.size_bytes),
+                    languages: fields.languages,
+                    metadata: fields.metadata,
+                    providerRef: reserved.providerRef,
+                    providerData: (reserved.providerData ?? {}) as object,
+                },
+                include: { library: true },
+            });
+
+            await tx.upload.create({ data: { fileId: created.id, protocol, tokenHash: proxyToken ? HashUtils.sha256(proxyToken) : null, expiresAt } });
+            await tx.deletedRecord.deleteMany({ where: { modelName: "file", key: FileStateService.markKey(library.row.id, reserved.providerRef) } });
+            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: new Date().toISOString() }, { availableAt: new Date(Date.now() + 15_000) });
+            await this.outbox.record([{ name: "file_created", body: { file: FileMapper.sheet(created) } }]);
+
+            return created;
+        });
     }
 
     /**

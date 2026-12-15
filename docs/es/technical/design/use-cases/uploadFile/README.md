@@ -23,10 +23,12 @@ Análisis: [README](../../../analysis/use-cases/uploadFile/README.md)
 | `FilesService.create` | servicio | `src/modules/files/files.service.ts` |
 | `AddressGuard.check` | validación | `src/shared/utils/address-guard.ts` |
 | `StorageProvider.reserve`, `uploadGrant`, `copyFrom`, `write`, `stat` | módulo de proveedor | `src/modules/providers/core/storage-provider.ts` |
-| `UploadsController.receive`, `UploadsService.receive` | controlador, servicio | `src/modules/uploads/` |
+| `UploadsController.receive`, `UploadsService.receive`, `UploadsService.deliver` | controlador, servicio | `src/modules/uploads/` |
+| `FormUploadController.upload`, `FormUploadService.upload`, `FilesService.createForUpload` | controlador, servicio | `src/modules/uploads/`, `src/modules/files/files.service.ts` |
+| `MultipartReader` | lector de flujo | `src/shared/http/multipart-reader.ts` |
 | `UploadVerificationRunner` | ejecutor de trabajos | `src/modules/worker/runners/upload-verification.runner.ts` |
 | `FileStateService.apply`, `availableEvent` | servicio | `src/modules/files/file-state.service.ts` |
-| `FileCreateSchema` | esquema | `src/types/api/api.schemas.ts` |
+| `FileCreateSchema`, `FileUploadFormSchema` | esquema | `src/types/api/api.schemas.ts` |
 
 ## Secuencia
 
@@ -37,6 +39,7 @@ Análisis: [README](../../../analysis/use-cases/uploadFile/README.md)
 | Operación | Entrada | Salida | Errores |
 | --- | --- | --- | --- |
 | `POST /v1/libraries/{library}/files` | `name`, `media_type`, `size_bytes`, `folder`, `languages`, `metadata`, `source_url` | `201` con `file` y `upload` (`protocol`, `url`, `headers`, `expires_at`), o `upload: null` para una copia | `400`, `404`, `422 upload_too_large`, `501 not_supported`, `502 provider_error` |
+| `POST /v1/libraries/{library}/files/upload` | `multipart/form-data`: `name`, `media_type`, `folder`, `languages`, `metadata` y, al final, `file` | `201` con `file`, `available` o `pending` mientras el proveedor lo procesa | `400`, `403`, `404`, `413 payload_too_large`, `502`; el archivo se borra si la subida falla |
 | `PUT /v1/uploads/{token}` | el contenido en bruto, `Content-Type`, `Content-Length` | `200` con `uuid` y `status: available` | `404`, `409 file_already_available`, `413 payload_too_large`, `422 upload_body_not_raw`, `502` |
 | Eventos `file_created`, `file_available` | la ficha del archivo; versiones y adjuntos | filas en la bandeja de salida | ninguno |
 

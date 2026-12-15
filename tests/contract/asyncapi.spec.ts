@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { PrismaService } from "../../src/database/prisma.service";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
-import { IssueReadGrantOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { drainQueue } from "../support/queue-drain";
 import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
@@ -60,7 +60,7 @@ describe("the AsyncAPI contract", () => {
     });
 
     it("describes the orders as the subscriber reads them", () => {
-        const schemas = { issue_read_grant: IssueReadGrantOrderSchema, store_attachment: StoreAttachmentOrderSchema };
+        const schemas = { issue_read_grant: IssueReadGrantOrderSchema, store_attachment: StoreAttachmentOrderSchema, read_attachment: ReadAttachmentOrderSchema };
 
         for (const [name, schema] of Object.entries(schemas)) {
             const message = Object.values(messages).find((one) => one.name === name);
@@ -106,6 +106,10 @@ describe("the AsyncAPI contract", () => {
         await drainQueue(app, [ProcessType.ISSUE_READ_GRANT, ProcessType.STORE_ATTACHMENT]);
         await queue.enqueue(ProcessType.STORE_ATTACHMENT, { ...order(uuid), attachment: caption, replace: "never" });
         await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
+        await queue.enqueue(ProcessType.READ_ATTACHMENT, { ...order(uuid), attachment: { kind: "caption", language: "es", origin: "generated" } });
+        await queue.enqueue(ProcessType.READ_ATTACHMENT, { ...order(uuid), attachment: { kind: "caption", key: "caption-fr" } });
+        await queue.enqueue(ProcessType.READ_ATTACHMENT, { ...order(randomUUID()), attachment: { kind: "caption", language: "es", origin: "manual" } });
+        await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
         await call("DELETE", `/v1/files/${uuid}`);
 
         const prisma = app.get(PrismaService);

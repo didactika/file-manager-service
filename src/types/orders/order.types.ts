@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { IssueReadGrantOrderSchema, OrderAttachmentSchema, ReplacePolicySchema, StoreAttachmentOrderSchema } from "./order.schemas";
+import type { IssueReadGrantOrderSchema, OrderAttachmentSchema, ReadAttachmentOrderSchema, ReplacePolicySchema, StoreAttachmentOrderSchema } from "./order.schemas";
 import type { OrderRequestBody } from "../events/event.types";
 
 /** The order `issue_read_grant`, as validated. */
@@ -8,6 +8,9 @@ export type IssueReadGrantOrder = z.infer<typeof IssueReadGrantOrderSchema>;
 /** The order `store_attachment`, as validated. */
 export type StoreAttachmentOrder = z.infer<typeof StoreAttachmentOrderSchema>;
 
+/** The order `read_attachment`, as validated. */
+export type ReadAttachmentOrder = z.infer<typeof ReadAttachmentOrderSchema>;
+
 /** The attachment of `store_attachment`, as validated. */
 export type OrderAttachment = z.infer<typeof OrderAttachmentSchema>;
 
@@ -15,7 +18,7 @@ export type OrderAttachment = z.infer<typeof OrderAttachmentSchema>;
 export type ReplacePolicy = z.infer<typeof ReplacePolicySchema>;
 
 /** The orders the service takes, by name; the type of each is `<EVENT_NAMESPACE>.<name>`. */
-export type OrderName = "issue_read_grant" | "store_attachment";
+export type OrderName = "issue_read_grant" | "store_attachment" | "read_attachment";
 
 /** Who sent an order and what it asked under, kept with its job. */
 export interface OrderOrigin {

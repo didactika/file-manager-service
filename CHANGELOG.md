@@ -8,6 +8,15 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- The order `read_attachment`: another service reads an attachment of a file, named by its key or
+  by its language (same tag first, then the same primary subtag) and optionally by its origin, and
+  gets `attachment_read` with the sheet of the attachment and its content as UTF-8 text, or
+  `attachment_read_refused` (`attachment_not_found`, `attachment_too_large` over 1 MiB or
+  `EVENT_MAX_BYTES`, `attachment_not_text`, `file_not_found`, `retries_exhausted`). The captioning
+  service uses it to translate from a caption written by a person. A migration adds the job type
+  `READ_ATTACHMENT`. A requester that signs its orders needs `file-manager.read_attachment` among
+  its `types` in `EVENT_TRUSTED_KEYS_FILE`.
+
 - `GET /v1/openapi.json`, `/v1/openapi.yaml`, `/v1/asyncapi.json` and `/v1/asyncapi.yaml` serve the
   contracts of the service, the files kept in `docs/api`, to whoever has the scope `files:read`.
   The OpenAPI document comes with the address of the deployment as its server. The image now

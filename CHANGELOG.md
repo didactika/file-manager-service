@@ -8,6 +8,17 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `LIBRARY_SYNC_INTERVAL_MINUTES` (`0`, off): the worker synchronises on its own, once per
+  interval, every library whose provider lists its files, so that videos deleted or renamed and
+  captions added or removed by hand at the provider reach the service; Bunny Stream sends no notice
+  of a deletion. `LIBRARY_SYNC_MAX_DELETE_PERCENT` (`20`): a scheduled synchronisation that would
+  remove more than that share of a library removes nothing, ends with `deletions_withheld` and
+  raises `notification_generated` (`library_sync_deletions_withheld`).
+- A synchronisation applies the name the provider gives a known file (`file_updated` with
+  `name`), and, for providers whose listing tells every attachment (`bunny-stream`), brings the
+  attachments of known files in line: new ones stored (`attachment_stored`), label and language
+  updated, missing ones removed (`attachment_removed`).
+
 - `GET /v1/openapi.json`, `/v1/openapi.yaml`, `/v1/asyncapi.json` and `/v1/asyncapi.yaml` serve the
   contracts of the service, the files kept in `docs/api`, to whoever has the scope `files:read`.
   The OpenAPI document comes with the address of the deployment as its server. The image now

@@ -58,10 +58,12 @@ El `worker` lee la biblioteca página a página, con la página más grande que 
 | Qué encuentra | Qué hace | Eventos |
 |---|---|---|
 | Un archivo que el servicio no conoce, y sin marca de borrado para él | Lo adopta: un registro nuevo con un `uuid` nuevo, `available` cuando el proveedor indica que está completo | `file_imported`, con el `status` del archivo |
-| Un archivo que el servicio conoce | Aplica el estado que da ahora el proveedor: tamaño, duración, disponibilidad | Solo si hay una diferencia real: `file_available` o `file_updated` |
+| Un archivo que el servicio conoce | Aplica el estado que da ahora el proveedor: nombre, tamaño, duración, disponibilidad | Solo si hay una diferencia real: `file_available` o `file_updated` |
+| Los adjuntos de un archivo conocido, cuando el proveedor los lista todos (`bunny-stream`) | Guarda los nuevos, actualiza la etiqueta y el idioma de los que cambiaron y elimina los que el proveedor ya no tiene. Un adjunto escrito después de leer la página no se toca | `attachment_stored`, `attachment_removed` |
 | Un archivo borrado a través del servicio, todavía marcado | Lo deja fuera: un archivo borrado nunca vuelve | Ninguno |
 | Al final, un archivo `available` creado antes de que empezara la sincronización que ninguna página ha listado | Lo elimina y deja una marca de borrado | `file_deleted` |
 | Al final, un archivo `pending` que ninguna página ha listado | Lo conserva: su contenido todavía está llegando, por una subida o una copia | Ninguno |
+| Al final de una sincronización programada, más archivos que eliminar que `LIBRARY_SYNC_MAX_DELETE_PERCENT` de los `available` | No elimina ninguno: es más probable un fallo del proveedor que una persona borrando. La tarea termina `completed` con `deletions_withheld`; pida una sincronización para eliminarlos | `notification_generated`, de tipo `library_sync_deletions_withheld` |
 
 Adoptar una página no cuesta ninguna llamada adicional al proveedor: el listado ya lo dice todo. Una sincronización de una biblioteca en la que no ha cambiado nada solo publica `library_synchronised`.
 
@@ -73,6 +75,10 @@ Cómo se nombra un archivo adoptado:
 | `bunny-stream` | El título del vídeo | Ninguna | Sus subtítulos, como `caption/<language code>`, `generated` cuando el código termina en `-auto` |
 
 Las claves bajo `.file-manager/`, las claves que terminan en `/` y las claves de adjuntos de la organización propia del servicio no se toman por archivos. El tipo de medio de un objeto viene del almacén, o de la extensión de su nombre cuando el almacén no lo da, y es `application/octet-stream` cuando ninguno de los dos lo indica. Los idiomas y los metadatos de un archivo adoptado empiezan vacíos.
+
+## Sola, de forma programada
+
+Con `LIBRARY_SYNC_INTERVAL_MINUTES` mayor que `0`, el `worker` sincroniza una vez por intervalo cada biblioteca cuyo proveedor lista sus archivos, para que lo que alguien cambia o borra a mano en el proveedor (un vídeo borrado o renombrado en Bunny, un subtítulo añadido o quitado) llegue al servicio y a quienes lo escuchan sin que nadie lo pida. Una biblioteca no se toca mientras tenga una sincronización en cola o en curso, ni hasta que haya pasado un intervalo desde que empezó la última, la pidiera quien la pidiera. Estas tareas las crea `scheduler`. Bunny Stream no avisa cuando se borra un vídeo, así que este es el camino por el que llegan esos borrados.
 
 ## Cuánto tarda
 

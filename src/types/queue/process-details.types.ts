@@ -31,6 +31,8 @@ export interface UploadVerificationDetails extends ProcessDetailsBase {
 export interface LibrarySyncDetails extends ProcessDetailsBase {
     taskUuid: string;
     libraryId: string;
+    /** Started by the service on its own, every `LIBRARY_SYNC_INTERVAL_MINUTES`. */
+    scheduled?: boolean;
 }
 
 /** One page of a library synchronisation. */
@@ -43,6 +45,8 @@ export interface LibrarySyncPageDetails extends ProcessDetailsBase {
     page: number;
     /** When the synchronisation started: files the provider no longer has and not seen since are removed at the end. */
     startedAt: string;
+    /** Started by the service on its own: its removals are held back above `LIBRARY_SYNC_MAX_DELETE_PERCENT`. */
+    scheduled?: boolean;
 }
 
 /** A change to apply to a file of a batch. */

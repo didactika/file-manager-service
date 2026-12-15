@@ -45,6 +45,8 @@ export class BunnyStreamProvider extends StorageProvider {
 
     public readonly terms: ProviderTerms = { block: "bunny_stream", library: "library_id", file: "video_id" };
 
+    public override readonly listsAttachments = true;
+
     public readonly capabilities: ReadonlySet<Capability> = new Set<Capability>([
         "direct_upload",
         "resumable_upload",

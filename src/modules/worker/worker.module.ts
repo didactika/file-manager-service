@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { LibrarySyncScheduler } from "./library-sync.scheduler";
 import { StoreAttachmentRunner } from "../attachments/store-attachment.runner";
 import { DomainModule } from "../domain.module";
 import { IssueReadGrantRunner } from "../grants/issue-read-grant.runner";
@@ -16,7 +17,7 @@ import { UploadVerificationRunner } from "./runners/upload-verification.runner";
  */
 @Module({
     imports: [DomainModule],
-    providers: [FileManagerWorker, ProviderNotificationRunner, UploadVerificationRunner, LibrarySyncRunner, LibrarySyncPageRunner, BatchRunner, RetentionRunner, IssueReadGrantRunner, StoreAttachmentRunner],
+    providers: [FileManagerWorker, LibrarySyncScheduler, ProviderNotificationRunner, UploadVerificationRunner, LibrarySyncRunner, LibrarySyncPageRunner, BatchRunner, RetentionRunner, IssueReadGrantRunner, StoreAttachmentRunner],
     exports: [FileManagerWorker],
 })
 export class WorkerModule {}

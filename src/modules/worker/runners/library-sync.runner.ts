@@ -38,7 +38,7 @@ export class LibrarySyncRunner implements ProcessRunner {
 
         await runTransaction(async () => {
             await this.tasks.start(details.taskUuid);
-            await this.queue.enqueue(ProcessType.LIBRARY_SYNC_PAGE, { taskUuid: details.taskUuid, libraryId: details.libraryId, cursor: null, page: 1, startedAt: new Date().toISOString() });
+            await this.queue.enqueue(ProcessType.LIBRARY_SYNC_PAGE, { taskUuid: details.taskUuid, libraryId: details.libraryId, cursor: null, page: 1, startedAt: new Date().toISOString(), ...(details.scheduled ? { scheduled: true } : {}) });
         });
 
         return { id: process.id, result: "succeeded" };

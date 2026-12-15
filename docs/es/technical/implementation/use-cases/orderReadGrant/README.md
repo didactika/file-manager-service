@@ -22,7 +22,7 @@ Diseño: [README](../../../design/use-cases/orderReadGrant/README.md)
 | `OrderSubscriberService.handlers` | suscriptor | `src/modules/orders/order-subscriber.service.ts:125` | sí |
 | `OrderSubscriberService.queueGrant` | suscriptor | `src/modules/orders/order-subscriber.service.ts:142` | sí |
 | `IssueReadGrantRunner.run` | ejecutor de trabajos | `src/modules/grants/issue-read-grant.runner.ts:44` | sí |
-| `RenditionChoice.lightestWithAudio` | regla | `src/modules/grants/rendition-choice.ts:21` | sí |
+| `RenditionChoice.lightestWithAudio` | regla | `src/modules/grants/rendition-choice.ts:22` | sí |
 | `OrderAnswers.uuidOf` | servicio | `src/modules/orders/order-answers.ts:37` | sí |
 | `OrderIdentity.of` | identidad | `src/modules/orders/order-identity.ts:24` | sí |
 | `FileManagerWorker.answerExhausted` | trabajador | `src/modules/worker/file-manager.worker.ts:143` | sí |

@@ -302,7 +302,7 @@ Cuerpo `{ "items": [...] }`, de 1 a 64 elementos, cada uno el cuerpo de un `PUT`
 | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | Al menos 60; se recorta a `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | `null` | De 1 a 1,000,000, o `null` para no poner límite |
 
-`201` con `uuid`, `file_uuid`, `rendition`, `url` (que solo se muestra aquí), `expires_at`, `max_uses`, `uses`. Errores: `409 file_not_available`, `404` para una variante que el archivo no tiene. A través de la API, una variante se nombra por su clave, como `play_720p`; la palabra clave `audio` solo pertenece a la orden `issue_read_grant`.
+`201` con `uuid`, `file_uuid`, `rendition`, `url` (que solo se muestra aquí), `expires_at`, `max_uses`, `uses`. Errores: `409 file_not_available`, `404` para una variante que el archivo no tiene, `422 no_audio` cuando se pide `audio` y ninguna variante tiene audio. Una variante se nombra por su clave, como `play_720p`, o con la palabra clave `audio`, la variante más ligera con audio; la respuesta da la clave de la variante que se lee.
 
 ### `DELETE /v1/grants/{uuid}`
 

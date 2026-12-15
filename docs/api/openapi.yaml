@@ -1133,6 +1133,7 @@ paths:
                         media_type: video/mp4
                         has_audio: true
                         has_video: true
+                        height: 240
                         size_bytes: null
                       - key: play_360p
                         kind: video
@@ -1839,9 +1840,10 @@ paths:
         The grant is an address of file manager, not of the provider. It works for one file
         and one rendition, expires, can have a maximum number of uses and can be revoked.
         `rendition` is the key of a rendition of the file (`original`, or one the provider
-        offers, such as `play_360p` on Bunny Stream). The keyword `audio`, which picks the
-        lightest rendition with audio, belongs only to the order `issue_read_grant` of the
-        bus.
+        offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the
+        lightest rendition with audio from what every provider tells (audio-only first, then
+        the renditions derived from the original by size or picture height, the original
+        last); the answer gives the key of the rendition read.
       security: [{bearer: ['grants:create']}]
       requestBody:
         required: true
@@ -2841,6 +2843,7 @@ components:
         has_audio: { type: boolean }
         has_video: { type: boolean }
         size_bytes: { type: [integer, 'null'] }
+        height: { type: integer, description: Height of the picture in pixels, when the provider tells it. }
     Attachment:
       type: object
       required: [kind, key, origin]

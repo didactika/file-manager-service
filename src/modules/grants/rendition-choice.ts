@@ -1,15 +1,16 @@
 import type { Rendition } from "../../types/providers/provider.types";
 
 /**
- * Which rendition an order for `audio` reads: the lightest one that has audio.
+ * Which rendition `audio` reads, in a grant asked for through the API or the
+ * order `issue_read_grant`: the lightest one that has audio.
  *
  * Audio-only renditions come first, then the renditions derived from the
  * original, then the original itself, which is the heaviest a provider keeps.
- * Within each group a known size goes first, the smallest first; a rendition
- * whose size the provider does not tell (Bunny's MP4 fallbacks) goes by the
- * height in its key (`play_240p` before `play_360p`). Without the groups the
- * original, the only rendition with a size, won over every lighter one. It is
- * the rule the captioning service applies on its own.
+ * Within each group a known size goes first, the smallest first; renditions
+ * whose size the provider does not tell go by the height of their picture, the
+ * lowest first, and those without either last. Only what every provider can
+ * tell is looked at, never the names of the renditions. Without the groups an
+ * original whose size is known won over lighter renditions whose size is not.
  */
 export default class RenditionChoice {
     /**
@@ -37,18 +38,12 @@ export default class RenditionChoice {
         if (one.sizeBytes !== null) return -1;
         if (other.sizeBytes !== null) return 1;
 
-        return RenditionChoice.height(one.key) - RenditionChoice.height(other.key);
+        return (one.height ?? Number.MAX_SAFE_INTEGER) - (other.height ?? Number.MAX_SAFE_INTEGER);
     }
 
     private static group(rendition: Rendition): number {
         if (rendition.kind === "audio") return 0;
 
         return rendition.kind === "original" ? 2 : 1;
-    }
-
-    private static height(key: string): number {
-        const match = /(\d+)p\b/.exec(key);
-
-        return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
     }
 }

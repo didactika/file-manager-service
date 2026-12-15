@@ -302,7 +302,7 @@ Body `{ "items": [...] }`, 1 to 64 items, each the body of a `PUT` plus `kind`, 
 | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | At least 60; cut to `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | `null` | 1 to 1,000,000, or `null` for no limit |
 
-`201` with `uuid`, `file_uuid`, `rendition`, `url` (shown only here), `expires_at`, `max_uses`, `uses`. Errors: `409 file_not_available`, `404` for a rendition the file does not have. Through the API a rendition is named by its key, such as `play_720p`; the keyword `audio` belongs only to the order `issue_read_grant`.
+`201` with `uuid`, `file_uuid`, `rendition`, `url` (shown only here), `expires_at`, `max_uses`, `uses`. Errors: `409 file_not_available`, `404` for a rendition the file does not have, `422 no_audio` when `audio` is asked for and no rendition has audio. A rendition is named by its key, such as `play_720p`, or by the keyword `audio`, the lightest rendition with audio; the answer gives the key of the rendition read.
 
 ### `DELETE /v1/grants/{uuid}`
 

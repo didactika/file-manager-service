@@ -2152,6 +2152,1550 @@
       ]
     },
     {
+      "name": "bunny",
+      "description": "Video libraries and storage zones of a Bunny account, created or found with the account key",
+      "item": [
+        {
+          "name": "List the video libraries of the Bunny account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "bunny",
+                "video-libraries"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "The page, from 1.",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Size of the page.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library of this service that holds it, or null when none does yet. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: libraries:admin."
+          },
+          "response": [
+            {
+              "name": "200 account",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library of this service that holds it, or null when none does yet. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: libraries:admin."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": \"100001\",\n      \"name\": \"Example courses\",\n      \"library\": \"bunny-stream:100001\"\n    },\n    {\n      \"id\": \"100002\",\n      \"name\": \"Example talks\",\n      \"library\": null\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 50,\n    \"total\": 2,\n    \"totalPages\": 1,\n    \"hasNext\": false,\n    \"hasPrev\": false\n  },\n  \"_links\": {\n    \"self\": {\n      \"href\": \"https://files.example.org/v1/bunny/video-libraries?page=1&limit=50\"\n    },\n    \"first\": {\n      \"href\": \"https://files.example.org/v1/bunny/video-libraries?page=1&limit=50\"\n    },\n    \"last\": {\n      \"href\": \"https://files.example.org/v1/bunny/video-libraries?page=1&limit=50\"\n    }\n  }\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library of this service that holds it, or null when none does yet. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: libraries:admin."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library of this service that holds it, or null when none does yet. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: libraries:admin."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "422 notConfigured",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library of this service that holds it, or null when none does yet. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: libraries:admin."
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-account-not-configured\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"The Bunny account routes need BUNNY_ACCOUNT_KEY.\",\n  \"code\": \"bunny_account_not_configured\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "The video libraries of the account of `BUNNY_ACCOUNT_KEY`, with the name of the library of this service that holds it, or null when none does yet. One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: libraries:admin."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create a video library at Bunny and register it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "bunny",
+                "video-libraries"
+              ]
+            },
+            "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example courses\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"provider\": \"bunny-stream\",\n  \"external_id\": \"100001\",\n  \"name\": \"Example courses\",\n  \"settings\": {\n    \"api_url\": \"https://video.bunnycdn.com\",\n    \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n    \"cdn_hostname\": \"vz-example.b-cdn.net\",\n    \"cdn_scheme\": \"https\",\n    \"webhook_signature_header\": \"x-bunnystream-signature\"\n  },\n  \"capabilities\": [\n    \"direct_upload\",\n    \"resumable_upload\",\n    \"signed_urls\",\n    \"renditions\",\n    \"attachments\",\n    \"webhooks\",\n    \"copy_from_url\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"api_key\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 invalid",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"name: Invalid input: expected string, received undefined\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "422 notConfigured",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-account-not-configured\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"The Bunny account routes need BUNNY_ACCOUNT_KEY.\",\n  \"code\": \"bunny_account_not_configured\"\n}"
+            },
+            {
+              "name": "422 nameRejected",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-name-rejected\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"Bunny refused the name; it may be taken.\",\n  \"code\": \"bunny_name_rejected\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries"
+                  ]
+                },
+                "description": "Creates the video library in the account and registers it as `bunny-stream:<id>` with its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example courses\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Register a video library that exists in the Bunny account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "bunny",
+                "video-libraries",
+                ":id",
+                "registration"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "100002",
+                  "description": "The id Bunny gives the video library."
+                }
+              ]
+            },
+            "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 registered",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"provider\": \"bunny-stream\",\n  \"external_id\": \"100002\",\n  \"name\": \"Example talks\",\n  \"settings\": {\n    \"api_url\": \"https://video.bunnycdn.com\",\n    \"tus_url\": \"https://video.bunnycdn.com/tusupload\",\n    \"cdn_hostname\": \"media.example.org\",\n    \"cdn_scheme\": \"https\",\n    \"webhook_signature_header\": \"x-bunnystream-signature\"\n  },\n  \"capabilities\": [\n    \"direct_upload\",\n    \"resumable_upload\",\n    \"signed_urls\",\n    \"renditions\",\n    \"attachments\",\n    \"webhooks\",\n    \"copy_from_url\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"api_key\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 invalid",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"name: Invalid input: expected string, received undefined\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "404 notFound",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "409 libraryExists",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/library-exists\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"This library is already registered.\",\n  \"code\": \"library_exists\"\n}"
+            },
+            {
+              "name": "409 folderNotEmpty",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/folder-not-empty\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The folder still holds files.\",\n  \"code\": \"folder_not_empty\"\n}"
+            },
+            {
+              "name": "409 fileNotAvailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-not-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of the file has not arrived yet.\",\n  \"code\": \"file_not_available\"\n}"
+            },
+            {
+              "name": "409 fileAlreadyAvailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-already-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of this file has already arrived.\",\n  \"code\": \"file_already_available\"\n}"
+            },
+            {
+              "name": "422 notConfigured",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-account-not-configured\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"The Bunny account routes need BUNNY_ACCOUNT_KEY.\",\n  \"code\": \"bunny_account_not_configured\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it as `bunny-stream:<id>`, with its name, its own key, and `cdn_hostname` taken from its pull zone unless the settings give one. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"settings\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create a storage zone at Bunny and register it",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "bunny",
+                "storage-zones"
+              ]
+            },
+            "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "201 created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"provider\": \"bunny-storage\",\n  \"external_id\": \"example-documents\",\n  \"name\": \"example-documents\",\n  \"settings\": {\n    \"storage_endpoint\": \"https://storage.bunnycdn.com\"\n  },\n  \"capabilities\": [\n    \"signed_urls\",\n    \"attachments\",\n    \"listing\"\n  ],\n  \"credentials\": {\n    \"fields\": [\n      {\n        \"name\": \"password\",\n        \"source\": \"value\",\n        \"set_at\": \"2026-12-11T08:00:00.000Z\",\n        \"last4\": \"mple\"\n      }\n    ]\n  },\n  \"created_at\": \"2026-12-11T08:00:00.000Z\",\n  \"updated_at\": \"2026-12-11T08:00:00.000Z\"\n}"
+            },
+            {
+              "name": "400 invalid",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/invalid-request\",\n  \"title\": \"Invalid request\",\n  \"status\": 400,\n  \"detail\": \"name: Invalid input: expected string, received undefined\",\n  \"code\": \"invalid_request\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "422 notConfigured",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-account-not-configured\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"The Bunny account routes need BUNNY_ACCOUNT_KEY.\",\n  \"code\": \"bunny_account_not_configured\"\n}"
+            },
+            {
+              "name": "422 nameRejected",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Content",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/bunny-name-rejected\",\n  \"title\": \"Unprocessable request\",\n  \"status\": 422,\n  \"detail\": \"Bunny refused the name; it may be taken.\",\n  \"code\": \"bunny_name_rejected\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/bunny/storage-zones",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "bunny",
+                    "storage-zones"
+                  ]
+                },
+                "description": "Creates the storage zone in the account and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"example-documents\",\n  \"region\": \"DE\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "files",
       "description": "Files, one by one and in batches",
       "item": [

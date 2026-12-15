@@ -99,6 +99,13 @@ El `worker` también valida este grupo, así que `PUBLIC_BASE_URL` es obligatori
 
 El `worker` valida todas las variables de este grupo, pero solo usa las que necesitan sus trabajos.
 
+## Cuenta de Bunny
+
+| Variable | Valor predeterminado | Lo leen | Valores | Qué hace |
+|---|---|---|---|---|
+| `BUNNY_ACCOUNT_KEY` | Ninguno | `api` | La clave de la API de la cuenta, o `secret:<name>` de `SECRETS_DIR` | La clave de una cuenta de Bunny. Solo la usan las rutas bajo `/v1/bunny`, para crear o encontrar bibliotecas de vídeo y zonas de almacenamiento y registrarlas; cada biblioteca sigue trabajando con su propia clave. Sin ella, esas rutas responden `422 bunny_account_not_configured` |
+| `BUNNY_ACCOUNT_API_URL` | `https://api.bunny.net` | `api` | Una dirección `http://` o `https://` | La dirección de la API de cuenta de Bunny. Se quita la barra final |
+
 ## Eventos
 
 | Variable | Valor predeterminado | Lo leen | Valores | Qué hace |
@@ -115,6 +122,7 @@ El `worker` valida todas las variables de este grupo, pero solo usa las que nece
 | `EVENT_EXCHANGE` | `events` | `publisher`, `subscriber` | Letras minúsculas, dígitos, `.`, `_` y `-` | El exchange de tipo topic en el que se publican los eventos y del que se toman las órdenes |
 | `PUBLISH_INTERVAL_MS` | `2000` | `publisher` | Número entero, al menos 100 | Cada cuánto busca el `publisher` eventos en la bandeja de salida |
 | `PUBLISH_BATCH_SIZE` | `100` | `publisher` | De 1 a 10000 | Eventos enviados cada vez |
+| `OUTBOX_ORDER_RETRY_MS` | `60000` | `publisher` | 1000 o más | Espera antes de volver a enviar una orden cuyo receptor aún no tiene cola. Un hecho del servicio que nadie escucha no se vuelve a enviar: cuenta como publicado |
 | `RESILIENTMQ_METRICS_ENABLED` | `true` | `publisher`, `subscriber` | `true`, `false` | Si la biblioteca de mensajería registra sus métricas en `resilientmq.metric_events`, que lee el bloque `messaging` de `GET /v1/operations/metrics` |
 
 ## Seguridad de los mensajes

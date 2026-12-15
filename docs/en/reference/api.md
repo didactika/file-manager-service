@@ -33,6 +33,10 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | `DELETE /v1/libraries/{library}` | `libraries:admin` | Remove it from the service |
 | `PUT /v1/libraries/{library}/credentials` | `libraries:admin` | Set or rotate its credentials |
 | `POST /v1/libraries/{library}/sync` | `libraries:admin` | Ask for a synchronisation |
+| `GET /v1/bunny/video-libraries` | `libraries:admin` | The video libraries of the Bunny account |
+| `POST /v1/bunny/video-libraries` | `libraries:admin` | Create a video library at Bunny and register it |
+| `POST /v1/bunny/video-libraries/{id}/registration` | `libraries:admin` | Register a video library of the Bunny account |
+| `POST /v1/bunny/storage-zones` | `libraries:admin` | Create a storage zone at Bunny and register it |
 | `POST /v1/libraries/{library}/files` | `files:write` | Create a file and get its upload grant, or copy it from an address |
 | `POST /v1/libraries/{library}/files/upload` | `files:write` | Create a file and send its content in one form |
 | `GET /v1/libraries/{library}/files` | `files:read` | List its files |
@@ -114,6 +118,26 @@ Body `{ "credentials": { "<name>": "<value or secret:<name>>" } }`. Names must b
 ### `POST /v1/libraries/{library}/sync`
 
 `202` with a task of kind `library_sync`, or with the synchronisation already `queued` or `running`. `501` without `listing`. See [Synchronise a library](page:guides/synchronise-a-library).
+
+## Bunny account
+
+These routes need `BUNNY_ACCOUNT_KEY`; without it they answer `422 bunny_account_not_configured`. The account key only creates and finds; every library registered here works with its own key, as one registered with `POST /v1/libraries`.
+
+### `GET /v1/bunny/video-libraries`
+
+`200` with a HAL page (`page`, `limit`) whose `data` is `[{ "id", "name", "library" }]`: the video libraries of the account, and in `library` the library of this service that holds it (`bunny-stream:<id>`), or `null`.
+
+### `POST /v1/bunny/video-libraries`
+
+Body `{ "name", "settings"? }`. Creates the video library at Bunny and registers it as `bunny-stream:<id>` with its key; `cdn_hostname` comes from its pull zone unless `settings` gives one. `201` with the library. Publishes `library_registered`. Errors: `422 bunny_name_rejected` when Bunny refuses the name.
+
+### `POST /v1/bunny/video-libraries/{id}/registration`
+
+Body `{ "settings"? }`, or none. Registers a video library that already exists in the account, with its name and its key. `201` with the library. Errors: `404` when the account has no such library, `409 library_exists` when it is already registered.
+
+### `POST /v1/bunny/storage-zones`
+
+Body `{ "name", "region"?, "settings"? }`, `region` `DE` by default. Creates the storage zone at Bunny and registers it as `bunny-storage:<name>` with its password and its storage endpoint. `201` with the library. Errors: `422 bunny_name_rejected` when the name is taken.
 
 ## Files
 

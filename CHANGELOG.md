@@ -8,6 +8,9 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- With `BUNNY_ACCOUNT_KEY`, the routes under `/v1/bunny` list the video libraries of a Bunny
+  account, register one of them, or create a video library or a storage zone at Bunny and
+  register it, each with its own key. Only these routes read the account key.
 - `POST /v1/libraries/{library}/files/upload` creates a file and takes its content in the same
   `multipart/form-data` request, with any provider: the content is streamed through the
   service, as with `PUT /v1/uploads/{token}`, and nothing has to be known beforehand, not even
@@ -28,6 +31,14 @@ Every change that matters to whoever deploys or calls the service. The format fo
   was `operations.webservice_log`), with the columns `provider` and `operation` (they were
   one column, `webservice_name`, `<provider>.<operation>`) and the status type
   `ProviderCallStatus`. A migration renames them and keeps every row.
+
+### Fixed
+
+- A fact nobody listens to no longer holds the outbox back. The broker returns such a message
+  and the publisher tried it again every five seconds, for ever and ahead of the messages never
+  sent, so with enough of them nothing else left the service. It now counts as published. An
+  order whose receiver has no queue yet still waits in the outbox and is sent again every
+  `OUTBOX_ORDER_RETRY_MS` (one minute).
 
 ## [1.0.0] - 2026-12-12
 

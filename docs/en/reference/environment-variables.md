@@ -99,6 +99,13 @@ The worker validates this group too, so `PUBLIC_BASE_URL` is required in it; it 
 
 The worker validates every variable of this group but uses only those its jobs need.
 
+## Bunny account
+
+| Variable | Default | Read by | Values | What it does |
+|---|---|---|---|---|
+| `BUNNY_ACCOUNT_KEY` | None | `api` | The account API key, or `secret:<name>` of `SECRETS_DIR` | The key of a Bunny account. Only the routes under `/v1/bunny` use it, to create or find video libraries and storage zones and register them; each library keeps working with its own key. Without it those routes answer `422 bunny_account_not_configured` |
+| `BUNNY_ACCOUNT_API_URL` | `https://api.bunny.net` | `api` | An `http://` or `https://` address | The address of the account API of Bunny. A trailing slash is removed |
+
 ## Events
 
 | Variable | Default | Read by | Values | What it does |
@@ -115,6 +122,7 @@ The worker validates every variable of this group but uses only those its jobs n
 | `EVENT_EXCHANGE` | `events` | `publisher`, `subscriber` | Lowercase letters, digits, `.`, `_` and `-` | The topic exchange events are published on and orders are taken from |
 | `PUBLISH_INTERVAL_MS` | `2000` | `publisher` | Whole number, at least 100 | How often the publisher looks for events in the outbox |
 | `PUBLISH_BATCH_SIZE` | `100` | `publisher` | 1 to 10000 | Events sent each time |
+| `OUTBOX_ORDER_RETRY_MS` | `60000` | `publisher` | 1000 or more | Wait before an order is sent again when its receiver has no queue yet. A fact of the service that nobody listens to is not sent again: it counts as published |
 | `RESILIENTMQ_METRICS_ENABLED` | `true` | `publisher`, `subscriber` | `true`, `false` | Whether the messaging library records its metrics in `resilientmq.metric_events`, which the `messaging` block of `GET /v1/operations/metrics` reads |
 
 ## Message security

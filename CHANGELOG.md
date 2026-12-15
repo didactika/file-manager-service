@@ -8,6 +8,11 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Fixed
 
+- The worker looks at the queue every second or so while work runs, not only when a process
+  finishes: a long process (a medium being downloaded, a library being synchronised) no longer
+  keeps other kinds of work from starting, and the periodic sweeps and the recovery of expired
+  leases go on during long passes too. In production a stuck call left the transcription worker
+  idle with thousands of plans waiting.
 - `audio`, the lightest rendition with audio, picked the original of a Bunny Stream video, its
   heaviest rendition: renditions of unknown size went after it. Renditions derived from the original
   now come before it, by known size and then by the height of their picture, which each provider

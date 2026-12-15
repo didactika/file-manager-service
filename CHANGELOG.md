@@ -97,10 +97,10 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Fixed
 
-- The content and the captions of a Bunny video library that blocks direct access are read
-  again. Its pull zone refuses whoever comes without a `Referer`, and the service sent none, so
-  `GET …/content` and the content of a caption answered `404`. The read now names the pull
-  zone itself as where it comes from.
+- The captions of a Bunny video library that blocks direct access are read again, and so is
+  the content of a video when the service reads it itself. Its pull zone refuses whoever comes
+  without a `Referer`, and the service sent none. The read now names the pull zone itself as
+  where it comes from.
 - A fact nobody listens to no longer holds the outbox back. The broker returns such a message
   and the publisher tried it again every five seconds, for ever and ahead of the messages never
   sent, so with enough of them nothing else left the service. It now counts as published. An

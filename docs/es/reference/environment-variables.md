@@ -57,6 +57,7 @@ La imagen de migración compone la misma dirección y, cuando existe un archivo 
 | `BODY_LIMIT_BYTES` | `16777216` | `api` | Número entero, al menos 1024 | Cuerpo JSON máximo, 16 MiB por defecto. Limita los adjuntos enviados en JSON; el contenido subido a través del servicio tiene su propio límite, `PROXY_UPLOAD_MAX_BYTES` |
 | `TRUST_PROXY` | `false` | `api` | `true`, `false` | Leer la dirección del cliente de `X-Forwarded-For`. Fíjela a `true` solo cuando la API esté detrás de un proxy que usted controle; si no, quien llama podría falsificar su dirección. El ejemplo de Kubernetes fija `true` |
 | `EXTENSION_MODULES` | Vacío | `api` | Nombres separados por comas | Módulos de extensión que se cargan de `src/modules/extensions/<name>/`. El servicio no incluye ninguno; un nombre que no está en la imagen detiene la API al arrancar |
+| `CONTRACTS_DIR` | `docs/api` | `api` | Un directorio | De dónde se leen `openapi.yaml` y `asyncapi.yaml` para servirlos en `/v1/openapi.*` y `/v1/asyncapi.*`. La imagen los lleva en el lugar por defecto |
 
 El `worker` también valida este grupo, así que `PUBLIC_BASE_URL` es obligatoria en él; no usa ninguna otra variable del grupo.
 

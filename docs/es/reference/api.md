@@ -64,6 +64,8 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | `GET /v1/content/{token}` | Ninguno: el token | Leer el contenido al que da acceso un permiso |
 | `POST /v1/providers/{provider}/webhooks/{library}` | Ninguno: la firma | Recibir un aviso de un proveedor |
 | `GET /v1/tasks/{uuid}` | `files:read` | Leer una tarea larga |
+| `GET /v1/openapi.json`, `GET /v1/openapi.yaml` | `files:read` | El contrato de esta API HTTP (OpenAPI 3.1) |
+| `GET /v1/asyncapi.json`, `GET /v1/asyncapi.yaml` | `files:read` | El contrato de los mensajes del servicio (AsyncAPI 3.0) |
 | `GET /v1/operations/queue` | `operations:read` | La cola de trabajos por tipo |
 | `GET /v1/operations/metrics` | `operations:read` | Las métricas de la última hora |
 | `GET /health/live` | Ninguno | El proceso está en marcha |
@@ -314,6 +316,20 @@ Sin credencial: la firma. `{library}` es la `key` de la biblioteca. El cuerpo es
 ### `GET /v1/tasks/{uuid}`
 
 `200` con `uuid`, `kind` (`library_sync`, `batch_update`, `batch_delete`), `status` (`queued`, `running`, `completed`, `failed`), `progress` (`total`, `done`, `failed`), `result`, `created_at`, `finished_at`. La ve la identidad que la inició o una que ve todas las bibliotecas; `404` en otro caso.
+
+## Contratos
+
+El servicio sirve sus propios contratos, para que un cliente, una pasarela o un portal de documentación los lea del despliegue al que va a llamar. Son los ficheros que se guardan en `docs/api` del repositorio, en JSON o en YAML.
+
+### `GET /v1/openapi.json` y `GET /v1/openapi.yaml`
+
+`200` con el documento OpenAPI 3.1 de esta API. Su `servers` es la dirección de este despliegue (`PUBLIC_BASE_URL`), de modo que una herramienta que lo cargue llama al servicio del que lo leyó.
+
+### `GET /v1/asyncapi.json` y `GET /v1/asyncapi.yaml`
+
+`200` con el documento AsyncAPI 3.0: las órdenes que el servicio atiende y los eventos que publica.
+
+Las cuatro rutas piden el permiso `files:read`: quien puede leer del servicio puede leer sus contratos. Responden `404` cuando el despliegue no lleva los documentos (`CONTRACTS_DIR`).
 
 ## Operación
 

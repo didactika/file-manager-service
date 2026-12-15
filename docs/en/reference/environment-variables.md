@@ -57,6 +57,7 @@ The migration image composes the same address and, when a `.env` file exists in 
 | `BODY_LIMIT_BYTES` | `16777216` | `api` | Whole number, at least 1024 | Largest JSON body, 16 MiB by default. It bounds attachments sent in JSON; content uploaded through the service has its own limit, `PROXY_UPLOAD_MAX_BYTES` |
 | `TRUST_PROXY` | `false` | `api` | `true`, `false` | Read the address of the client from `X-Forwarded-For`. Set it to `true` only when the API is behind a proxy you control; otherwise callers could forge their address. The Kubernetes example sets `true` |
 | `EXTENSION_MODULES` | Empty | `api` | Names separated by commas | Extension modules to load from `src/modules/extensions/<name>/`. The service ships none; a name that is not in the image stops the API at start |
+| `CONTRACTS_DIR` | `docs/api` | `api` | A directory | Where `openapi.yaml` and `asyncapi.yaml` are read from to serve them at `/v1/openapi.*` and `/v1/asyncapi.*`. The image carries them at the default place |
 
 The worker validates this group too, so `PUBLIC_BASE_URL` is required in it; it uses no other variable of the group.
 

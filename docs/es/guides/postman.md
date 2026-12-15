@@ -48,6 +48,7 @@ La colección ya usa la autorización **Bearer Token** con `{{key}}` como token,
 | `grants` | Crear un permiso de lectura, revocarlo y leer el contenido al que da acceso (`GET /v1/content/:token`) | `grants:create`; ninguno para la lectura |
 | `webhooks` | Un aviso de un proveedor sobre una biblioteca | Ninguno: se comprueba por su firma |
 | `tasks` | Estado de una tarea larga | `files:read` |
+| `contracts` | Los documentos OpenAPI y AsyncAPI del servicio, cada uno en JSON y en YAML | `files:read` |
 | `operations` | La cola, las métricas y las dos rutas de estado de salud | `operations:read`; ninguno para el estado de salud |
 
 Las variables de ruta de cada petición, como `library`, `uuid` o `token`, están en su pestaña **Params** y contienen los valores de los ejemplos del contrato, como la biblioteca `example-library`. Sustitúyalos por los suyos antes de enviar. Para no copiar valores en cada petición, añada variables de colección como `library` y `file` y escriba `{{library}}` y `{{file}}` como valores de las variables de ruta.

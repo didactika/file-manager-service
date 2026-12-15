@@ -48,6 +48,7 @@ The collection already uses **Bearer Token** authorization with `{{key}}` as the
 | `grants` | Create a read grant, revoke it, and read the content it gives access to (`GET /v1/content/:token`) | `grants:create`; none for the read |
 | `webhooks` | A notice of a provider about a library | None: it is checked by its signature |
 | `tasks` | State of a long task | `files:read` |
+| `contracts` | The OpenAPI and the AsyncAPI documents of the service, each in JSON and in YAML | `files:read` |
 | `operations` | The queue, the metrics, and the two health routes | `operations:read`; none for health |
 
 The path variables of each request, such as `library`, `uuid` or `token`, are in its **Params** tab and hold the values of the examples of the contract, such as the library `example-library`. Replace them with yours before sending. To avoid copying values into every request, add collection variables such as `library` and `file` and write `{{library}}` and `{{file}}` as the values of the path variables.

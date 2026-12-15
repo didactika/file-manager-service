@@ -50,11 +50,13 @@ Files created outside the service are adopted by a synchronisation, asked for wh
 needed and never run on its own. A synchronisation removes only files whose content had
 arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
 
-`GET /v1/libraries/{library}/files` is paged with a cursor and filters by `folder`,
+Lists answer HAL pages as @didactika/prisma-autoread does (`data`, `pagination`,
+`_links`; `page` and `limit`). `GET /v1/libraries/{library}/files` also pages by
+`cursor` and filters by `folder`,
 `status` (`pending` or `available`), `media_type` (`video/*` is accepted), `language`
 (the file has that tag), `q` (the name contains it, whatever the case) and
-`updated_since`. Libraries, folders (`parent`: only those directly inside it) and the
-attachments of a file (`kind`) come whole, in one answer. A parameter the contract does
+`updated_since`. Folders filter by `parent` (only those directly inside it) and the
+attachments of a file by `kind`. A parameter the contract does
 not have answers `400`.
 
 It runs as four processes of the same image:

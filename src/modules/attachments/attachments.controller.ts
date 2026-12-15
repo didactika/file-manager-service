@@ -1,30 +1,39 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { HalPages } from "../../shared/http/hal-pages";
 import { AttachmentBatchSchema, AttachmentListQuerySchema, AttachmentName, AttachmentWriteSchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import FileMapper from "../files/file.mapper";
 import { AttachmentsService } from "./attachments.service";
 import type { Identity } from "../../types/auth/identity.types";
+import type { HalPage } from "../../types/http/hal.types";
 import type { ReplyLike } from "../../types/http/http.types";
+import type { RequestLike } from "../../types/http/problem.types";
 
 /**
  * `/v1/files/{uuid}/attachments`: the attachments of a file.
  */
 @Controller("v1/files/:uuid/attachments")
 export class AttachmentsController {
-    public constructor(private readonly attachments: AttachmentsService) {}
+    public constructor(
+        private readonly attachments: AttachmentsService,
+        private readonly hal: HalPages,
+    ) {}
 
     /**
-     * The attachments of a file, all in one answer.
+     * One page of the attachments of a file.
      *
      * @param identity - The caller.
      * @param uuid - The file.
-     * @param query - `kind`, to keep only the attachments of that kind.
-     * @returns Their sheets.
+     * @param query - `kind`, to keep only the attachments of that kind, and the page.
+     * @param request - The request, for the links.
+     * @returns The page of their sheets in HAL.
      */
     @Get()
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string, @Query() query: unknown): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
-        return { items: await this.attachments.list(identity, uuid, AttachmentListQuerySchema.parse(query).kind), next_cursor: null };
+    public async list(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string, @Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<Record<string, unknown>>> {
+        const { kind, page, limit } = AttachmentListQuerySchema.parse(query);
+
+        return this.hal.page(HalPages.slice(await this.attachments.list(identity, uuid, kind), page, limit), request.url ?? `/v1/files/${uuid}/attachments`);
     }
 
     /**

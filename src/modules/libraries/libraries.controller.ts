@@ -1,15 +1,21 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
+import { HalPages } from "../../shared/http/hal-pages";
 import { CredentialsWriteSchema, LibraryListQuerySchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import { LibrariesService } from "./libraries.service";
 import type { Identity } from "../../types/auth/identity.types";
+import type { HalPage } from "../../types/http/hal.types";
+import type { RequestLike } from "../../types/http/problem.types";
 
 /**
  * `/v1/providers` and `/v1/libraries`: the provider modules and the libraries.
  */
 @Controller("v1")
 export class LibrariesController {
-    public constructor(private readonly libraries: LibrariesService) {}
+    public constructor(
+        private readonly libraries: LibrariesService,
+        private readonly hal: HalPages,
+    ) {}
 
     /**
      * The provider modules of this deployment.
@@ -23,18 +29,19 @@ export class LibrariesController {
     }
 
     /**
-     * The libraries the caller may see, all in one answer.
+     * One page of the libraries the caller may see.
      *
      * @param identity - The caller.
-     * @param query - The query, which takes no parameter.
-     * @returns The libraries.
+     * @param query - The page.
+     * @param request - The request, for the links.
+     * @returns The page in HAL.
      */
     @Get("libraries")
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Query() query: unknown): Promise<{ items: Record<string, unknown>[]; next_cursor: null }> {
-        LibraryListQuerySchema.parse(query);
+    public async list(@CurrentIdentity() identity: Identity, @Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<Record<string, unknown>>> {
+        const { page, limit } = LibraryListQuerySchema.parse(query);
 
-        return { items: await this.libraries.list(identity), next_cursor: null };
+        return this.hal.page(HalPages.slice(await this.libraries.list(identity), page, limit), request.url ?? "/v1/libraries");
     }
 
     /**

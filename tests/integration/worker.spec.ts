@@ -56,7 +56,7 @@ describe("the background work", () => {
 
         expect((await request("GET", `/v1/tasks/${String(task.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 2, updated: 0, deleted: 0 } });
 
-        const files = (await request("GET", "/v1/libraries/local:sync/files")).body!.items as { uuid: string; name: string; folder: string | null; media_type: string }[];
+        const files = (await request("GET", "/v1/libraries/local:sync/files")).body!.data as { uuid: string; name: string; folder: string | null; media_type: string }[];
 
         expect(files.map((file) => [file.name, file.folder, file.media_type]).sort()).toEqual([["intro.mp4", "lectures", "video/mp4"], ["notes.pdf", null, "application/pdf"]]);
 
@@ -71,7 +71,7 @@ describe("the background work", () => {
         await drainQueue(app);
 
         expect((await request("GET", `/v1/tasks/${String(second.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 0, deleted: 1 } });
-        expect(((await request("GET", "/v1/libraries/local:sync/files")).body!.items as unknown[])).toHaveLength(0);
+        expect(((await request("GET", "/v1/libraries/local:sync/files")).body!.data as unknown[])).toHaveLength(0);
 
         const names = (await outboxEvents(app)).map((event) => event.name);
 

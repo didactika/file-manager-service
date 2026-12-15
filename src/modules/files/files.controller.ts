@@ -1,16 +1,22 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from "@nestjs/common";
+import { HalPages } from "../../shared/http/hal-pages";
 import { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema, IncludeQuerySchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import { FilesService } from "./files.service";
 import type { Identity } from "../../types/auth/identity.types";
 import type { ReplyLike } from "../../types/files/files.types";
+import type { HalPage } from "../../types/http/hal.types";
+import type { RequestLike } from "../../types/http/problem.types";
 
 /**
  * `/v1/libraries/{library}/files` and `/v1/files`: files one by one and in batches.
  */
 @Controller("v1")
 export class FilesController {
-    public constructor(private readonly files: FilesService) {}
+    public constructor(
+        private readonly files: FilesService,
+        private readonly hal: HalPages,
+    ) {}
 
     /**
      * Creates a file and hands out its upload grant.
@@ -33,12 +39,13 @@ export class FilesController {
      * @param identity - The caller.
      * @param library - `<provider>:<external_id>`.
      * @param query - Filters and page.
-     * @returns The page.
+     * @param request - The request, for the links.
+     * @returns The page in HAL.
      */
     @Get("libraries/:library/files")
     @RequireScope("files:read")
-    public async list(@CurrentIdentity() identity: Identity, @Param("library") library: string, @Query() query: unknown): Promise<Record<string, unknown>> {
-        return await this.files.list(identity, library, FileListQuerySchema.parse(query));
+    public async list(@CurrentIdentity() identity: Identity, @Param("library") library: string, @Query() query: unknown, @Req() request: RequestLike): Promise<HalPage<Record<string, unknown>>> {
+        return this.hal.page(await this.files.list(identity, library, FileListQuerySchema.parse(query)), request.url ?? `/v1/libraries/${library}/files`);
     }
 
     /**

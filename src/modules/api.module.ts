@@ -12,6 +12,7 @@ import { LibrariesController } from "./libraries/libraries.controller";
 import { OperationsController } from "./operations/operations.controller";
 import { OperationsService } from "./operations/operations.service";
 import { FormUploadService } from "./uploads/form-upload.service";
+import { HalPages } from "../shared/http/hal-pages";
 import { TasksController } from "./tasks/tasks.controller";
 import { FormUploadController } from "./uploads/form-upload.controller";
 import { UploadsController } from "./uploads/uploads.controller";
@@ -54,6 +55,7 @@ import { ProblemFilter } from "../shared/http/problem.filter";
     providers: [
         OperationsService,
         FormUploadService,
+        HalPages,
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_FILTER, inject: [ConfigService], useFactory: (config: ConfigService) => new ProblemFilter(config.getOrThrow<string>("PUBLIC_BASE_URL")) },
     ],

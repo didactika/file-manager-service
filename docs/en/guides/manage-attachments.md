@@ -91,7 +91,7 @@ curl -H "$AUTH" $FM/v1/files/$FILE/attachments
 curl -H "$AUTH" "$FM/v1/files/$FILE/attachments?kind=caption"
 ```
 
-The answer holds every matching attachment in one page, with `next_cursor: null`. Any parameter other than `kind` answers `400 invalid_request`. `GET /v1/files/{uuid}?include=attachments` gives the same list inside the file.
+The answer is one HAL page of the matching attachments, sorted by kind and key: `data`, `pagination` and `_links`, asked with `page` and `limit` (50 by default, up to 200). Any other parameter answers `400 invalid_request`. `GET /v1/files/{uuid}?include=attachments` gives the same list inside the file.
 
 ## Replace without overwriting anyone
 

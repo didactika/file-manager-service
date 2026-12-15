@@ -23,6 +23,7 @@ import { FileStateService } from "./file-state.service";
 import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewObject, ReservedObject, UploadGrant } from "../../types/providers/provider.types";
+import type { PageSlice } from "../../types/http/hal.types";
 import type { CreatedForUpload } from "../../types/uploads/uploads.types";
 
 /** Batches up to this size are done inside the call; larger ones become a task. */
@@ -171,7 +172,9 @@ export class FilesService {
      * @param query - Filters, extras and the page.
      * @returns The page.
      */
-    public async list(identity: Identity, libraryName: string, query: z.infer<typeof FileListQuerySchema>): Promise<Record<string, unknown>> {
+    public async list(identity: Identity, libraryName: string, query: z.infer<typeof FileListQuerySchema>): Promise<PageSlice<Record<string, unknown>>> {
+        if (query.page !== undefined && query.cursor !== undefined) throw ProblemError.invalid("Send page or cursor, not both.");
+
         const library = await this.resolver.open(identity, libraryName);
         const include = FilesService.include(query.include);
         const where: Prisma.FileWhereInput = { libraryId: library.row.id };
@@ -183,21 +186,30 @@ export class FilesService {
         if (query.updated_since) where.updatedAt = { gte: new Date(query.updated_since) };
         if (query.media_type) where.mediaType = query.media_type.endsWith("/*") ? { startsWith: query.media_type.slice(0, -1) } : query.media_type;
 
-        if (query.cursor) {
-            const position = CursorUtils.decode(query.cursor, ["created_at", "uuid"]);
+        const after = query.cursor ? CursorUtils.decode(query.cursor, ["created_at", "uuid"]) : null;
+        const page = query.page ?? 1;
+        const [total, rows] = await Promise.all([
+            this.prisma.file.count({ where }),
+            this.prisma.file.findMany({
+                where: after ? { AND: [where, { OR: [{ createdAt: { lt: new Date(after.created_at) } }, { createdAt: new Date(after.created_at), uuid: { lt: after.uuid } }] }] } : where,
+                include: { library: true, ...(include.has("attachments") ? { attachments: true } : {}) },
+                orderBy: [{ createdAt: "desc" }, { uuid: "desc" }],
+                ...(after ? {} : { skip: (page - 1) * query.limit }),
+                take: query.limit + 1,
+            }),
+        ]);
+        const kept = rows.slice(0, query.limit);
+        const last = kept.at(-1);
+        const cursorMode = query.cursor !== undefined;
 
-            where.OR = [
-                { createdAt: { lt: new Date(position.created_at) } },
-                { createdAt: new Date(position.created_at), uuid: { lt: position.uuid } },
-            ];
-        }
-
-        const rows = await this.prisma.file.findMany({ where, include: { library: true, ...(include.has("attachments") ? { attachments: true } : {}) }, orderBy: [{ createdAt: "desc" }, { uuid: "desc" }], take: query.limit + 1 });
-        const page = rows.slice(0, query.limit);
-        const last = page[page.length - 1];
-        const items = await Semaphore.map(page, 8, (file) => this.withExtras(library, file, include));
-
-        return { items, next_cursor: rows.length > query.limit && last ? CursorUtils.encode({ created_at: last.createdAt.toISOString(), uuid: last.uuid }) : null };
+        return {
+            data: await Semaphore.map(kept, 8, (file) => this.withExtras(library, file, include)),
+            total,
+            page: cursorMode ? 1 : page,
+            limit: query.limit,
+            cursorMode,
+            nextCursor: cursorMode && rows.length > query.limit && last ? CursorUtils.encode({ created_at: last.createdAt.toISOString(), uuid: last.uuid }) : null,
+        };
     }
 
     /**

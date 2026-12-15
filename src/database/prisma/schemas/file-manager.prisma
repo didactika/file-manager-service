@@ -66,7 +66,6 @@ model File {
   mediaType       String     @map("media_type") @db.VarChar(255)
   sizeBytes       BigInt?    @map("size_bytes")
   durationSeconds Float?     @map("duration_seconds")
-  /// BCP 47 tags, the main language first.
   status          FileStatus @default(pending)
   sha256          String?    @db.Char(64)
   /// Key, path or identifier of the content at the provider.

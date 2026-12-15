@@ -897,6 +897,13 @@ paths:
           description: Only the files of this folder.
           schema: { type: string }
           example: courses/2026
+        - name: uuid
+          in: query
+          description: Only these files. Repeat the parameter or separate the uuids with commas; at most 200.
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+          example: [0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e]
         - name: status
           in: query
           description: Only the files in this status.
@@ -909,7 +916,7 @@ paths:
           example: video/*
         - name: q
           in: query
-          description: Only the files whose name contains this text, whatever the case.
+          description: Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.
           schema: { type: string, minLength: 1, maxLength: 1024 }
           example: Lesson
         - name: updated_since

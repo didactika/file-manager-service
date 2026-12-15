@@ -26,6 +26,9 @@ Every change that matters to whoever deploys or calls the service. The format fo
   `name`), and, for providers whose listing tells every attachment (`bunny-stream`), brings the
   attachments of known files in line: new ones stored (`attachment_stored`), label and language
   updated, missing ones removed (`attachment_removed`).
+- `GET /v1/libraries/{provider}/{external_id}/files` takes `uuid`, one or several (repeated or
+  separated by commas, up to 200), and `q` also finds a file by its uuid or by its id at the
+  provider, such as the video id of Bunny Stream.
 
 - `GET /v1/openapi.json`, `/v1/openapi.yaml`, `/v1/asyncapi.json` and `/v1/asyncapi.yaml` serve the
   contracts of the service, the files kept in `docs/api`, to whoever has the scope `files:read`.

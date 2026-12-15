@@ -36,7 +36,8 @@ curl -H "$AUTH" "$FM/v1/libraries/s3/media-example/files?folder=courses/2026&med
 | `folder` | Only the files directly in this folder |
 | `status` | `pending` or `available` |
 | `media_type` | Only this media type; `video/*` takes every subtype |
-| `q` | Only the files whose name contains this text, whatever the case |
+| `uuid` | Only these files; repeat it or separate the uuids with commas, up to 200 |
+| `q` | Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (the video id in Bunny Stream) is this text |
 | `updated_since` | Only the files changed at or after this ISO 8601 time, with its time zone |
 | `include` | `renditions`, `attachments` or both, separated by commas |
 | `page` | The page, from 1; 1 by default |

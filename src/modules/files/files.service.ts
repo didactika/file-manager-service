@@ -1,8 +1,8 @@
+import { z } from "zod";
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Prisma, ProcessType } from "@prisma/client";
 import { randomUUID } from "node:crypto";
-import type { z } from "zod";
 import { PrismaService } from "../../database/prisma.service";
 import { activeClient, runTransaction } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
@@ -165,9 +165,10 @@ export class FilesService {
     }
 
     /**
-     * One page of the files of a library, newest first. Filters: folder (exact),
-     * status (exact), media type (exact or `type/*`), `q` (the name contains
-     * it, whatever the case) and the last change.
+     * One page of the files of a library, newest first. Filters: uuids (any of
+     * them), folder (exact), status (exact), media type (exact or `type/*`),
+     * `q` (the name contains it, whatever the case, or it is the uuid of the
+     * file or its id at the provider) and the last change.
      *
      * @param identity - The caller.
      * @param libraryName - The library.
@@ -183,7 +184,14 @@ export class FilesService {
 
         if (query.folder !== undefined) where.folder = query.folder;
         if (query.status) where.status = query.status;
-        if (query.q) where.name = { contains: query.q, mode: "insensitive" };
+        if (query.uuid) where.uuid = { in: query.uuid };
+        if (query.q) {
+            where.OR = [
+                { name: { contains: query.q, mode: "insensitive" } },
+                { providerRef: query.q },
+                ...(z.uuid().safeParse(query.q).success ? [{ uuid: query.q.toLowerCase() }] : []),
+            ];
+        }
         if (query.updated_since) where.updatedAt = { gte: new Date(query.updated_since) };
         if (query.media_type) where.mediaType = query.media_type.endsWith("/*") ? { startsWith: query.media_type.slice(0, -1) } : query.media_type;
 

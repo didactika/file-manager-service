@@ -68,8 +68,17 @@ export const FileUpdateSchema = z.object({
     metadata: Metadata.optional(),
 }).strict().refine((value) => Object.keys(value).length > 0, "nothing to change");
 
+/**
+ * Uuids given in a query: one parameter repeated, a list separated by commas,
+ * or both; at most 200.
+ */
+export const UuidListQuery = z.union([z.string(), z.array(z.string())])
+    .transform((value) => (Array.isArray(value) ? value : [value]).flatMap((one) => one.split(",")).map((one) => one.trim()).filter((one) => one.length > 0))
+    .pipe(z.array(z.uuid()).min(1).max(200));
+
 /** Query of `GET /v1/libraries/{provider}/{external_id}/files`. */
 export const FileListQuerySchema = z.object({
+    uuid: UuidListQuery.optional(),
     folder: z.string().max(1024).optional(),
     status: z.enum(["pending", "available"]).optional(),
     media_type: z.string().max(255).optional(),

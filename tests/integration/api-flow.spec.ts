@@ -444,10 +444,10 @@ describe("the API with the local provider", () => {
         expect((await request("GET", "/v1/libraries/local/media/files?page=1&cursor=", keys.reader!)).status).toBe(400);
     });
 
-    it("filters the file list by status, media type and text of the name", async () => {
+    it("filters the file list by uuid, status, media type and text of the name, uuid or provider id", async () => {
         await registerLibrary();
-        await uploadFile(Buffer.from("1"), { name: "Lesson 01.mp4" });
-        await uploadFile(Buffer.from("2"), { name: "Summary.pdf", media_type: "application/pdf" });
+        const lesson = await uploadFile(Buffer.from("1"), { name: "Lesson 01.mp4" });
+        const summary = await uploadFile(Buffer.from("2"), { name: "Summary.pdf", media_type: "application/pdf" });
         await request("POST", "/v1/libraries/local/media/files", keys.admin!, { name: "lesson 02.mp4", media_type: "video/mp4" });
 
         const names = async (query: string) => ((await request("GET", `/v1/libraries/local/media/files?${query}`, keys.reader!)).body as { data: { name: string }[] }).data.map((item) => item.name).sort();
@@ -457,6 +457,16 @@ describe("the API with the local provider", () => {
         expect(await names("media_type=video/*")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
         expect(await names("q=LESSON")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
         expect(await names("q=lesson&status=available&media_type=video/mp4")).toEqual(["Lesson 01.mp4"]);
+        expect(await names(`uuid=${lesson.uuid}`)).toEqual(["Lesson 01.mp4"]);
+        expect(await names(`uuid=${lesson.uuid},${summary.uuid}`)).toEqual(["Lesson 01.mp4", "Summary.pdf"]);
+        expect(await names(`uuid=${lesson.uuid}&uuid=${summary.uuid}&status=available&media_type=application/pdf`)).toEqual(["Summary.pdf"]);
+        expect(await names(`q=${summary.uuid.toUpperCase()}`)).toEqual(["Summary.pdf"]);
+
+        const { PrismaService } = await import("../../src/database/prisma.service");
+        const reference = (await app.get(PrismaService).file.findFirstOrThrow({ where: { uuid: lesson.uuid } })).providerRef;
+
+        expect(await names(`q=${encodeURIComponent(reference)}`)).toEqual(["Lesson 01.mp4"]);
+        expect((await request("GET", "/v1/libraries/local/media/files?uuid=not-a-uuid", keys.reader!)).status).toBe(400);
         expect((await request("GET", "/v1/libraries/local/media/files?status=gone", keys.reader!)).status).toBe(400);
         expect((await request("GET", "/v1/libraries/local/media/files?language=es", keys.reader!)).status).toBe(400);
     });

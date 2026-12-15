@@ -154,7 +154,7 @@ export class BunnyStreamProvider extends StorageProvider {
 
         if (video?.hasMP4Fallback) {
             for (const resolution of BunnyStreamProvider.resolutions(video)) {
-                renditions.push({ key: `play_${resolution}`, kind: "video", mediaType: "video/mp4", hasAudio: true, hasVideo: true, sizeBytes: null });
+                renditions.push({ key: `play_${resolution}`, kind: "video", mediaType: "video/mp4", hasAudio: true, hasVideo: true, sizeBytes: null, height: BunnyStreamProvider.height(resolution) });
             }
         }
 
@@ -270,7 +270,7 @@ export class BunnyStreamProvider extends StorageProvider {
             })),
             renditions: [
                 StorageProvider.original("video/mp4", video.storageSize ?? null),
-                ...(video.hasMP4Fallback ? BunnyStreamProvider.resolutions(video).map((resolution) => ({ key: `play_${resolution}`, kind: "video" as const, mediaType: "video/mp4", hasAudio: true, hasVideo: true, sizeBytes: null })) : []),
+                ...(video.hasMP4Fallback ? BunnyStreamProvider.resolutions(video).map((resolution) => ({ key: `play_${resolution}`, kind: "video" as const, mediaType: "video/mp4", hasAudio: true, hasVideo: true, sizeBytes: null, height: BunnyStreamProvider.height(resolution) })) : []),
             ],
         }));
 
@@ -345,6 +345,18 @@ export class BunnyStreamProvider extends StorageProvider {
      */
     private static resolutions(video: BunnyVideo): string[] {
         return (video.availableResolutions ?? "").split(",").map((one) => one.trim()).filter(Boolean);
+    }
+
+    /**
+     * The height in pixels of a resolution as Bunny names it.
+     *
+     * @param resolution - Such as `720p`.
+     * @returns The height, or null when the name does not tell it.
+     */
+    private static height(resolution: string): number | null {
+        const match = /^(\d+)p$/.exec(resolution);
+
+        return match ? Number(match[1]) : null;
     }
 
     /**

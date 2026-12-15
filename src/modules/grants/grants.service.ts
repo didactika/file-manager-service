@@ -14,6 +14,7 @@ import type { Identity } from "../../types/auth/identity.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
 import type { GrantIssue, IssuedGrant, Redemption } from "../../types/grants/grants.types";
 import type { Rendition } from "../../types/providers/provider.types";
+import RenditionChoice from "./rendition-choice";
 
 /**
  * Read grants: an address of the service that lets someone read a file for a
@@ -47,9 +48,19 @@ export class GrantsService {
 
         if (file.status !== "available") throw ProblemError.conflict("file_not_available", "The content of the file has not arrived yet.");
 
-        if (body.rendition !== "original" && !(await this.renditionsOf(file)).some((one) => one.key === body.rendition)) throw ProblemError.notFound("Rendition");
+        let rendition = body.rendition;
 
-        const { grant, url } = await this.issue(identity, file, { rendition: body.rendition, expiresInSeconds: body.expires_in_seconds, maxUses: body.max_uses });
+        if (rendition === "audio") {
+            const chosen = RenditionChoice.lightestWithAudio(await this.renditionsOf(file));
+
+            if (!chosen) throw ProblemError.unprocessable("no_audio", "No rendition of the file has audio.");
+
+            rendition = chosen.key;
+        } else if (rendition !== "original" && !(await this.renditionsOf(file)).some((one) => one.key === rendition)) {
+            throw ProblemError.notFound("Rendition");
+        }
+
+        const { grant, url } = await this.issue(identity, file, { rendition, expiresInSeconds: body.expires_in_seconds, maxUses: body.max_uses });
 
         this.audit.record({ subject: identity.subject, action: "create_grant", target: "file", targetUuid: uuid, result: "ok" });
 

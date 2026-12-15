@@ -361,6 +361,16 @@ describe("the API with the local provider", () => {
         expect((await request("GET", "/v1/operations/metrics", keys.admin!, undefined, { accept: "text/plain" })).body).toEqual(expect.stringContaining("file_manager_grants_refused_last_hour 1"));
     });
 
+    it("gives a grant for the lightest rendition with audio when asked for audio", async () => {
+        await registerLibrary();
+
+        const { uuid } = await uploadFile(Buffer.from("x"));
+        const grant = await request("POST", `/v1/files/${uuid}/grants`, keys.admin!, { rendition: "audio" });
+
+        expect(grant.status).toBe(201);
+        expect(grant.body).toMatchObject({ file_uuid: uuid, rendition: "original" });
+    });
+
     it("stops a revoked grant at once", async () => {
         await registerLibrary();
 

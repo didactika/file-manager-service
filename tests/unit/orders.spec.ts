@@ -20,11 +20,13 @@ describe("the orders", () => {
         expect(RenditionChoice.lightestWithAudio([video("240p", 50, false)])).toBeUndefined();
     });
 
-    it("prefers a rendition derived from the original, even of unknown size, and the lowest one", () => {
+    it("prefers a rendition derived from the original, even of unknown size, by the height of its picture, never by its name", () => {
         const original = { key: "original", kind: "original" as const, hasAudio: true, hasVideo: true, sizeBytes: 944_211_230 };
-        const fallback = (height: number) => ({ key: `play_${height}p`, kind: "video" as const, hasAudio: true, hasVideo: true, sizeBytes: null });
+        const derived = (key: string, height: number | null) => ({ key, kind: "video" as const, hasAudio: true, hasVideo: true, sizeBytes: null, height });
 
-        expect(RenditionChoice.lightestWithAudio([original, fallback(720), fallback(360), fallback(240), fallback(1080)])?.key).toBe("play_240p");
+        expect(RenditionChoice.lightestWithAudio([original, derived("hd", 720), derived("small", 240), derived("medium", 360), derived("full", 1080)])?.key).toBe("small");
+        expect(RenditionChoice.lightestWithAudio([original, derived("unnamed", null), derived("medium", 360)])?.key).toBe("medium");
+        expect(RenditionChoice.lightestWithAudio([original, derived("unnamed", null)])?.key).toBe("unnamed");
         expect(RenditionChoice.lightestWithAudio([original])?.key).toBe("original");
     });
 

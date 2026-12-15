@@ -69,7 +69,7 @@ describe("Bunny Stream", () => {
         await provider().write(library(), reserved.providerRef, Readable.from([content]), content.length, "video/mp4");
 
         expect(await provider().stat(library(), reserved.providerRef)).toMatchObject({ ready: true, sizeBytes: content.length, durationSeconds: 12.5 });
-        expect((await provider().renditions(library(), reserved.providerRef, "video/mp4", content.length)).map((one) => one.key)).toEqual(["original", "play_240p", "play_360p"]);
+        expect((await provider().renditions(library(), reserved.providerRef, "video/mp4", content.length)).map((one) => [one.key, one.height ?? null])).toEqual([["original", null], ["play_240p", 240], ["play_360p", 360]]);
 
         const url = await provider().signedReadUrl(library(), reserved.providerRef, "play_240p", new Date(Date.now() + 60_000));
         const response = await fetch(url!);

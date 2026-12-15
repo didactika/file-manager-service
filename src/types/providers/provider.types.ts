@@ -105,6 +105,8 @@ export interface Rendition {
     readonly hasAudio: boolean;
     readonly hasVideo: boolean;
     readonly sizeBytes: number | null;
+    /** Height of the picture in pixels, when the provider tells it; lets a lighter rendition be told apart when its size is unknown. */
+    readonly height?: number | null;
 }
 
 /** What the provider says about a file right now. */

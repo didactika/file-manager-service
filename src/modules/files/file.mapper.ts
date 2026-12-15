@@ -111,6 +111,7 @@ export default class FileMapper {
             has_audio: rendition.hasAudio,
             has_video: rendition.hasVideo,
             size_bytes: rendition.sizeBytes,
+            ...(rendition.height ? { height: rendition.height } : {}),
         };
     }
 

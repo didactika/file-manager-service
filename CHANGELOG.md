@@ -8,13 +8,17 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Fixed
 
-- `issue_read_grant` with `rendition: audio` picked the original of a Bunny Stream video, its
-  heaviest rendition: the MP4 fallbacks have no known size and went after it. Renditions derived
-  from the original now come before it, the lowest resolution first (`play_240p`), so a
-  transcription downloads a fraction of the bytes.
+- `audio`, the lightest rendition with audio, picked the original of a Bunny Stream video, its
+  heaviest rendition: renditions of unknown size went after it. Renditions derived from the original
+  now come before it, by known size and then by the height of their picture, which each provider
+  tells (`height`, also in the renditions of the API); the choice never reads the names of the
+  renditions. A transcription downloads a fraction of the bytes.
 
 ### Added
 
+- `POST /v1/files/{uuid}/grants` takes `rendition: audio`, as the order `issue_read_grant` did, so
+  that a caller asks for the lightest rendition with audio without knowing the provider; the
+  answer gives the key of the rendition read.
 - The order `read_attachment`: another service reads an attachment of a file, named by its key or
   by its language (same tag first, then the same primary subtag) and optionally by its origin, and
   gets `attachment_read` with the sheet of the attachment and its content as UTF-8 text, or

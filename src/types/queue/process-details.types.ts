@@ -1,4 +1,5 @@
 import type { ProcessType } from "@prisma/client";
+import type { NamedAttachment } from "../attachments/attachments.types";
 
 /** What every job keeps, whatever its type. */
 export interface ProcessDetailsBase {
@@ -31,6 +32,8 @@ export interface UploadVerificationDetails extends ProcessDetailsBase {
 export interface LibrarySyncDetails extends ProcessDetailsBase {
     taskUuid: string;
     libraryId: string;
+    /** Started by the service on its own, every `LIBRARY_SYNC_INTERVAL_MINUTES`. */
+    scheduled?: boolean;
 }
 
 /** One page of a library synchronisation. */
@@ -43,6 +46,8 @@ export interface LibrarySyncPageDetails extends ProcessDetailsBase {
     page: number;
     /** When the synchronisation started: files the provider no longer has and not seen since are removed at the end. */
     startedAt: string;
+    /** Started by the service on its own: its removals are held back above `LIBRARY_SYNC_MAX_DELETE_PERCENT`. */
+    scheduled?: boolean;
 }
 
 /** A change to apply to a file of a batch. */
@@ -118,6 +123,12 @@ export interface StoreAttachmentDetails extends OrderJobDetails {
     replace: "always" | "generated_only" | "never";
 }
 
+/** The order `read_attachment`: the content of an attachment read for the requester. */
+export interface ReadAttachmentDetails extends OrderJobDetails {
+    /** The attachment as the order named it, given back as it is when the order is refused. */
+    attachment: NamedAttachment;
+}
+
 /** The details of each type of job. */
 export interface ProcessDetailsByType {
     [ProcessType.PROVIDER_NOTIFICATION]: ProviderNotificationDetails;
@@ -129,6 +140,7 @@ export interface ProcessDetailsByType {
     [ProcessType.RETENTION_CLEANUP]: RetentionCleanupDetails;
     [ProcessType.ISSUE_READ_GRANT]: IssueReadGrantDetails;
     [ProcessType.STORE_ATTACHMENT]: StoreAttachmentDetails;
+    [ProcessType.READ_ATTACHMENT]: ReadAttachmentDetails;
 }
 
 /** The details of any job. */

@@ -86,9 +86,35 @@ export class AttachmentsService {
 
         if (!row) throw ProblemError.notFound("Attachment");
 
+        return { row, content: await this.read(file, row) };
+    }
+
+    /**
+     * The attachments of one kind a file has now, as they are stored.
+     *
+     * @param identity - The caller.
+     * @param uuid - The file.
+     * @param kind - The kind of the attachments.
+     * @returns The file and their rows.
+     * @throws ProblemError 404 when the file does not exist or may not be seen.
+     */
+    public async stored(identity: Identity, uuid: string, kind: string): Promise<{ file: FileWithLibrary; attachments: Attachment[] }> {
+        const file = await this.files.find(identity, uuid);
+
+        return { file, attachments: await this.prisma.attachment.findMany({ where: { fileId: file.id, kind } }) };
+    }
+
+    /**
+     * The content of an attachment of a file, read from the provider.
+     *
+     * @param file - The file.
+     * @param attachment - Its attachment.
+     * @returns The content.
+     */
+    public async read(file: FileWithLibrary, attachment: Attachment): Promise<Buffer> {
         const library = await this.resolver.openRow(file.library);
 
-        return { row, content: await library.provider.readAttachment(library.context, file.providerRef, row.providerRef) };
+        return await library.provider.readAttachment(library.context, file.providerRef, attachment.providerRef);
     }
 
     /**

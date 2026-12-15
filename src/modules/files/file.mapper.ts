@@ -4,6 +4,7 @@ import type { StorageProvider } from "../providers/core/storage-provider";
 import type { Rendition } from "../../types/providers/provider.types";
 import type {
     AttachmentReferenceBody,
+    AttachmentSheetBody,
     FileReferenceBody,
     FileSheetBody,
     LibraryReferenceBody,
@@ -130,6 +131,17 @@ export default class FileMapper {
      * @returns The attachment.
      */
     public static attachmentToApi(attachment: Attachment): Record<string, unknown> {
+        return { ...FileMapper.attachmentSheet(attachment), updated_at: attachment.updatedAt.toISOString() };
+    }
+
+    /**
+     * The whole sheet of an attachment, as the API answers it and as
+     * `attachment_read` carries it beside its content.
+     *
+     * @param attachment - The row.
+     * @returns The sheet.
+     */
+    public static attachmentSheet(attachment: Attachment): AttachmentSheetBody {
         return {
             kind: attachment.kind,
             key: attachment.key,
@@ -139,7 +151,6 @@ export default class FileMapper {
             sha256: attachment.sha256,
             media_type: attachment.mediaType,
             size_bytes: attachment.sizeBytes,
-            updated_at: attachment.updatedAt.toISOString(),
         };
     }
 

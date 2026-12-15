@@ -9,8 +9,8 @@ import type { OrderJobDetails } from "../../types/queue/process-details.types";
 
 /**
  * The answer to an order: one event, `read_grant_issued`, `read_grant_refused`,
- * `attachment_stored` or `attachment_refused`, written once per order however
- * often its job runs.
+ * `attachment_stored`, `attachment_refused`, `attachment_read` or
+ * `attachment_read_refused`, written once per order however often its job runs.
  *
  * The `uuid` of the answer is derived from the `uuid` of the order, so the
  * outbox itself refuses a second answer, and a job that runs again after its
@@ -68,6 +68,16 @@ export class OrderAnswers {
         });
 
         return found > 0;
+    }
+
+    /**
+     * Whether an answer fits in one message, `EVENT_MAX_BYTES` at most.
+     *
+     * @param event - The answer.
+     * @returns Whether it can be written.
+     */
+    public fits(event: FileManagerEvent): boolean {
+        return this.outbox.fits(event);
     }
 
     /**

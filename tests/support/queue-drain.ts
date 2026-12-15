@@ -1,6 +1,7 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { ProcessStatus, ProcessType } from "@prisma/client";
 import { PrismaService } from "../../src/database/prisma.service";
+import { ReadAttachmentRunner } from "../../src/modules/attachments/read-attachment.runner";
 import { StoreAttachmentRunner } from "../../src/modules/attachments/store-attachment.runner";
 import { IssueReadGrantRunner } from "../../src/modules/grants/issue-read-grant.runner";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
@@ -33,6 +34,7 @@ export async function drainQueue(app: NestFastifyApplication, types?: readonly P
         [ProcessType.RETENTION_CLEANUP]: app.get(RetentionRunner),
         [ProcessType.ISSUE_READ_GRANT]: app.get(IssueReadGrantRunner),
         [ProcessType.STORE_ATTACHMENT]: app.get(StoreAttachmentRunner),
+        [ProcessType.READ_ATTACHMENT]: app.get(ReadAttachmentRunner),
     };
     const outcomes: ProcessOutcome[] = [];
     const waiting = new Set<number>();

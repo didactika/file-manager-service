@@ -13,6 +13,8 @@ export const WorkerEnvironmentSchema: EnvironmentSection = {
         WORKER_CONCURRENCY: EnvironmentValues.integer(8, 1, 256),
         UPLOAD_VERIFICATION_MAX_HOURS: EnvironmentValues.integer(48, 1),
         RETENTION_INTERVAL_MS: EnvironmentValues.integer(3_600_000, 1000),
+        LIBRARY_SYNC_INTERVAL_MINUTES: EnvironmentValues.integer(0, 0, 10_080),
+        LIBRARY_SYNC_MAX_DELETE_PERCENT: EnvironmentValues.integer(20, 0, 100),
         RETENTION_FINISHED_JOB_DAYS: EnvironmentValues.integer(7, 1),
         RETENTION_FAILED_JOB_DAYS: EnvironmentValues.integer(30, 1),
         RETENTION_PROVIDER_CALL_DAYS: EnvironmentValues.integer(30, 1),

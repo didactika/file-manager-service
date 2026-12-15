@@ -160,6 +160,8 @@ La `api`, el `worker` y el `subscriber` validan estas seis variables y cargan al
 | `WORKER_POLL_MAX_MS` | `5000` | `worker` | Número entero, al menos 100 | Espera máxima entre consultas cuando la cola sigue vacía. También fija la reserva de un trabajo: diez veces este valor, y al menos cinco minutos |
 | `UPLOAD_VERIFICATION_INTERVAL_MS` | `5000` | `api`, `worker` | Número entero, al menos 500 | Cada cuánto busca el `worker` el contenido de un archivo nuevo durante sus dos primeros minutos. Después busca cada 3 intervalos hasta el cuarto de hora, cada 12 hasta la hora y cada 60 a partir de ahí |
 | `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `worker` | Número entero, al menos 1 | Cuánto tiempo sigue el `worker` comprobando el contenido de un archivo nuevo antes de rendirse; el archivo se queda en `pending` |
+| `LIBRARY_SYNC_INTERVAL_MINUTES` | `0` | `worker` | De 0 a 10080 | Minutos entre las sincronizaciones que el `worker` inicia por su cuenta de cada biblioteca cuyo proveedor lista sus archivos; `0` las desactiva |
+| `LIBRARY_SYNC_MAX_DELETE_PERCENT` | `20` | `worker` | De 0 a 100 | Una sincronización programada que eliminaría más de esta parte de los archivos `available` de una biblioteca no elimina ninguno y publica `notification_generated`; una pedida por la API no se retiene |
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Número entero, al menos 1000 | Cada cuánto pone en cola el `worker` el borrado de los registros antiguos |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Días, al menos 1 | Trabajos completados, cancelados u omitidos, desde su último cambio |
 | `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Días, al menos 1 | Trabajos fallidos, desde su último cambio |

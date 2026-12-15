@@ -8,6 +8,24 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- The order `read_attachment`: another service reads an attachment of a file, named by its key or
+  by its language (same tag first, then the same primary subtag) and optionally by its origin, and
+  gets `attachment_read` with the sheet of the attachment and its content as UTF-8 text, or
+  `attachment_read_refused` (`attachment_not_found`, `attachment_too_large` over 1 MiB or
+  `EVENT_MAX_BYTES`, `attachment_not_text`, `file_not_found`, `retries_exhausted`). The captioning
+  service uses it to translate from a caption written by a person. A migration adds the job type
+  `READ_ATTACHMENT`. A requester that signs its orders needs `file-manager.read_attachment` among
+  its `types` in `EVENT_TRUSTED_KEYS_FILE`.
+- `LIBRARY_SYNC_INTERVAL_MINUTES` (`0`, off): the worker synchronises on its own, once per
+  interval, every library whose provider lists its files, so that videos deleted or renamed and
+  captions added or removed by hand at the provider reach the service; Bunny Stream sends no notice
+  of a deletion. `LIBRARY_SYNC_MAX_DELETE_PERCENT` (`20`): a scheduled synchronisation that would
+  remove more than that share of a library removes nothing, ends with `deletions_withheld` and
+  raises `notification_generated` (`library_sync_deletions_withheld`).
+- A synchronisation applies the name the provider gives a known file (`file_updated` with
+  `name`), and, for providers whose listing tells every attachment (`bunny-stream`), brings the
+  attachments of known files in line: new ones stored (`attachment_stored`), label and language
+  updated, missing ones removed (`attachment_removed`).
 - `GET /v1/libraries/{provider}/{external_id}/files` takes `uuid`, one or several (repeated or
   separated by commas, up to 200), and `q` also finds a file by its uuid or by its id at the
   provider, such as the video id of Bunny Stream.

@@ -58,10 +58,12 @@ The worker reads the library page by page, with the largest page the provider li
 | What it finds | What it does | Events |
 |---|---|---|
 | A file the service does not know, and no deletion mark for it | Adopts it: a new record with a new `uuid`, `available` when the provider says it is complete | `file_imported`, with the `status` of the file |
-| A file the service knows | Applies the state the provider gives now: size, duration, availability | Only for a real difference: `file_available` or `file_updated` |
+| A file the service knows | Applies the state the provider gives now: name, size, duration, availability | Only for a real difference: `file_available` or `file_updated` |
+| The attachments of a known file, when the provider lists all of them (`bunny-stream`) | Stores the new ones, updates the label and language of the changed ones, removes those the provider no longer has. An attachment written after the page was read is left alone | `attachment_stored`, `attachment_removed` |
 | A file deleted through the service, still marked | Leaves it out: a deleted file is never brought back | None |
 | At the end, an `available` file created before the synchronisation started that no page listed | Removes it and leaves a deletion mark | `file_deleted` |
 | At the end, a `pending` file that no page listed | Keeps it: its content is still arriving, by an upload or a copy | None |
+| At the end of a scheduled synchronisation, more files to remove than `LIBRARY_SYNC_MAX_DELETE_PERCENT` of the `available` ones | Removes none: that is more likely a fault of the provider than a person deleting. The task ends `completed` with `deletions_withheld`; ask for a synchronisation to remove them | `notification_generated`, kind `library_sync_deletions_withheld` |
 
 Adopting a page costs no extra call to the provider: the listing already tells everything. A synchronisation of a library where nothing changed publishes only `library_synchronised`.
 
@@ -73,6 +75,10 @@ How an adopted file is named:
 | `bunny-stream` | The title of the video | None | Its captions, as `caption/<language code>`, `generated` when the code ends in `-auto` |
 
 Keys under `.file-manager/`, keys ending in `/` and attachment keys of the service's own layout are not taken for files. The media type of an object comes from the store, or from the extension of its name when the store does not give it, and is `application/octet-stream` when neither tells. Languages and metadata of an adopted file start empty.
+
+## On its own, on a schedule
+
+With `LIBRARY_SYNC_INTERVAL_MINUTES` above `0`, the worker synchronises every library whose provider lists its files once per interval, so that what someone changes or deletes at the provider by hand (a video deleted or renamed in Bunny, a caption added or removed) reaches the service and its consumers without anyone asking. A library is left alone while one of its synchronisations is queued or running, and until an interval has passed since the last one started, whoever asked for it. These tasks are created by `scheduler`. Bunny Stream sends no notice when a video is deleted, so this is the way such deletions arrive.
 
 ## How long it takes
 

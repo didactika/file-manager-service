@@ -50,6 +50,12 @@ export abstract class StorageProvider {
     public readonly maxPageSize: number = 1000;
 
     /**
+     * Whether its listing tells every attachment of each file. Only then does a
+     * synchronisation remove the attachments the listing no longer shows.
+     */
+    public readonly listsAttachments: boolean = false;
+
+    /**
      * Checks that the library exists and the credentials open it.
      *
      * @param library - The library.

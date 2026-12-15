@@ -132,7 +132,7 @@ Publish on the exchange `events`, with the routing key `file-manager.issue_read_
 | `request.reference` | No | Your own text, at most 200 characters, given back unchanged. No secrets or personal data |
 | `requester` | Yes | Your `EVENT_NAMESPACE`. The address of the answer is sealed for this namespace when the service has its key |
 | `file.uuid` | Yes | The file |
-| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio, audio-only ones first, then the smallest known size |
+| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio, audio-only ones first, then those derived from the original by size or resolution, the original last |
 | `expires_in_seconds` | No | At least 60; capped at, and by default, `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | No | 1 to 1,000,000; no limit when left out |
 

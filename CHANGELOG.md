@@ -6,6 +6,13 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ## [Unreleased]
 
+### Fixed
+
+- `issue_read_grant` with `rendition: audio` picked the original of a Bunny Stream video, its
+  heaviest rendition: the MP4 fallbacks have no known size and went after it. Renditions derived
+  from the original now come before it, the lowest resolution first (`play_240p`), so a
+  transcription downloads a fraction of the bytes.
+
 ### Added
 
 - The order `read_attachment`: another service reads an attachment of a file, named by its key or

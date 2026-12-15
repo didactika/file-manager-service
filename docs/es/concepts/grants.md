@@ -51,7 +51,7 @@ Permite a quien lo tiene leer una variante de un archivo, sin ninguna otra crede
 | `POST /v1/files/{uuid}/grants` | Un cliente con `grants:create` sobre la biblioteca del archivo | `201` con el permiso y su `url` |
 | La orden `issue_read_grant` | Otro servicio, a través del bus | El evento `read_grant_issued`, con la `url` sellada para ese servicio cuando se conoce su clave |
 
-Un permiso solo se crea para un archivo `available` y para una variante que el archivo tiene: `original` por defecto, o la clave de otra variante, como `play_720p` de Bunny Stream. A través de la orden, `rendition` también puede ser `audio`: el servicio elige la variante más ligera con audio, primero las variantes que solo tienen audio y después el menor tamaño conocido.
+Un permiso solo se crea para un archivo `available` y para una variante que el archivo tiene: `original` por defecto, o la clave de otra variante, como `play_720p` de Bunny Stream. A través de la orden, `rendition` también puede ser `audio`: el servicio elige la variante más ligera con audio, primero las variantes que solo tienen audio, después las derivadas del original (primero el menor tamaño conocido y luego la menor resolución, como `play_240p`) y el original en último lugar.
 
 ### Su vida
 

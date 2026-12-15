@@ -51,7 +51,7 @@ It lets whoever holds it read one rendition of one file, with no other credentia
 | `POST /v1/files/{uuid}/grants` | A client with `grants:create` on the library of the file | `201` with the grant and its `url` |
 | The order `issue_read_grant` | Another service, through the bus | The event `read_grant_issued`, with the `url` sealed for that service when its key is known |
 
-A grant is created only for an `available` file, for a rendition the file has: `original` by default, or the key of another rendition, such as `play_720p` of Bunny Stream. Through the order, `rendition` may also be `audio`: the service picks the lightest rendition with audio, audio-only renditions first, then the smallest known size.
+A grant is created only for an `available` file, for a rendition the file has: `original` by default, or the key of another rendition, such as `play_720p` of Bunny Stream. Through the order, `rendition` may also be `audio`: the service picks the lightest rendition with audio, audio-only renditions first, then the renditions derived from the original (the smallest known size first, then the lowest resolution, such as `play_240p`), and the original last.
 
 ### Its life
 

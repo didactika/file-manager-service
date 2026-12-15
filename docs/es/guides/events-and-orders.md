@@ -132,7 +132,7 @@ Publique en el exchange `events`, con la clave de enrutamiento `file-manager.iss
 | `request.reference` | No | Un texto propio, como máximo 200 caracteres, que se devuelve sin cambios. Sin secretos ni datos personales |
 | `requester` | Sí | Su `EVENT_NAMESPACE`. La dirección de la respuesta se sella para este espacio de nombres cuando el servicio tiene su clave |
 | `file.uuid` | Sí | El archivo |
-| `rendition` | Sí | `original`, la clave de una variante, o `audio`: la variante más ligera con audio, primero las que solo tienen audio y después el menor tamaño conocido |
+| `rendition` | Sí | `original`, la clave de una variante, o `audio`: la variante más ligera con audio, primero las que solo tienen audio, después las derivadas del original por tamaño o resolución y el original en último lugar |
 | `expires_in_seconds` | No | Al menos 60; como máximo, y por defecto, `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | No | De 1 a 1,000,000; sin límite cuando se omite |
 

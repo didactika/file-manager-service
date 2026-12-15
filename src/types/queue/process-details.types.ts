@@ -1,4 +1,5 @@
 import type { ProcessType } from "@prisma/client";
+import type { NamedAttachment } from "../attachments/attachments.types";
 
 /** What every job keeps, whatever its type. */
 export interface ProcessDetailsBase {
@@ -122,6 +123,12 @@ export interface StoreAttachmentDetails extends OrderJobDetails {
     replace: "always" | "generated_only" | "never";
 }
 
+/** The order `read_attachment`: the content of an attachment read for the requester. */
+export interface ReadAttachmentDetails extends OrderJobDetails {
+    /** The attachment as the order named it, given back as it is when the order is refused. */
+    attachment: NamedAttachment;
+}
+
 /** The details of each type of job. */
 export interface ProcessDetailsByType {
     [ProcessType.PROVIDER_NOTIFICATION]: ProviderNotificationDetails;
@@ -133,6 +140,7 @@ export interface ProcessDetailsByType {
     [ProcessType.RETENTION_CLEANUP]: RetentionCleanupDetails;
     [ProcessType.ISSUE_READ_GRANT]: IssueReadGrantDetails;
     [ProcessType.STORE_ATTACHMENT]: StoreAttachmentDetails;
+    [ProcessType.READ_ATTACHMENT]: ReadAttachmentDetails;
 }
 
 /** The details of any job. */

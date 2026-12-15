@@ -4,7 +4,7 @@ summary: Cómo escuchar los eventos del servicio y cómo pedirle permisos de lec
 order: 90
 ---
 
-Además de su API HTTP, el servicio se comunica a través de un bus de mensajes RabbitMQ. Publica *eventos*, mensajes que cuentan lo que les ha ocurrido a sus bibliotecas, archivos y adjuntos, y toma dos *órdenes*, mensajes que le piden que haga algo: `issue_read_grant` y `store_attachment`. Con ellos, otro servicio puede reaccionar a los archivos nuevos, leerlos y guardar adjuntos sin llamar nunca a la API.
+Además de su API HTTP, el servicio se comunica a través de un bus de mensajes RabbitMQ. Publica *eventos*, mensajes que cuentan lo que les ha ocurrido a sus bibliotecas, archivos y adjuntos, y toma tres *órdenes*, mensajes que le piden que haga algo: `issue_read_grant`, `store_attachment` y `read_attachment`. Con ellos, otro servicio puede reaccionar a los archivos nuevos, leerlos y guardar adjuntos sin llamar nunca a la API.
 
 [Referencia: eventos](page:reference/events) enumera todos los campos de todos los mensajes; el [documento AsyncAPI](asset:api/asyncapi.yaml) es el contrato.
 
@@ -42,6 +42,7 @@ Cada mensaje viaja por el exchange con la clave de enrutamiento `<namespace>.<na
 | `file-manager.read_grant_issued` | Evento | El servicio | La respuesta: el permiso |
 | `file-manager.read_grant_refused` | Evento | El servicio | La respuesta: no hay permiso, y por qué |
 | `file-manager.store_attachment` | Orden | Usted | Quiere guardar un adjunto |
+| `file-manager.read_attachment` | Orden | Usted | Quiere el contenido de un adjunto, como un subtítulo escrito por una persona |
 | `file-manager.attachment_refused` | Evento | El servicio | La respuesta: no se guardó, y por qué |
 
 Todos los mensajes son JSON. Empiezan por `uuid`, el identificador del mensaje, y `fired_at`, cuándo ocurrió, en ISO 8601 UTC con milisegundos, según el reloj del proceso que lo escribió. Después vienen los objetos del dominio en snake_case. Ningún mensaje lleva el contenido de un archivo, una credencial ni una dirección de un proveedor.
@@ -356,7 +357,7 @@ Cada servicio que participa tiene dos pares de claves:
    ```json
    {
      "keys": [
-       { "name": "captioning", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3Vx…\n-----END PUBLIC KEY-----\n", "types": ["file-manager.issue_read_grant", "file-manager.store_attachment"] }
+       { "name": "captioning", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3Vx…\n-----END PUBLIC KEY-----\n", "types": ["file-manager.issue_read_grant", "file-manager.store_attachment", "file-manager.read_attachment"] }
      ]
    }
    ```

@@ -4,7 +4,7 @@ summary: How to listen to the events of the service and how to ask it for read g
 order: 90
 ---
 
-Besides its HTTP API, the service speaks through a RabbitMQ message bus. It publishes *events*, messages that tell what happened to its libraries, files and attachments, and it takes two *orders*, messages that ask it to do something: `issue_read_grant` and `store_attachment`. With them, another service can react to new files, read them and store attachments without ever calling the API.
+Besides its HTTP API, the service speaks through a RabbitMQ message bus. It publishes *events*, messages that tell what happened to its libraries, files and attachments, and it takes three *orders*, messages that ask it to do something: `issue_read_grant`, `store_attachment` and `read_attachment`. With them, another service can react to new files, read them and store attachments without ever calling the API.
 
 [Reference: events](page:reference/events) lists every field of every message; the [AsyncAPI document](asset:api/asyncapi.yaml) is the contract.
 
@@ -42,6 +42,7 @@ Every message travels on the exchange with the routing key `<namespace>.<name>`,
 | `file-manager.read_grant_issued` | Event | The service | The answer: the grant |
 | `file-manager.read_grant_refused` | Event | The service | The answer: no grant, and why |
 | `file-manager.store_attachment` | Order | You | You want to store an attachment |
+| `file-manager.read_attachment` | Order | You | You want the content of an attachment, such as a caption written by a person |
 | `file-manager.attachment_refused` | Event | The service | The answer: not stored, and why |
 
 Every message is JSON. It starts with `uuid`, the identifier of the message, and `fired_at`, when it happened in ISO 8601 UTC with milliseconds, by the clock of the process that wrote it. The domain objects follow in snake_case. No message carries the content of a file, a credential or an address of a provider.
@@ -356,7 +357,7 @@ Every service that takes part has two key pairs:
    ```json
    {
      "keys": [
-       { "name": "captioning", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3Vx…\n-----END PUBLIC KEY-----\n", "types": ["file-manager.issue_read_grant", "file-manager.store_attachment"] }
+       { "name": "captioning", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3Vx…\n-----END PUBLIC KEY-----\n", "types": ["file-manager.issue_read_grant", "file-manager.store_attachment", "file-manager.read_attachment"] }
      ]
    }
    ```

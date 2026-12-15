@@ -8,6 +8,14 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- The order `read_attachment`: another service reads an attachment of a file, named by its key or
+  by its language (same tag first, then the same primary subtag) and optionally by its origin, and
+  gets `attachment_read` with the sheet of the attachment and its content as UTF-8 text, or
+  `attachment_read_refused` (`attachment_not_found`, `attachment_too_large` over 1 MiB or
+  `EVENT_MAX_BYTES`, `attachment_not_text`, `file_not_found`, `retries_exhausted`). The captioning
+  service uses it to translate from a caption written by a person. A migration adds the job type
+  `READ_ATTACHMENT`. A requester that signs its orders needs `file-manager.read_attachment` among
+  its `types` in `EVENT_TRUSTED_KEYS_FILE`.
 - `LIBRARY_SYNC_INTERVAL_MINUTES` (`0`, off): the worker synchronises on its own, once per
   interval, every library whose provider lists its files, so that videos deleted or renamed and
   captions added or removed by hand at the provider reach the service; Bunny Stream sends no notice

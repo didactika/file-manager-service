@@ -42,6 +42,9 @@ Esta página enumera todos los mensajes del servicio en el bus. El [documento As
 | `file-manager.read_grant_refused` | Evento, respuesta | No se emitió |
 | `file-manager.store_attachment` | Orden que toma | |
 | `file-manager.attachment_refused` | Evento, respuesta | No se guardó el adjunto |
+| `file-manager.read_attachment` | Orden que toma | |
+| `file-manager.attachment_read` | Evento, respuesta | El adjunto, con su contenido |
+| `file-manager.attachment_read_refused` | Evento, respuesta | No se leyó |
 
 ## Eventos publicados
 
@@ -326,6 +329,29 @@ Guardar un adjunto del archivo para el solicitante.
 
 Se responde con `attachment_stored` o `attachment_refused`.
 
+### `file-manager.read_attachment`
+
+Leer un adjunto del archivo para quien lo pide, con su contenido en la respuesta.
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `attachment.kind` | Sí | El tipo del adjunto |
+| `attachment.key` o `attachment.language` | Uno de los dos | El adjunto exacto, o el que está en ese idioma: primero la misma etiqueta, sin distinguir mayúsculas, y después la misma subetiqueta principal (`es` encuentra `es-MX`); si coinciden varios, el primero por clave |
+| `attachment.origin` | No | `manual` o `generated`: solo coinciden los adjuntos de ese origen |
+
+```json
+{
+  "uuid": "9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
+  "fired_at": "2026-12-11T09:50:00.000Z",
+  "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
+  "requester": "captioning",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "attachment": { "kind": "caption", "language": "es", "origin": "manual" }
+}
+```
+
+Se responde con `attachment_read` o `attachment_read_refused`. El contenido viaja en la respuesta, así que debe ser texto UTF-8 de 1 MiB como mucho, y la respuesta entera debe caber en `EVENT_MAX_BYTES`.
+
 ## Respuestas
 
 Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no lo tenía) y `requester` tal como los dio la orden, y `file.uuid`. Su `uuid` se deriva del `uuid` de la orden, así que una orden se responde una vez por muchas veces que se entregue o se ejecute su trabajo.
@@ -405,3 +431,43 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
 ```
 
 `attachment_stored`, la otra respuesta a `store_attachment`, se describe más arriba.
+
+### `file-manager.attachment_read`
+
+`attachment` es la ficha completa del adjunto leído; `content`, su contenido como texto.
+
+```json
+{
+  "uuid": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  "fired_at": "2026-12-11T09:50:01.000Z",
+  "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
+  "requester": "captioning",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "attachment": { "kind": "caption", "key": "es", "label": "Español", "language": "es", "origin": "manual", "sha256": null, "media_type": "text/vtt", "size_bytes": 64 },
+  "content": "WEBVTT\n\n00:00.000 --> 00:02.500\nBienvenidos al curso.\n"
+}
+```
+
+### `file-manager.attachment_read_refused`
+
+`attachment` es lo que nombraba la orden; `failure`, como arriba.
+
+| `reason_code` | Reintentable |
+|---|---|
+| `attachment_not_found` | No |
+| `attachment_too_large` | No |
+| `attachment_not_text` | No |
+| `file_not_found` | No |
+| `retries_exhausted` | Sí |
+
+```json
+{
+  "uuid": "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a",
+  "fired_at": "2026-12-11T09:50:01.000Z",
+  "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
+  "requester": "captioning",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
+  "attachment": { "kind": "caption", "language": "es", "origin": "manual" },
+  "failure": { "reason_code": "attachment_not_found", "message": "The file has no manual attachment of the kind caption in the language es.", "retryable": false }
+}
+```

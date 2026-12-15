@@ -33,6 +33,8 @@ enum ProcessType {
   ISSUE_READ_GRANT
   /// The order store_attachment taken from the bus: an attachment written for the requester.
   STORE_ATTACHMENT
+  /// The order read_attachment taken from the bus: the content of an attachment for the requester.
+  READ_ATTACHMENT
 
   @@schema("operations")
 }

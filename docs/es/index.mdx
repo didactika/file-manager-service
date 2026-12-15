@@ -7,7 +7,7 @@ order: 1
 El servicio gestor de archivos ofrece a las aplicaciones una sola API HTTP para guardar archivos en un proveedor de almacenamiento, sea cual sea: un disco local, Amazon S3 y los almacenes compatibles con él, Google Cloud Storage, Azure Blob Storage, un servidor WebDAV, Bunny Storage o Bunny Stream. Un cliente pide al servicio un archivo nuevo y recibe un permiso para enviar el contenido directamente al proveedor. Otros sistemas leen un archivo mediante un *permiso de lectura*: una dirección del servicio que caduca, cuenta sus usos, se puede revocar y redirige al lector a una dirección que el proveedor ha firmado para unos pocos minutos. Las credenciales de los proveedores nunca salen del servicio, y cada cambio, como que un archivo pase a estar disponible, se publica como un evento en un bus de mensajes RabbitMQ.
 
 > [!NOTE]
-> El servicio guarda el registro de cada archivo (su `uuid`, nombre, carpeta, idiomas, metadatos y estado), pero nunca guarda el contenido. El contenido se queda en el proveedor; solo pasa por el servicio en el caso de los proveedores que no pueden firmar una dirección, y entonces lo hace como un flujo que nunca se almacena.
+> El servicio guarda el registro de cada archivo (su `uuid`, nombre, carpeta, metadatos y estado), pero nunca guarda el contenido. El contenido se queda en el proveedor; solo pasa por el servicio en el caso de los proveedores que no pueden firmar una dirección, y entonces lo hace como un flujo que nunca se almacena.
 
 ## Encuentre su camino
 

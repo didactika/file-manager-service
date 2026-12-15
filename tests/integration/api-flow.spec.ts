@@ -157,10 +157,10 @@ describe("the API with the local provider", () => {
         await registerLibrary();
 
         const content = Buffer.from("example content of a video");
-        const { created, uploaded, uuid } = await uploadFile(content, { folder: "courses/2026", metadata: { unit: "01" } });
+        const { created, uploaded, uuid } = await uploadFile(content, { folder: "courses/2026", metadata: { unit: "01", languages: "es" } });
 
         expect(created.status).toBe(201);
-        expect(created.body).toMatchObject({ file: { status: "pending", metadata: { unit: "01" } }, upload: { protocol: "put" } });
+        expect(created.body).toMatchObject({ file: { status: "pending", metadata: { unit: "01", languages: "es" } }, upload: { protocol: "put" } });
         expect((created.body as { file: object }).file).not.toHaveProperty("languages");
         expect(uploaded.status).toBe(200);
 

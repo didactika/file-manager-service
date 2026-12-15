@@ -7,7 +7,7 @@ order: 1
 The file manager service gives applications one HTTP API to keep files at a storage provider, whichever it is: a local disk, Amazon S3 and the stores compatible with it, Google Cloud Storage, Azure Blob Storage, a WebDAV server, Bunny Storage or Bunny Stream. A client asks the service for a new file and receives a permission to send the content straight to the provider. Other systems read a file through a *read grant*, an address of the service that expires, counts its uses, can be revoked and sends the reader on to an address the provider signed for a few minutes. The credentials of the providers never leave the service, and every change, such as a file becoming available, is published as an event on a RabbitMQ message bus.
 
 > [!NOTE]
-> The service keeps the record of every file (its `uuid`, name, folder, languages, metadata and state) but never keeps the content. The content stays at the provider; it goes through the service only for the providers that cannot sign an address, and then as a stream that is never stored.
+> The service keeps the record of every file (its `uuid`, name, folder, metadata and state) but never keeps the content. The content stays at the provider; it goes through the service only for the providers that cannot sign an address, and then as a stream that is never stored.
 
 ## Find your way
 

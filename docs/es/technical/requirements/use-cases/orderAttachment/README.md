@@ -32,7 +32,7 @@ extends:
 
 ## Contexto
 
-Un servicio que produce adjuntos, como subtítulos generados a partir del audio, los envía por el bus. Una persona puede haber escrito o corregido el mismo adjunto entretanto, así que la orden dice qué hacer con un adjunto que ya existe: sustituirlo siempre, solo si se generó, o nunca.
+Un servicio que produce adjuntos, como subtítulos o miniaturas que genera un programa, los envía por el bus. Una persona puede haber escrito o corregido el mismo adjunto entretanto, así que la orden dice qué hacer con un adjunto que ya existe: sustituirlo siempre, solo si se generó, o nunca.
 
 ## Precondiciones
 

@@ -22,7 +22,7 @@ const EXCHANGE = "events-order-edges-test";
 const NAMESPACE = "file-manager";
 
 describe("the orders at their edges", () => {
-    const sealing = encryptionKeyFiles("captioning");
+    const sealing = encryptionKeyFiles("example-requester");
     const signing = signingKeyFiles();
     let app: NestFastifyApplication;
     let admin: TestKey;
@@ -70,10 +70,10 @@ describe("the orders at their edges", () => {
         return (created.file as { uuid: string }).uuid;
     };
 
-    const envelope = (fileUuid: string, requester = "captioning") => ({
+    const envelope = (fileUuid: string, requester = "example-requester") => ({
         uuid: randomUUID(),
         fired_at: new Date().toISOString(),
-        request: { uuid: randomUUID(), reference: "captioning-0042" },
+        request: { uuid: randomUUID(), reference: "example-requester-0042" },
         requester,
         file: { uuid: fileUuid },
     });
@@ -142,7 +142,7 @@ describe("the orders at their edges", () => {
 
     it("answers once an order whose text the database cannot keep, instead of taking it back for ever", async () => {
         const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
-        const nul = { ...envelope(uuid), request: { uuid: randomUUID(), reference: "captioning\u00000042" }, rendition: "original" };
+        const nul = { ...envelope(uuid), request: { uuid: randomUUID(), reference: "example-requester\u00000042" }, rendition: "original" };
         const broken = { ...envelope(uuid), rendition: "original\ud800" };
         const content = { ...envelope(uuid), attachment: { kind: "caption", key: "es", media_type: "text/vtt", content: "WEBVTT\u0000\n" }, replace: "always" };
         const label = { ...envelope(uuid), attachment: { kind: "caption", key: "fr", media_type: "text/vtt", label: "Fran\udc00ais", content: "WEBVTT\n" }, replace: "always" };
@@ -158,7 +158,7 @@ describe("the orders at their edges", () => {
 
         const refused = await answerTo("read_grant_refused", nul);
 
-        expect(refused).toMatchObject({ failure: { reason_code: "invalid_order", retryable: false }, request: { uuid: nul.request.uuid, reference: "captioning\ufffd0042" } });
+        expect(refused).toMatchObject({ failure: { reason_code: "invalid_order", retryable: false }, request: { uuid: nul.request.uuid, reference: "example-requester\ufffd0042" } });
         expect(await answerTo("read_grant_refused", broken)).toMatchObject({ failure: { reason_code: "invalid_order" } });
         expect(await answerTo("attachment_refused", content)).toMatchObject({ failure: { reason_code: "invalid_attachment" } });
         expect(await answerTo("attachment_refused", label)).toMatchObject({ failure: { reason_code: "invalid_attachment" } });
@@ -166,7 +166,7 @@ describe("the orders at their edges", () => {
         expect(await answers("read_grant_refused")).toHaveLength(2);
         expect(await inbox()).toEqual([{ status: "DONE", _count: 5 }]);
         expect((await app.get(PrismaService).resilientMqInboxEvent.findMany()).map((row) => row.attempt)).toEqual([1, 1, 1, 1, 1]);
-        expect((await app.get(PrismaService).resilientMqInboxEvent.findFirstOrThrow({ where: { messageId: nul.uuid } })).payloadJson).toMatchObject({ request: { reference: "captioning\ufffd0042" } });
+        expect((await app.get(PrismaService).resilientMqInboxEvent.findFirstOrThrow({ where: { messageId: nul.uuid } })).payloadJson).toMatchObject({ request: { reference: "example-requester\ufffd0042" } });
         await new Promise((resolve) => setTimeout(resolve, 1_500));
         expect((await channel.checkQueue(queue)).messageCount).toBe(0);
         expect(await inbox()).toEqual([{ status: "DONE", _count: 5 }]);
@@ -187,7 +187,7 @@ describe("the orders at their edges", () => {
 
     it("runs and answers once an order delivered twice under two message ids, and takes fields it does not know", async () => {
         const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
-        const order = { ...envelope(uuid), request: { uuid: randomUUID(), reference: "captioning-0042", trace: "x" }, file: { uuid, version: 2 }, rendition: "original", hint: { deep: true } };
+        const order = { ...envelope(uuid), request: { uuid: randomUUID(), reference: "example-requester-0042", trace: "x" }, file: { uuid, version: 2 }, rendition: "original", hint: { deep: true } };
         const publish = (messageId: string) => channel.publish(EXCHANGE, `${NAMESPACE}.issue_read_grant`, Buffer.from(JSON.stringify(order)), { type: `${NAMESPACE}.issue_read_grant`, messageId, contentType: "application/json", persistent: true });
 
         publish(randomUUID());
@@ -197,7 +197,7 @@ describe("the orders at their edges", () => {
 
         expect(await app.get(PrismaService).processQueue.count({ where: { type: ProcessType.ISSUE_READ_GRANT } })).toBe(1);
         expect(await answers("read_grant_issued")).toHaveLength(1);
-        expect(await answerTo("read_grant_issued", order)).toMatchObject({ request: { uuid: order.request.uuid, reference: "captioning-0042" } });
+        expect(await answerTo("read_grant_issued", order)).toMatchObject({ request: { uuid: order.request.uuid, reference: "example-requester-0042" } });
     });
 
     it("keeps the attachment of the newest store_attachment by fired_at, whatever order they arrive in", async () => {

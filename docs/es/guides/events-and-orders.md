@@ -118,7 +118,7 @@ Publique en el exchange `events`, con la clave de enrutamiento `file-manager.iss
   "uuid": "e6c1d083-2766-41b4-9299-5c288077c9b2",
   "fired_at": "2026-12-11T09:05:00.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "rendition": "audio",
   "expires_in_seconds": 21600,
@@ -143,7 +143,7 @@ La respuesta es un evento. Cuando se emite el permiso:
   "uuid": "fe714d5f-5ff2-4b76-bd69-3567c0dcee86",
   "fired_at": "2026-12-11T09:05:01.200Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "grant": {
     "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f",
@@ -164,7 +164,7 @@ Cuando no se puede emitir ningún permiso:
   "uuid": "64bf4a00-6599-40cf-88e0-245680ec9fe8",
   "fired_at": "2026-12-11T09:05:01.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "failure": { "reason_code": "no_audio", "message": "No rendition of the file has audio.", "retryable": false }
 }
@@ -188,7 +188,7 @@ Cuando termina un trabajo que leyó un archivo, sea cual sea su final, revoque l
   "uuid": "1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f",
   "fired_at": "2026-12-11T11:30:00.000Z",
   "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "grant": { "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f" }
 }
 ```
@@ -200,7 +200,7 @@ El servicio revoca solo los permisos que emitió un `issue_read_grant` del mismo
   "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",
   "fired_at": "2026-12-11T11:30:00.400Z",
   "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f", "revoked_at": "2026-12-11T11:30:00.350Z" }],
   "not_found": []
 }
@@ -217,7 +217,7 @@ Publique `file-manager.store_attachment`:
   "uuid": "07e315f2-fbd6-4360-b627-c2db5f28989b",
   "fired_at": "2026-12-11T09:40:00.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": {
     "kind": "caption",
@@ -252,7 +252,7 @@ El contenido ocupa como máximo 5 MiB una vez decodificado, y la orden entera co
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" } },
   "attachment": { "kind": "caption", "key": "es-auto", "language": "es", "origin": "generated", "sha256": "9b1c3e5a7d9f1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3a5c7e9b1d" },
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning"
+  "requester": "example-requester"
 }
 ```
 
@@ -263,7 +263,7 @@ Cuando no se guarda:
   "uuid": "5d7e9f1a-3b5c-4d7e-8f9a-1b3c5d7e9f1a",
   "fired_at": "2026-12-11T09:40:01.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": { "kind": "caption", "key": "es-auto" },
   "failure": { "reason_code": "manual_exists", "message": "A person wrote the attachment; it is not replaced.", "retryable": false }
@@ -394,7 +394,7 @@ Cada servicio que participa tiene dos pares de claves:
    ```json
    {
      "keys": [
-       { "name": "captioning", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3Vx…\n-----END PUBLIC KEY-----\n", "types": ["file-manager.issue_read_grant", "file-manager.store_attachment", "file-manager.read_attachment"] }
+       { "name": "example-requester", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAq3Vx…\n-----END PUBLIC KEY-----\n", "types": ["file-manager.issue_read_grant", "file-manager.store_attachment", "file-manager.read_attachment"] }
      ]
    }
    ```
@@ -404,7 +404,7 @@ Cada servicio que participa tiene dos pares de claves:
    ```json
    {
      "keys": [
-       { "namespace": "captioning", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VuAyEAf2Hc…\n-----END PUBLIC KEY-----\n" }
+       { "namespace": "example-requester", "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VuAyEAf2Hc…\n-----END PUBLIC KEY-----\n" }
      ]
    }
    ```

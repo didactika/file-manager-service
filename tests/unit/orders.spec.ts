@@ -92,27 +92,27 @@ describe("the orders", () => {
     });
 
     it("acts as the signing key when there is one and as the requester otherwise, with only the scopes of its order", () => {
-        expect(OrderIdentity.of({ requester: "captioning", signer: null }, "issue_read_grant", "*")).toMatchObject({ subject: "order:captioning", method: "order", libraries: "*" });
-        expect(OrderIdentity.of({ requester: "captioning", signer: "captioning-key" }, "read_attachment", "*").subject).toBe("order:captioning-key");
-        expect([...OrderIdentity.of({ requester: "captioning", signer: null }, "issue_read_grant", "*").scopes].sort()).toEqual(["files:read", "grants:create"]);
-        expect([...OrderIdentity.of({ requester: "captioning", signer: null }, "store_attachment", "*").scopes].sort()).toEqual(["attachments:write", "files:read"]);
-        expect([...OrderIdentity.of({ requester: "captioning", signer: null }, "read_attachment", "*").scopes]).toEqual(["files:read"]);
+        expect(OrderIdentity.of({ requester: "example-requester", signer: null }, "issue_read_grant", "*")).toMatchObject({ subject: "order:example-requester", method: "order", libraries: "*" });
+        expect(OrderIdentity.of({ requester: "example-requester", signer: "example-requester-key" }, "read_attachment", "*").subject).toBe("order:example-requester-key");
+        expect([...OrderIdentity.of({ requester: "example-requester", signer: null }, "issue_read_grant", "*").scopes].sort()).toEqual(["files:read", "grants:create"]);
+        expect([...OrderIdentity.of({ requester: "example-requester", signer: null }, "store_attachment", "*").scopes].sort()).toEqual(["attachments:write", "files:read"]);
+        expect([...OrderIdentity.of({ requester: "example-requester", signer: null }, "read_attachment", "*").scopes]).toEqual(["files:read"]);
     });
 
     it("reads which libraries each requester reaches, and refuses a value it cannot read", () => {
-        const libraries = OrderRequesterLibraries.parse("captioning=bunny-stream/100001|s3,reports=*")!;
+        const libraries = OrderRequesterLibraries.parse("example-requester=bunny-stream/100001|s3,reports=*")!;
 
-        expect([...(libraries.get("captioning") as ReadonlySet<string>)]).toEqual(["bunny-stream/100001", "s3"]);
+        expect([...(libraries.get("example-requester") as ReadonlySet<string>)]).toEqual(["bunny-stream/100001", "s3"]);
         expect(libraries.get("reports")).toBe("*");
         expect(libraries.get("other")).toBeUndefined();
         expect(OrderRequesterLibraries.parse("")).toBeNull();
         expect(OrderRequesterLibraries.problems("Captioning=s3")).toHaveLength(1);
-        expect(OrderRequesterLibraries.problems("captioning=s3 b")).toHaveLength(1);
+        expect(OrderRequesterLibraries.problems("example-requester=s3 b")).toHaveLength(1);
         expect(OrderRequesterLibraries.problems("a=s3,a=gcs")).toHaveLength(1);
     });
 
     it("validates the orders and tells an invalid attachment from an order that cannot be answered", () => {
-        const envelope = { uuid: ORDER, fired_at: "2026-12-13T10:00:00Z", request: { uuid: "0b5c7d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e" }, requester: "captioning", file: { uuid: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a" } };
+        const envelope = { uuid: ORDER, fired_at: "2026-12-13T10:00:00Z", request: { uuid: "0b5c7d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e" }, requester: "example-requester", file: { uuid: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a" } };
         const attachment = { kind: "caption", key: "caption-es", origin: "generated", media_type: "text/vtt", content: "WEBVTT\n" };
 
         expect(IssueReadGrantOrderSchema.safeParse({ ...envelope, rendition: "audio" }).success).toBe(true);
@@ -128,7 +128,7 @@ describe("the orders", () => {
     });
 
     it("validates read_attachment: a kind and either a key or a language, with an origin or without", () => {
-        const envelope = { uuid: ORDER, fired_at: "2026-12-15T10:00:00Z", request: { uuid: "0b5c7d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e", reference: "captioning-100001" }, requester: "captioning", file: { uuid: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a" } };
+        const envelope = { uuid: ORDER, fired_at: "2026-12-15T10:00:00Z", request: { uuid: "0b5c7d9e-1f2a-4b3c-8d4e-5f6a7b8c9d0e", reference: "example-requester-100001" }, requester: "example-requester", file: { uuid: "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a" } };
         const valid = (attachment: Record<string, unknown>) => ReadAttachmentOrderSchema.safeParse({ ...envelope, attachment }).success;
 
         expect(ReadAttachmentOrderSchema.parse({ ...envelope, attachment: { kind: "caption", language: "es", origin: "manual" } }).attachment).toEqual({ kind: "caption", language: "es", origin: "manual" });

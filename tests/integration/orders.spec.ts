@@ -31,7 +31,7 @@ const EXCHANGE = "events-orders-test";
 const NAMESPACE = "file-manager";
 
 describe("the orders", () => {
-    const sealing = encryptionKeyFiles("captioning");
+    const sealing = encryptionKeyFiles("example-requester");
     const signing = signingKeyFiles();
     let app: NestFastifyApplication;
     let admin: TestKey;
@@ -79,10 +79,10 @@ describe("the orders", () => {
         return (created.file as { uuid: string }).uuid;
     };
 
-    const envelope = (fileUuid: string, requester = "captioning") => ({
+    const envelope = (fileUuid: string, requester = "example-requester") => ({
         uuid: randomUUID(),
         fired_at: new Date().toISOString(),
-        request: { uuid: randomUUID(), reference: "captioning-0042" },
+        request: { uuid: randomUUID(), reference: "example-requester-0042" },
         requester,
         file: { uuid: fileUuid },
     });
@@ -165,7 +165,7 @@ describe("the orders", () => {
         const [issued] = await answers("read_grant_issued");
         const grant = issued!.grant as { uuid: string; rendition: string; url: string; expires_at: string; max_uses: number };
 
-        expect(issued).toMatchObject({ request: order.request, requester: "captioning", file: { uuid } });
+        expect(issued).toMatchObject({ request: order.request, requester: "example-requester", file: { uuid } });
         expect(grant).toMatchObject({ rendition: "original", max_uses: 20 });
         expect(EventCrypto.isSealed(grant.url)).toBe(true);
 
@@ -262,7 +262,7 @@ describe("the orders", () => {
         send("store_attachment", manual);
         await done(1);
         expect(await drainQueue(app, [ProcessType.STORE_ATTACHMENT])).toEqual([expect.objectContaining({ result: "succeeded", reason: "refused: manual_exists" })]);
-        expect(await answers("attachment_refused")).toEqual([expect.objectContaining({ request: manual.request, requester: "captioning", file: { uuid }, attachment: { kind: "caption", key: "caption-es" }, failure: expect.objectContaining({ reason_code: "manual_exists", retryable: false }) })]);
+        expect(await answers("attachment_refused")).toEqual([expect.objectContaining({ request: manual.request, requester: "example-requester", file: { uuid }, attachment: { kind: "caption", key: "caption-es" }, failure: expect.objectContaining({ reason_code: "manual_exists", retryable: false }) })]);
         expect(await prisma.attachment.findFirstOrThrow()).toMatchObject({ origin: "manual", sizeBytes: Buffer.byteLength("WEBVTT\n\nwritten by a person\n") });
 
         await request("PUT", `/v1/files/${uuid}/attachments/caption/caption-es`, { media_type: "text/vtt", language: "es", origin: "generated", content: "WEBVTT\n\nan older draft\n" });
@@ -276,7 +276,7 @@ describe("the orders", () => {
 
         const stored = await answers("attachment_stored");
 
-        expect(stored.filter((one) => one.request)).toEqual([expect.objectContaining({ request: generated.request, requester: "captioning", attachment: expect.objectContaining({ kind: "caption", key: "caption-es", origin: "generated" }) })]);
+        expect(stored.filter((one) => one.request)).toEqual([expect.objectContaining({ request: generated.request, requester: "example-requester", attachment: expect.objectContaining({ kind: "caption", key: "caption-es", origin: "generated" }) })]);
         expect(stored.filter((one) => !one.request).every((one) => !("requester" in one))).toBe(true);
     });
 
@@ -293,7 +293,7 @@ describe("the orders", () => {
         await done(4);
         await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
 
-        expect(await answers("attachment_stored")).toEqual([expect.objectContaining({ requester: "captioning", attachment: expect.objectContaining({ key: "caption-en" }) })]);
+        expect(await answers("attachment_stored")).toEqual([expect.objectContaining({ requester: "example-requester", attachment: expect.objectContaining({ key: "caption-en" }) })]);
         expect((await answers("attachment_refused")).map((one) => (one.failure as { reason_code: string }).reason_code).sort()).toEqual(["exists", "invalid_attachment", "invalid_order"]);
         expect(await app.get(PrismaService).processQueue.count({ where: { type: ProcessType.STORE_ATTACHMENT } })).toBe(2);
         expect((await channel.checkQueue(`${queue}-dead-letter-queue`)).messageCount).toBe(0);
@@ -306,7 +306,7 @@ describe("the orders", () => {
         send("store_attachment", { ...envelope(uuid), attachment: { kind: "caption", key: "caption-fr", origin: "generated", media_type: "text/vtt", content: "WEBVTT\n" }, replace: "always" }, true);
         await done(1);
 
-        expect((await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.STORE_ATTACHMENT } })).details).toMatchObject({ signer: "example-signer", requester: "captioning" });
+        expect((await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.STORE_ATTACHMENT } })).details).toMatchObject({ signer: "example-signer", requester: "example-requester" });
 
         await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
         await app.get(AuditService).flush();
@@ -345,7 +345,7 @@ describe("the orders", () => {
             uuid: OrderAnswers.uuidOf(byLanguage.uuid, "answer"),
             fired_at: expect.any(String),
             request: byLanguage.request,
-            requester: "captioning",
+            requester: "example-requester",
             file: { uuid },
             attachment: { kind: "caption", key: "es", label: "Caption es", language: "es", origin: "manual", content_state: "known", sha256: expect.stringMatching(/^[0-9a-f]{64}$/), media_type: "text/vtt", size_bytes: Buffer.byteLength(written) },
             content: written,
@@ -365,8 +365,8 @@ describe("the orders", () => {
 
         expect(audited).toHaveLength(2);
         expect(audited).toEqual(expect.arrayContaining([
-            expect.objectContaining({ subject: "order:captioning", target: "caption/es", result: "ok" }),
-            expect.objectContaining({ subject: "order:captioning", target: "caption/en-auto", result: "ok" }),
+            expect.objectContaining({ subject: "order:example-requester", target: "caption/es", result: "ok" }),
+            expect.objectContaining({ subject: "order:example-requester", target: "caption/en-auto", result: "ok" }),
         ]));
     });
 
@@ -397,7 +397,7 @@ describe("the orders", () => {
         expect(await keyRead(orders.fallback)).toBe("x-en-gb");
         expect(await answerTo("attachment_read_refused", orders.none)).toMatchObject({
             request: orders.none.request,
-            requester: "captioning",
+            requester: "example-requester",
             file: { uuid },
             attachment: { kind: "caption", language: "fr" },
             failure: { reason_code: "attachment_not_found", retryable: false },
@@ -477,7 +477,7 @@ describe("the orders", () => {
             uuid: OrderAnswers.uuidOf(gone.uuid, "answer"),
             fired_at: expect.any(String),
             request: gone.request,
-            requester: "captioning",
+            requester: "example-requester",
             file: { uuid: missing },
             attachment: { kind: "caption", language: "es", origin: "manual" },
             failure: { reason_code: "file_not_found", message: expect.any(String), retryable: false },
@@ -504,7 +504,7 @@ describe("the orders", () => {
 
             const job = await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.READ_ATTACHMENT } });
 
-            expect(job.details).toMatchObject({ signer: "example-signer", requester: "captioning", attachment: { kind: "caption", language: "es" } });
+            expect(job.details).toMatchObject({ signer: "example-signer", requester: "example-requester", attachment: { kind: "caption", language: "es" } });
             expect(await app.get(ReadAttachmentRunner).run(job)).toMatchObject({ result: "succeeded", reason: "read caption/es" });
             expect(await answerTo("attachment_read", order)).toMatchObject({ content: "WEBVTT\n\nwritten by a person\n" });
         } finally {
@@ -540,8 +540,8 @@ describe("the orders", () => {
         const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
         const prisma = app.get(PrismaService);
         const issue = (requester: string) => ({ ...envelope(uuid, requester), rendition: "original" });
-        const ours = issue("captioning");
-        const signed = issue("captioning");
+        const ours = issue("example-requester");
+        const signed = issue("example-requester");
         const theirs = issue("reports");
 
         send("issue_read_grant", ours);
@@ -554,7 +554,7 @@ describe("the orders", () => {
         const [mine, mineSigned, others] = [await grantOf(ours), await grantOf(signed), await grantOf(theirs)];
         const api = ((await request("POST", `/v1/files/${uuid}/grants`, { rendition: "original" })) as { uuid: string }).uuid;
         const missing = randomUUID();
-        const revoke = (grants: string[], requester = "captioning") => ({ uuid: randomUUID(), fired_at: new Date().toISOString(), request: { uuid: randomUUID(), reference: "captioning-100001" }, requester, grants: grants.map((one) => ({ uuid: one })) });
+        const revoke = (grants: string[], requester = "example-requester") => ({ uuid: randomUUID(), fired_at: new Date().toISOString(), request: { uuid: randomUUID(), reference: "example-requester-100001" }, requester, grants: grants.map((one) => ({ uuid: one })) });
         const first = revoke([mine, mineSigned, others, api, missing]);
         const again = { ...revoke([]), grant: { uuid: mine } };
 
@@ -575,7 +575,7 @@ describe("the orders", () => {
             uuid: OrderAnswers.uuidOf(first.uuid, "answer"),
             fired_at: expect.any(String),
             request: first.request,
-            requester: "captioning",
+            requester: "example-requester",
             grants: [{ uuid: mine, revoked_at: instant }],
             not_found: [mineSigned, others, api, missing],
         });
@@ -608,7 +608,7 @@ describe("the orders", () => {
         await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
 
         const grant = ((await answerTo("read_grant_issued", order)).grant as { uuid: string }).uuid;
-        const origin = () => ({ uuid: randomUUID(), fired_at: new Date().toISOString(), request: { uuid: randomUUID(), reference: null }, requester: "captioning" });
+        const origin = () => ({ uuid: randomUUID(), fired_at: new Date().toISOString(), request: { uuid: randomUUID(), reference: null }, requester: "example-requester" });
         const foreign = { ...origin(), grant: { uuid: grant } };
         const both = { ...origin(), grant: { uuid: grant }, grants: [{ uuid: grant }] };
         const none = { ...origin(), grants: [] };
@@ -620,7 +620,7 @@ describe("the orders", () => {
         await done(5);
         await drainQueue(app, [ProcessType.REVOKE_READ_GRANT]);
 
-        expect(await answerTo("read_grant_revocation_refused", foreign)).toMatchObject({ requester: "captioning", grants: [{ uuid: grant }], failure: { reason_code: "grant_not_found", retryable: false } });
+        expect(await answerTo("read_grant_revocation_refused", foreign)).toMatchObject({ requester: "example-requester", grants: [{ uuid: grant }], failure: { reason_code: "grant_not_found", retryable: false } });
         expect(await answerTo("read_grant_revocation_refused", both)).toMatchObject({ grants: [{ uuid: grant }], failure: { reason_code: "invalid_order", retryable: false } });
         expect(await answerTo("read_grant_revocation_refused", none)).toMatchObject({ grants: [], failure: { reason_code: "invalid_order" } });
         expect(await answers("read_grant_revocation_refused")).toHaveLength(3);

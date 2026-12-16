@@ -8,7 +8,7 @@ An attachment is a small file kept next to a file, named by a kind and a key, su
 
 ```bash
 export FM=https://files.example.org
-export AUTH="authorization: Bearer fmk_captions.…"
+export AUTH="authorization: Bearer fmk_attachments.…"
 export FILE=0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
 ```
 

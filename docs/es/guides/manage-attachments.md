@@ -8,7 +8,7 @@ Un adjunto es un archivo pequeño guardado junto a un archivo, nombrado por un t
 
 ```bash
 export FM=https://files.example.org
-export AUTH="authorization: Bearer fmk_captions.…"
+export AUTH="authorization: Bearer fmk_attachments.…"
 export FILE=0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
 ```
 

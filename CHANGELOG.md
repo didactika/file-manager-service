@@ -8,6 +8,8 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `OutsideRateLimit`: a public route an extension serves to clients that share an address and
+  keep their own pace can be left out of `RATE_LIMIT_PER_MINUTE`, as the health routes are.
 - `HEAD /v1/content/{token}` tells what a read grant gives (type, size of the original,
   `Accept-Ranges`) with the checks and refusals of `GET`, without counting a use, asking the
   provider for an address or reading the content.

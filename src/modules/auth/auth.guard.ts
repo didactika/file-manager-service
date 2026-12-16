@@ -2,7 +2,7 @@ import { Injectable, type CanActivate, type ExecutionContext } from "@nestjs/com
 import { Reflector } from "@nestjs/core";
 import { ProblemError } from "../../shared/http/problem.error";
 import { AuditService } from "../audit/audit.service";
-import { PUBLIC_ROUTE, REQUIRED_SCOPE } from "./auth.decorators";
+import { OUTSIDE_RATE_LIMIT, PUBLIC_ROUTE, REQUIRED_SCOPE } from "./auth.decorators";
 import ServiceKeyFormat from "./service-key.format";
 import { RequestLimiter } from "./request-limiter";
 import { ServiceKeyStore } from "./service-key.store";
@@ -19,7 +19,8 @@ import type { RequestLike } from "../../types/auth/auth.types";
  * subject once its credential is checked, and failed authentications and the
  * routes without credential by the address they come from. An address past
  * the limit of failures is answered 429 before any credential is checked, so
- * trying keys costs nothing. The health routes are not counted.
+ * trying keys costs nothing. The health routes and the public routes marked
+ * `OutsideRateLimit` are not counted.
  *
  * Every refusal is written to the audit log.
  */
@@ -46,7 +47,9 @@ export class AuthGuard implements CanActivate {
         const address = `address:${request.ip ?? "unknown"}`;
 
         if (this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, targets)) {
-            if (!(request.routeOptions?.url ?? "").startsWith("/health/") && !this.limiter.hit(address)) throw ProblemError.rateLimited(this.limiter.secondsLeft(address));
+            const counted = !(request.routeOptions?.url ?? "").startsWith("/health/") && !this.reflector.getAllAndOverride<boolean>(OUTSIDE_RATE_LIMIT, targets);
+
+            if (counted && !this.limiter.hit(address)) throw ProblemError.rateLimited(this.limiter.secondsLeft(address));
 
             return true;
         }

@@ -13,7 +13,7 @@ import type { RequesterAccess } from "../../types/tasks/tasks.types";
  * libraries both the request and the key have now. A token cannot be read
  * again without the token itself, so a task asked for with one runs with the
  * scopes and libraries it had when it was asked for. A worker without
- * `AUTH_KEYS_FILE` cannot check a key, and says so once.
+ * `AUTH_KEYS_FILE`, or one that cannot read it, cannot check a key, and says so once.
  */
 @Injectable()
 export class RequesterCheck {
@@ -34,15 +34,15 @@ export class RequesterCheck {
 
         if (access.method !== "key") return asked;
 
-        if (!this.keys.enabled()) {
-            if (!this.warned) this.logger.warn("AUTH_KEYS_FILE is not set in the worker: tasks asked for with a service key run with the access they had when they were asked for");
+        const entry = this.keys.enabled() ? await this.keys.entryOf(access.subject.replace(/^key:/, "")) : undefined;
+
+        if (entry === undefined) {
+            if (!this.warned) this.logger.warn("The worker cannot read AUTH_KEYS_FILE: tasks asked for with a service key run with the access they had when they were asked for");
 
             this.warned = true;
 
             return asked;
         }
-
-        const entry = await this.keys.entryOf(access.subject.replace(/^key:/, ""));
 
         if (!entry) return null;
 

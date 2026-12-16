@@ -96,10 +96,12 @@ export class ServiceKeyStore {
      * the key and done later, which is checked again when it runs.
      *
      * @param id - The id of the key.
-     * @returns The entry, or null when the key is no longer in the file, is disabled or has expired.
+     * @returns The entry; null when the key is no longer in the file, is disabled or has expired; undefined when the file could never be read, so nothing can be said.
      */
-    public async entryOf(id: string): Promise<ServiceKeyEntry | null> {
+    public async entryOf(id: string): Promise<ServiceKeyEntry | null | undefined> {
         await this.reloadIfChanged();
+
+        if (this.loadedMtime < 0) return undefined;
 
         const entry = this.entries.get(id);
 

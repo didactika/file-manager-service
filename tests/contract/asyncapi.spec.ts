@@ -100,7 +100,7 @@ describe("the AsyncAPI contract", () => {
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
 
         const queue = app.get(ProcessQueueService);
-        const order = (fileUuid: string) => ({ orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: "captioning-100001" }, requester: "captioning", signer: null, fileUuid });
+        const order = (fileUuid: string) => ({ orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: "example-requester-100001" }, requester: "example-requester", signer: null, fileUuid });
         const caption = { kind: "caption", key: "caption-es", label: "Español (automatic)", language: "es", origin: "generated" as const, media_type: "text/vtt", content: "WEBVTT\n", encoding: "utf-8" as const };
 
         const issued = order(uuid);

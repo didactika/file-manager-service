@@ -402,12 +402,12 @@ components:
               max_uses: { type: [integer, 'null'], minimum: 1, maximum: 1000000, description: How many times the grant may be redeemed. }
       examples:
         - name: audio
-          summary: The lightest rendition with audio, to transcribe it
+          summary: The lightest rendition with audio, for a requester that needs only the sound
           payload:
             uuid: e6c1d083-2766-41b4-9299-5c288077c9b2
             fired_at: '2026-12-11T09:05:00.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             rendition: audio
             expires_in_seconds: 21600
@@ -448,12 +448,12 @@ components:
               - { required: [grants], not: { required: [grant] } }
       examples:
         - name: one
-          summary: The grant of a transcription that finished
+          summary: The grant of a piece of work of the requester that finished
           payload:
             uuid: 1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f
             fired_at: '2026-12-11T11:30:00.000Z'
-            request: { uuid: 7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: 7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c, reference: example-100001 }
+            requester: example-requester
             grant: { uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f }
         - name: several
           summary: Every grant of a job that was cancelled
@@ -461,7 +461,7 @@ components:
             uuid: 2a7c3d9e-5f4b-4c6d-8e8f-1b2c3d4e5f60
             fired_at: '2026-12-11T11:31:00.000Z'
             request: { uuid: 8d3f0b5c-2e4a-4f6b-9c7d-0e1f2a3b4c5d }
-            requester: captioning
+            requester: example-requester
             grants: [{uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f}, {uuid: 0603c21c-3f34-46c8-9f74-83acad2f4bf7}]
     ReadGrantRevoked:
       name: read_grant_revoked
@@ -497,7 +497,7 @@ components:
             uuid: 3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071
             fired_at: '2026-12-11T11:30:00.400Z'
             request: { uuid: 8d3f0b5c-2e4a-4f6b-9c7d-0e1f2a3b4c5d, reference: null }
-            requester: captioning
+            requester: example-requester
             grants: [{uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f, revoked_at: '2026-12-11T11:30:00.350Z'}]
             not_found: [0603c21c-3f34-46c8-9f74-83acad2f4bf7]
     ReadGrantRevocationRefused:
@@ -529,8 +529,8 @@ components:
           payload:
             uuid: 4c9e5f1a-7b6d-4e8f-a01b-3d4e5f607182
             fired_at: '2026-12-11T11:32:00.300Z'
-            request: { uuid: 9e4a1c6d-3f5b-4a7c-8d8e-1f2a3b4c5d6e, reference: captioning-100002 }
-            requester: captioning
+            request: { uuid: 9e4a1c6d-3f5b-4a7c-8d8e-1f2a3b4c5d6e, reference: example-100002 }
+            requester: example-requester
             grants: [{uuid: 5d0f6a2b-8c7e-4f90-b12c-4e5f60718293}]
             failure: { reason_code: grant_not_found, message: No grant named was issued to the requester., retryable: false }
         - name: invalidOrder
@@ -538,7 +538,7 @@ components:
             uuid: 5e0a6b2c-9d8f-4a01-b23d-5f6071829304
             fired_at: '2026-12-11T11:33:00.100Z'
             request: { uuid: 0f5b2d7e-4a6c-4b8d-9e9f-2a3b4c5d6e7f, reference: null }
-            requester: captioning
+            requester: example-requester
             grants: [{uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f}]
             failure: { reason_code: invalid_order, message: 'The order is not valid: grants: name the grants in grant or in grants, one of the two', retryable: false }
     StoreAttachment:
@@ -572,8 +572,8 @@ components:
           payload:
             uuid: 07e315f2-fbd6-4360-b627-c2db5f28989b
             fired_at: '2026-12-11T09:40:00.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment:
               kind: caption
@@ -623,8 +623,8 @@ components:
           payload:
             uuid: fe714d5f-5ff2-4b76-bd69-3567c0dcee86
             fired_at: '2026-12-11T09:05:01.200Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             grant:
               uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f
@@ -679,24 +679,24 @@ components:
           payload:
             uuid: 64bf4a00-6599-40cf-88e0-245680ec9fe8
             fired_at: '2026-12-11T09:05:01.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             failure: { reason_code: no_audio, message: No rendition of the file has audio., retryable: false }
         - name: notAvailable
           payload:
             uuid: 3b1f6d2a-8c4e-4f7a-9b2d-5e6f7a8b9c0d
             fired_at: '2026-12-11T09:05:01.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             failure: { reason_code: file_not_available, message: The file is failed; its content will not be available., retryable: false }
         - name: invalidOrder
           payload:
             uuid: 6d8f0b2d-4f6a-4c8e-9a0b-2c4e6a8c0e2a
             fired_at: '2026-12-11T09:05:01.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             failure: { reason_code: invalid_order, message: 'The order is not valid: rendition: Invalid input: expected string, received undefined', retryable: false }
     AttachmentRefused:
@@ -738,8 +738,8 @@ components:
           payload:
             uuid: 5d7e9f1a-3b5c-4d7e-8f9a-1b3c5d7e9f1a
             fired_at: '2026-12-11T09:40:01.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment: { kind: caption, key: caption-es }
             failure: { reason_code: manual_exists, message: A person wrote the attachment; it is not replaced., retryable: false }
@@ -747,8 +747,8 @@ components:
           payload:
             uuid: 7a9c1e3f-5b7d-4f9a-8c1e-3f5b7d9f1a3c
             fired_at: '2026-12-11T09:41:00.000Z'
-            request: { uuid: 2b4d6f8a-0c2e-4a6c-9e0a-2c4e6a8c0e2b, reference: captioning-100002 }
-            requester: captioning
+            request: { uuid: 2b4d6f8a-0c2e-4a6c-9e0a-2c4e6a8c0e2b, reference: example-100002 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment: { kind: caption, key: caption-es }
             failure: { reason_code: superseded, message: The attachment holds a write asked for after this order., retryable: false }
@@ -782,8 +782,8 @@ components:
           payload:
             uuid: 2c9d4e7a-51b3-4f6e-8a0d-7e1f2a3b4c5d
             fired_at: '2026-12-15T10:15:00.000Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment: { kind: caption, language: es, origin: manual }
         - name: byKey
@@ -824,8 +824,8 @@ components:
           payload:
             uuid: 4b7e2d9c-6a1f-5e3b-9c8d-2f1a0b9c8d7e
             fired_at: '2026-12-15T10:15:00.900Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment:
               kind: caption
@@ -874,8 +874,8 @@ components:
           payload:
             uuid: 9a6c3f0e-2d5b-5a8e-b1c4-7d0e3f6a9c2b
             fired_at: '2026-12-15T10:15:00.700Z'
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment: { kind: caption, language: es, origin: manual }
             failure: { reason_code: attachment_not_found, message: The file has no manual attachment of the kind caption in the language es., retryable: false }
@@ -1270,8 +1270,8 @@ components:
               language: es
               origin: generated
               sha256: 9b1c3e5a7d9f1b3d5f7a9c1e3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3a5c7e9b1d
-            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
-            requester: captioning
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: example-100001 }
+            requester: example-requester
     AttachmentRemoved:
       name: attachment_removed
       title: Attachment removed

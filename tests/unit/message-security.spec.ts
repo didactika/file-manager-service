@@ -9,7 +9,7 @@ import { MessageSigner } from "../../src/modules/events/security/message-signer"
 import EnvironmentValidator from "../../src/config/environment.validator";
 import { encryptionKeyFiles, signingKeyFiles } from "../support/message-keys";
 
-const TYPE = "transcription.transcribe_media";
+const TYPE = "example-worker.process_media";
 
 function message(payload: Record<string, unknown>, headers: object = {}): EventMessage {
     return { messageId: "6b0f6c3e-2d1a-4f0e-9a51-1f2e3d4c5b6a", type: TYPE, payload, properties: { headers: { ...headers } } };
@@ -61,23 +61,23 @@ describe("the security of the messages", () => {
     });
 
     it("keeps a key to the types it may sign", () => {
-        const limited = signingKeyFiles(["captioning.*"]);
+        const limited = signingKeyFiles(["example-requester.*"]);
         const headers = new MessageSigner(keysOf({ EVENT_SIGNING_KEY_FILE: limited.privateKey })).headersFor({ type: TYPE, messageId: "6b0f6c3e-2d1a-4f0e-9a51-1f2e3d4c5b6a", payload: body });
         const guard = new MessageGuard(new ConfigService({ EVENT_SIGNATURE_CHECK: "require" }), keysOf({ EVENT_TRUSTED_KEYS_FILE: limited.trusted }));
 
-        expect(() => guard.check(message(body, headers))).toThrow(/may not sign transcription.transcribe_media/);
+        expect(() => guard.check(message(body, headers))).toThrow(/may not sign example-worker.process_media/);
     });
 
     it("seals a field for its receiver only, opens it in place, and refuses it moved to another field", () => {
-        const receiver = encryptionKeyFiles("transcription");
+        const receiver = encryptionKeyFiles("example-worker");
         const sealer = new FieldSealer(keysOf({ EVENT_RECIPIENT_KEYS_FILE: receiver.recipients }));
-        const sealed = sealer.seal(body.media.url, "transcription", TYPE, "media.url");
+        const sealed = sealer.seal(body.media.url, "example-worker", TYPE, "media.url");
         const guard = new MessageGuard(new ConfigService({ EVENT_ENCRYPTION_CHECK: "require" }), keysOf({ EVENT_ENCRYPTION_KEY_FILE: receiver.privateKey }));
         const event = message({ ...body, media: { url: sealed } });
 
         expect(sealed).toMatch(/^sealed:v1:[0-9a-f]{32}:/);
         expect(sealed).not.toContain("media.example.org");
-        expect(sealer.seal("x", "translation", TYPE, "media.url")).toBe("x");
+        expect(sealer.seal("x", "example-other", TYPE, "media.url")).toBe("x");
         guard.check(event, { [TYPE]: ["media.url"] });
         expect(event.payload).toMatchObject({ media: { url: body.media.url } });
         expect(() => guard.check(message({ ...body, note: sealed }), {})).toThrow(/could not be opened/);
@@ -85,7 +85,7 @@ describe("the security of the messages", () => {
     });
 
     it("rejects an expected field in clear only when encryption is required", () => {
-        const receiver = encryptionKeyFiles("transcription");
+        const receiver = encryptionKeyFiles("example-worker");
         const required = new MessageGuard(new ConfigService({ EVENT_ENCRYPTION_CHECK: "require" }), keysOf({ EVENT_ENCRYPTION_KEY_FILE: receiver.privateKey }));
         const optional = new MessageGuard(new ConfigService({}), keysOf({ EVENT_ENCRYPTION_KEY_FILE: receiver.privateKey }));
 

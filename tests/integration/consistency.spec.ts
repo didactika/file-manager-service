@@ -20,7 +20,7 @@ describe("consistency under concurrency, failures and revoked access", () => {
 
     beforeAll(async () => {
         process.env.WEBHOOK_RATE_LIMIT_PER_MINUTE = "5";
-        process.env.ORDER_REQUESTER_LIBRARIES = "captioning=local/media";
+        process.env.ORDER_REQUESTER_LIBRARIES = "example-requester=local/media";
         await fake.start();
         keys = await writeKeys(keySpecs);
         app = await createTestApplication();
@@ -163,7 +163,7 @@ describe("consistency under concurrency, failures and revoked access", () => {
         const reachable = await localFile("media");
         const other = await localFile("other", "b.mp4");
         const prisma = app.get(PrismaService);
-        const order = (fileUuid: string) => ({ orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: null }, requester: "captioning", signer: null, fileUuid, rendition: "original", expiresInSeconds: null, maxUses: null });
+        const order = (fileUuid: string) => ({ orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: null }, requester: "example-requester", signer: null, fileUuid, rendition: "original", expiresInSeconds: null, maxUses: null });
 
         await prisma.processQueue.createMany({ data: [order(reachable), order(other)].map((details) => ({ type: ProcessType.ISSUE_READ_GRANT, status: ProcessStatus.PENDING, details, availableAt: new Date(0) })) });
         await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
@@ -175,7 +175,7 @@ describe("consistency under concurrency, failures and revoked access", () => {
     it("knows an order was answered after its answer left the outbox, and raises a notice for an answer nobody takes", async () => {
         const uuid = await localFile();
         const prisma = app.get(PrismaService);
-        const details = { orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: null }, requester: "captioning", signer: null, fileUuid: uuid, rendition: "original", expiresInSeconds: null, maxUses: null };
+        const details = { orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: null }, requester: "example-requester", signer: null, fileUuid: uuid, rendition: "original", expiresInSeconds: null, maxUses: null };
         const job = await prisma.processQueue.create({ data: { type: ProcessType.ISSUE_READ_GRANT, status: ProcessStatus.PROCESSING, details } });
 
         expect(await app.get(IssueReadGrantRunner).run(job)).toMatchObject({ result: "succeeded" });

@@ -347,7 +347,7 @@ Revoca permisos de lectura que se emitieron al solicitante, cuando ya no los nec
   "uuid": "1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f",
   "fired_at": "2026-12-11T11:30:00.000Z",
   "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f" }, { "uuid": "0603c21c-3f34-46c8-9f74-83acad2f4bf7" }]
 }
 ```
@@ -368,7 +368,7 @@ Guardar un adjunto del archivo para el solicitante.
   "uuid": "07e315f2-fbd6-4360-b627-c2db5f28989b",
   "fired_at": "2026-12-11T09:40:00.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": {
     "kind": "caption", "key": "es-auto", "label": "Español (auto)", "language": "es", "origin": "generated",
@@ -395,7 +395,7 @@ Leer un adjunto del archivo para quien lo pide, con su contenido en la respuesta
   "uuid": "9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d",
   "fired_at": "2026-12-11T09:50:00.000Z",
   "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": { "kind": "caption", "language": "es", "origin": "manual" }
 }
@@ -451,7 +451,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "uuid": "3b1f6d2a-8c4e-4f7a-9b2d-5e6f7a8b9c0d",
   "fired_at": "2026-12-11T09:05:01.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "failure": { "reason_code": "file_not_available", "message": "The content of the file has not arrived yet.", "retryable": true }
 }
@@ -470,7 +470,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",
   "fired_at": "2026-12-11T11:30:00.400Z",
   "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f", "revoked_at": "2026-12-11T11:30:00.350Z" }],
   "not_found": ["0603c21c-3f34-46c8-9f74-83acad2f4bf7"]
 }
@@ -491,7 +491,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "uuid": "4c9e5f1a-7b6d-4e8f-a01b-3d4e5f607182",
   "fired_at": "2026-12-11T11:32:00.300Z",
   "request": { "uuid": "9e4a1c6d-3f5b-4a7c-8d8e-1f2a3b4c5d6e", "reference": null },
-  "requester": "captioning",
+  "requester": "example-requester",
   "grants": [{ "uuid": "5d0f6a2b-8c7e-4f90-b12c-4e5f60718293" }],
   "failure": { "reason_code": "grant_not_found", "message": "No grant named was issued to the requester.", "retryable": false }
 }
@@ -515,7 +515,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "uuid": "5d7e9f1a-3b5c-4d7e-8f9a-1b3c5d7e9f1a",
   "fired_at": "2026-12-11T09:40:01.000Z",
   "request": { "uuid": "a4e7a105-71e8-43a5-a683-46692e4926fd", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": { "kind": "caption", "key": "es-auto" },
   "failure": { "reason_code": "exists", "message": "The attachment already exists.", "retryable": false }
@@ -533,7 +533,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "uuid": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
   "fired_at": "2026-12-11T09:50:01.000Z",
   "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": { "kind": "caption", "key": "es", "label": "Español", "language": "es", "origin": "manual", "content_state": "known", "sha256": "5f2b8c1d9e4a7f3b6c0d2e8a1f4b7c9d3e6a0f2b5c8d1e4a7f0b3c6d9e2a5f8b", "media_type": "text/vtt", "size_bytes": 64 },
   "content": "WEBVTT\n\n00:00.000 --> 00:02.500\nBienvenidos al curso.\n"
@@ -557,7 +557,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "uuid": "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a",
   "fired_at": "2026-12-11T09:50:01.000Z",
   "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
-  "requester": "captioning",
+  "requester": "example-requester",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "attachment": { "kind": "caption", "language": "es", "origin": "manual" },
   "failure": { "reason_code": "attachment_not_found", "message": "The file has no manual attachment of the kind caption in the language es.", "retryable": false }

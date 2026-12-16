@@ -22,7 +22,7 @@ import EventCrypto from "./modules/events/security/event-crypto";
  *
  * The signing key may sign the events of the namespace; `--types` lists every
  * type it may sign instead, which a service that sends orders to others needs
- * (`captioning.*,transcription.transcribe_media`).
+ * (`example-requester.*,example-worker.process_media`).
  *
  *     node dist/main.keys.js --event-keys --namespace file-manager
  *

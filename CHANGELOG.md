@@ -40,6 +40,11 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- The service names no other service: the examples of the AsyncAPI contract, the guides, the event
+  reference, `.env.example` (`ORDER_REQUESTER_LIBRARIES=example-requester=bunny-stream/100001`),
+  the help of `keys --types` and the tests name an invented requester, `example-requester`, and
+  describe what a requester does in general terms. No wire name changed: orders, answers, routing
+  keys, fields, variables and attachment kinds are the same.
 - Code layout: every `interface` and `type` lives in a declaration file
   (`src/types/<feature>/<name>.types.d.ts`, tests: `tests/support/types/<name>.types.d.ts`); zod schemas
   and constants that types derive from stay in their module (`src/shared/http/api.schemas.ts`,
@@ -187,13 +192,13 @@ Every change that matters to whoever deploys or calls the service. The format fo
 - The worker looks at the queue every second or so while work runs, not only when a process
   finishes: a long process (a medium being downloaded, a library being synchronised) no longer
   keeps other kinds of work from starting, and the periodic sweeps and the recovery of expired
-  leases go on during long passes too. In production a stuck call left the transcription worker
-  idle with thousands of plans waiting.
+  leases go on during long passes too. In production a stuck call left a worker
+  idle with thousands of jobs waiting.
 - `audio`, the lightest rendition with audio, picked the original of a Bunny Stream video, its
   heaviest rendition: renditions of unknown size went after it. Renditions derived from the original
   now come before it, by known size and then by the height of their picture, which each provider
   tells (`height`, also in the renditions of the API); the choice never reads the names of the
-  renditions. A transcription downloads a fraction of the bytes.
+  renditions. A requester that needs only the sound downloads a fraction of the bytes.
 - The captions of a Bunny video library that blocks direct access are read again, and so is
   the content of a video when the service reads it itself. Its pull zone refuses whoever comes
   without a `Referer`, and the service sent none. The read now names the pull zone itself as
@@ -223,8 +228,8 @@ Every change that matters to whoever deploys or calls the service. The format fo
   by its language (same tag first, then the same primary subtag) and optionally by its origin, and
   gets `attachment_read` with the sheet of the attachment and its content as UTF-8 text, or
   `attachment_read_refused` (`attachment_not_found`, `attachment_too_large` over 1 MiB or
-  `EVENT_MAX_BYTES`, `attachment_not_text`, `file_not_found`, `retries_exhausted`). The captioning
-  service uses it to translate from a caption written by a person. A migration adds the job type
+  `EVENT_MAX_BYTES`, `attachment_not_text`, `file_not_found`, `retries_exhausted`). A requester
+  uses it to read, for instance, the caption a person wrote in a language. A migration adds the job type
   `READ_ATTACHMENT`. A requester that signs its orders needs `file-manager.read_attachment` among
   its `types` in `EVENT_TRUSTED_KEYS_FILE`.
 - `LIBRARY_SYNC_INTERVAL_MINUTES` (`0`, off): the worker synchronises on its own, once per

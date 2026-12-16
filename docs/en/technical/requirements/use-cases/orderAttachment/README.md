@@ -32,7 +32,7 @@ extends:
 
 ## Context
 
-A service that produces attachments, such as captions generated from the audio, sends them through the bus. A person may have written or corrected the same attachment meanwhile, so the order says what to do with an attachment that is already there: replace it always, only when it was generated, or never.
+A service that produces attachments, such as captions or thumbnails that a program generates, sends them through the bus. A person may have written or corrected the same attachment meanwhile, so the order says what to do with an attachment that is already there: replace it always, only when it was generated, or never.
 
 ## Preconditions
 

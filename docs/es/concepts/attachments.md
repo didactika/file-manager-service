@@ -30,7 +30,7 @@ El servicio no da a ningún tipo un significado especial, con una excepción: Bu
 | Uso | Tipo | Clave | Idioma | Origen | Tipo de medio |
 |---|---|---|---|---|---|
 | Una pista de subtítulos escrita por una persona | `caption` | `es` | `es` | `manual` | `text/vtt` |
-| Una pista de subtítulos escrita por un servicio de subtitulado | `caption` | `es-auto` | `es` | `generated` | `text/vtt` |
+| Una pista de subtítulos generada por un programa | `caption` | `es-auto` | `es` | `generated` | `text/vtt` |
 | Una miniatura | `thumbnail` | `default` | `null` | `manual` o `generated` | `image/jpeg` |
 
 Un archivo puede tener cualquier número de adjuntos. Las rutas son `GET /v1/files/{uuid}/attachments` para la lista, y `GET`, `PUT` y `DELETE /v1/files/{uuid}/attachments/{kind}/{key}` para uno; `POST /v1/files/{uuid}/attachments/batch` escribe hasta 64 de un mismo archivo a la vez.

@@ -73,10 +73,10 @@ function claimed(attempts: number, details: object = {}): ProcessQueue {
 describe("the limits of the worker", () => {
     it("fails a process that keeps waiting past the ceiling instead of waiting for ever", async () => {
         const since = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
-        const { update } = await onePass(claimed(0, { waits: 500, waitingSince: since }), (process) => ({ id: process.id, result: "notYet", reason: "engine_full", retryAfterMs: 2000 }));
+        const { update } = await onePass(claimed(0, { waits: 500, waitingSince: since }), (process) => ({ id: process.id, result: "notYet", reason: "provider_busy", retryAfterMs: 2000 }));
 
         expect(update).toMatchObject({ status: ProcessStatus.FAILED });
-        expect(update?.lastError).toMatch(/^WaitTimeout: gave up after waiting for \d+ minutes: engine_full/);
+        expect(update?.lastError).toMatch(/^WaitTimeout: gave up after waiting for \d+ minutes: provider_busy/);
     });
 
     it("keeps a waiting process within the ceiling, counting its waits and when they began", async () => {

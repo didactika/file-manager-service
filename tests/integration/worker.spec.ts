@@ -210,7 +210,7 @@ describe("the background work", () => {
     it("publishes notification_generated when a job ends in FAILED, and closes its task", async () => {
         const prisma = app.get(PrismaService);
         const task = await prisma.task.create({ data: { uuid: "84655405-73b4-40cc-8774-c8105ffd94ce", kind: "library_sync", createdBy: "key:admin" } });
-        const job = await prisma.processQueue.create({ data: { type: ProcessType.LIBRARY_SYNC_PAGE, status: ProcessStatus.PROCESSING, details: { taskUuid: task.uuid, libraryId: "1", cursor: null, page: 1, startedAt: new Date().toISOString() } } });
+        const job = await prisma.processQueue.create({ data: { type: ProcessType.LIBRARY_SYNC_PAGE, status: ProcessStatus.PROCESSING, lockedBy: (app.get(FileManagerWorker) as unknown as { workerId: string }).workerId, details: { taskUuid: task.uuid, libraryId: "1", cursor: null, page: 1, startedAt: new Date().toISOString() } } });
         const worker = app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> };
 
         await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 6, details: job.details, lastError: "boom" });
@@ -233,11 +233,11 @@ describe("the background work", () => {
     it("answers an order whose job ran out of attempts, once", async () => {
         const prisma = app.get(PrismaService);
         const details = { orderUuid: "4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b", request: { uuid: "5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c", reference: "example-100001" }, requester: "captioning", signer: null, fileUuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", rendition: "audio", expiresInSeconds: null, maxUses: null };
-        const job = await prisma.processQueue.create({ data: { type: ProcessType.ISSUE_READ_GRANT, status: ProcessStatus.PROCESSING, details } });
+        const job = await prisma.processQueue.create({ data: { type: ProcessType.ISSUE_READ_GRANT, status: ProcessStatus.PROCESSING, lockedBy: (app.get(FileManagerWorker) as unknown as { workerId: string }).workerId, details } });
         const worker = app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> };
 
         await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" });
-        await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" });
+        await expect(worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" })).rejects.toThrow("lease");
 
         const answers = (await outboxEvents(app)).filter((event) => event.name === "read_grant_refused");
 
@@ -248,11 +248,11 @@ describe("the background work", () => {
     it("answers a read_attachment whose job ran out of attempts with what the order named, once", async () => {
         const prisma = app.get(PrismaService);
         const details = { orderUuid: "6a7b8c9d-0e1f-4a2b-9c3d-4e5f6a7b8c9d", request: { uuid: "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e", reference: "example-100002" }, requester: "captioning", signer: null, fileUuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", attachment: { kind: "caption", language: "es", origin: "manual" } };
-        const job = await prisma.processQueue.create({ data: { type: ProcessType.READ_ATTACHMENT, status: ProcessStatus.PROCESSING, details } });
+        const job = await prisma.processQueue.create({ data: { type: ProcessType.READ_ATTACHMENT, status: ProcessStatus.PROCESSING, lockedBy: (app.get(FileManagerWorker) as unknown as { workerId: string }).workerId, details } });
         const worker = app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> };
 
         await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" });
-        await worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" });
+        await expect(worker.saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 10, details: job.details, lastError: "ProviderError: no answer" })).rejects.toThrow("lease");
 
         const answers = (await outboxEvents(app)).filter((event) => event.name === "attachment_read_refused");
 

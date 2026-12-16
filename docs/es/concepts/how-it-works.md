@@ -119,7 +119,8 @@ Cada evento se escribe en la bandeja de salida en la misma transacción que su c
 | El contenido nunca llega | El archivo se queda en `pending`; su comprobación se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` |
 | Un aviso del proveedor es falso o está repetido | Uno falso responde `401 invalid_signature` y queda auditado; uno repetido encuentra su trabajo ya en cola y no añade nada. En ambos casos, el estado se lee del proveedor antes de publicar nada |
 | Un trabajo agota sus intentos | Termina en `FAILED`, se publica `notification_generated` en la misma transacción, su tarea se cierra como `failed` y una orden recibe su respuesta con `retries_exhausted` |
-| Un `worker` muere | Sus trabajos quedan reservados hasta que caduca su reserva, cinco minutos después de la última renovación; entonces los toma otro `worker` |
+| Un `worker` muere | Sus trabajos quedan reservados hasta que caduca su reserva, cinco minutos después de la última renovación; entonces los toma otro `worker`, y la ejecución perdida cuenta como intento, así que un trabajo que tumba una y otra vez a su `worker` falla al llegar a `WORKER_MAX_ATTEMPTS`. Un resultado tardío del `worker` muerto se descarta: solo puede escribirlo quien tiene la reserva |
+| Un trabajo no deja de esperar | Cada espera cuenta desde la primera; tras seis horas esperando el trabajo falla y dice qué esperaba |
 | Se detiene un `worker` | Da diez segundos a los trabajos en curso para terminar y devuelve el resto a la cola |
 | El bus de mensajes no está disponible | Los eventos esperan en la bandeja de salida; las órdenes esperan en el broker de mensajes. No se pierde nada |
 | La API se reinicia | Los archivos, las subidas y los permisos están en la base de datos. Una subida a través del servicio que se cortó debe volver a enviarse a la misma dirección mientras no haya caducado |

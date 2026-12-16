@@ -190,10 +190,13 @@ describe("the background work", () => {
         const prisma = app.get(PrismaService);
         const old = new Date(Date.now() - 400 * 86_400_000);
 
-        await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.COMPLETED, details: {}, updatedAt: old } });
-        await prisma.providerCall.create({ data: { provider: "local", operation: "put_object", status: "completed", createdAt: old } });
-        await prisma.auditLog.create({ data: { subject: "key:admin", action: "create_file", target: "media", result: "ok", createdAt: old } });
-        await prisma.deletedRecord.create({ data: { modelName: "file", key: "1:x", deletedAt: old, expiresAt: old } });
+        await prisma.$transaction([
+            prisma.$executeRaw`SET LOCAL session_replication_role = replica`,
+            prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.COMPLETED, details: {}, updatedAt: old } }),
+            prisma.providerCall.create({ data: { provider: "local", operation: "put_object", status: "completed", createdAt: old } }),
+            prisma.auditLog.create({ data: { subject: "key:admin", action: "create_file", target: "media", result: "ok", createdAt: old } }),
+            prisma.deletedRecord.create({ data: { modelName: "file", key: "1:x", deletedAt: old, expiresAt: old } }),
+        ]);
 
         const inbox = (messageId: string, status: string, createdAt: Date) => ({ namespace: "example", serviceId: "file-manager", messageId, type: "example.issue_read_grant", payloadJson: {}, status, createdAt });
 

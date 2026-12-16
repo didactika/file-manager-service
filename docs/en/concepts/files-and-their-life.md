@@ -102,7 +102,9 @@ There is no route to replace the content of a file. To store a new version, crea
 
 ## Deleting a file
 
-`DELETE /v1/files/{uuid}` deletes the content and every attachment at the provider (the whole video at Bunny Stream), then removes the record, its attachments, uploads and read grants, and publishes `file_deleted`. Its read grants stop working at once. When the provider removed it and the record could not be removed, the call fails and can be repeated; a synchronisation that does not find it removes the record as well.
+`DELETE /v1/files/{uuid}` removes the record, its attachments, uploads and read grants, and publishes `file_deleted`, in one transaction with a `PROVIDER_OBJECT_DELETION` job; then it deletes the content and every attachment at the provider (the whole video at Bunny Stream) and cancels that job. Its read grants stop working at once. When the provider fails, the call answers `204` all the same and the job removes the content later, trying again until the provider confirms; if it never does, the job ends `FAILED` and raises `notification_generated`. Nothing is left at the provider waiting for a synchronisation.
+
+Creating a file follows the same rule: as soon as the provider reserves the file, a `PROVIDER_ORPHAN_CLEANUP` job is queued, due ten minutes later by the database clock, and the transaction that finishes the file cancels it. When the process stops in between, the job removes what the provider reserved, so no video or object is left that no file owns.
 
 The service leaves *deletion marks*: one by the library and the provider reference of the file, and one by its `uuid`. While they last, a late notice of the provider is ignored, a synchronisation does not adopt the file again and asking for the file answers `410 file_deleted` instead of `404`. A mark lasts `RETENTION_DELETED_RECORD_DAYS` (30 days by default) by the database clock: past its `expires_at` it no longer counts and retention sweeps it. Creating a new file with the same provider reference removes the mark.
 

@@ -271,13 +271,18 @@ and publishes the answer.
 |---|---|
 | `issue_read_grant`: a read grant of a file, for `original`, a rendition or `audio` (the lightest rendition with audio) | `read_grant_issued`, with the address sealed for the requester when `EVENT_RECIPIENT_KEYS_FILE` has its key; or `read_grant_refused` (`file_not_found`, `file_not_available`, `no_audio`, `rendition_not_found`) |
 | `store_attachment`: an attachment, with `replace` `always`, `generated_only` or `never` | `attachment_stored` with `request` and `requester`; or `attachment_refused` (`manual_exists`, `exists`, `file_not_found`, `invalid_attachment`) |
+| `read_attachment`: the content of an attachment, by its key or its language | `attachment_read` with the content; or `attachment_read_refused` (`attachment_not_found`, `attachment_too_large`, `attachment_not_text`, `file_not_found`) |
+| `revoke_read_grant`: one grant or up to 100 the requester was issued | `read_grant_revoked` with when each was first revoked and `not_found`; or `read_grant_revocation_refused` (`grant_not_found`) |
 
 Every order carries `request` (`uuid` chosen by the requester and an optional
 `reference`) and `requester` (its `EVENT_NAMESPACE`), and every answer gives them back.
 The order acts as `order:<requester>`, or as the key that signed it when signatures are
-checked, on every library, and is written to the audit log like a call to the API. An
-order that does not follow its schema is logged and dropped, except a `store_attachment`
-whose only fault is its attachment, which is answered with `invalid_attachment`.
+checked, on the libraries `ORDER_REQUESTER_LIBRARIES` gives the requester, and is written
+to the audit log like a call to the API. An order that does not follow its schema is
+answered with `invalid_order` when it names its request and its requester, and only logged
+otherwise; a `store_attachment` whose only fault is its attachment is answered with
+`invalid_attachment`. `revoke_read_grant` revokes only the grants an order of the same
+requester, signed alike, was issued.
 `docs/api/asyncapi.yaml` describes the orders and their answers.
 
 ## Development

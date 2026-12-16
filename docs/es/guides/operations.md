@@ -52,7 +52,8 @@ curl -H "authorization: Bearer fmk_ops.…" https://files.example.org/v1/operati
   "messaging": { "window_seconds": 3600, "published": 1840, "consumed": 1795, "retried": 3, "dead_lettered": 0, "reconnections": 0 },
   "queue": { "pending": 5, "processing": 3, "failed": 0 },
   "provider_calls": [{ "provider": "bunny-stream", "total": 2310, "failed": 4, "average_ms": 182 }],
-  "grants": { "created": 312, "redeemed": 498, "refused": 2 }
+  "grants": { "created": 312, "redeemed": 498, "refused": 2 },
+  "dropped": { "audit_lines": 0, "provider_call_rows": 0 }
 }
 ```
 
@@ -62,6 +63,7 @@ curl -H "authorization: Bearer fmk_ops.…" https://files.example.org/v1/operati
 | `queue` | Trabajos pendientes, en proceso y fallidos en este momento, de todos los tipos |
 | `provider_calls` | Llamadas a cada módulo de proveedor, las fallidas y su duración media en milisegundos, según el registro de llamadas a los proveedores |
 | `grants` | Permisos de lectura creados en la última hora y los usos de esos permisos, y los canjes rechazados en la última hora porque un permiso había caducado, estaba revocado o no le quedaban usos, contados a partir del registro de auditoría |
+| `dropped` | No en la última hora: las líneas de auditoría y las filas del registro de llamadas a los proveedores que el proceso que responde no pudo escribir y descartó desde que arrancó. Ambas se escriben por lotes y sin garantía, y una escritura fallida nunca hace fallar la llamada que registra; un número mayor que cero indica que la base de datos rechazó escrituras |
 
 Con `Accept: text/plain`, las mismas cifras llegan en el formato de texto de Prometheus, un sistema de monitorización:
 
@@ -80,6 +82,8 @@ file_manager_provider_call_average_ms{provider="bunny-stream"} 182
 file_manager_grants_created_last_hour 312
 file_manager_grants_redeemed_last_hour 498
 file_manager_grants_refused_last_hour 2
+file_manager_audit_lines_dropped_total 0
+file_manager_provider_call_rows_dropped_total 0
 ```
 
 La ruta necesita una credencial con `operations:read`; configure su recolector de métricas para que la envíe.

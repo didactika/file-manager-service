@@ -24,7 +24,7 @@ Hay tres formas de trabajar con él:
 
 - la API HTTP v1, con una clave de servicio o con un token de un proveedor de identidad de confianza;
 - los eventos que publica en un bus de mensajes RabbitMQ, para reaccionar a lo que les ocurre a los archivos;
-- dos *órdenes* que toma del bus, `issue_read_grant` y `store_attachment`, para que otro servicio pueda leer un archivo y guardar un adjunto sin llamar a la API.
+- cuatro *órdenes* que toma del bus, `issue_read_grant`, `revoke_read_grant`, `store_attachment` y `read_attachment`, para que otro servicio pueda leer un archivo, devolver sus permisos, guardar un adjunto y leer uno sin llamar a la API.
 
 ## Los proveedores
 
@@ -61,7 +61,7 @@ El servicio está escrito en TypeScript con NestJS. Es una sola imagen de conten
 | `api` | Responde a la API HTTP v1: bibliotecas, archivos, carpetas, adjuntos, permisos de lectura, subidas a través del servicio, avisos de los proveedores, tareas, cola, métricas y estado de salud. No guarda estado propio, así que pueden ejecutarse varias copias en paralelo |
 | `worker` | Toma trabajo de la cola: comprobaciones de subidas, avisos de los proveedores, sincronizaciones, lotes grandes, las órdenes tomadas del bus y el borrado de registros antiguos. Pueden ejecutarse varias copias a la vez |
 | `publisher` | Envía a RabbitMQ los eventos escritos en la bandeja de salida. No hace falta con `EVENTS_ENABLED=false` |
-| `subscriber` | Toma de RabbitMQ las órdenes `issue_read_grant` y `store_attachment` y pone en cola un trabajo por orden para el `worker`. No hace falta cuando ningún servicio envía órdenes |
+| `subscriber` | Toma de RabbitMQ las órdenes `issue_read_grant`, `revoke_read_grant`, `store_attachment` y `read_attachment` y pone en cola un trabajo por orden para el `worker`. No hace falta cuando ningún servicio envía órdenes |
 | `keys` | Un comando de la misma imagen que crea claves de servicio y las claves de los mensajes, las imprime y termina |
 | PostgreSQL | Guarda las bibliotecas, los archivos, los adjuntos, los permisos, las tareas, la cola de trabajo y los mensajes, en tres esquemas |
 | RabbitMQ | El bus de mensajes. Solo hace falta para los eventos y las órdenes |
@@ -101,7 +101,7 @@ El servicio está escrito en TypeScript con NestJS. Es una sola imagen de conten
 | Intento | Una ejecución de un trabajo que terminó en error. Un trabajo tiene `WORKER_MAX_ATTEMPTS` intentos |
 | Reserva | La reserva que mantiene un `worker` sobre un trabajo mientras lo ejecuta; caduca si el `worker` muere |
 | Evento | Un mensaje que publica el servicio para comunicar que algo ha ocurrido, como `file_available` |
-| Orden | Un mensaje que pide al servicio que haga algo: `issue_read_grant` o `store_attachment` |
+| Orden | Un mensaje que pide al servicio que haga algo: `issue_read_grant`, `revoke_read_grant`, `store_attachment` o `read_attachment` |
 | Bus de mensajes | El broker de mensajes RabbitMQ por el que viajan los eventos y las órdenes |
 | Exchange | El lugar de RabbitMQ donde se publican los mensajes; las colas reciben copias de los mensajes cuya clave de enrutamiento han pedido |
 | Clave de enrutamiento | La etiqueta de un mensaje en el bus, `<namespace>.<name>`, como `file-manager.file_available` |

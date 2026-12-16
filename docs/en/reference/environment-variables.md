@@ -90,8 +90,8 @@ The worker validates this group too, so `PUBLIC_BASE_URL` is required in it; it 
 |---|---|---|---|---|
 | `PROVIDERS` | `local,s3,gcs,azure-blob,webdav,bunny-stream,bunny-storage` | `api`, `worker` | Module names separated by commas, at least one | The provider modules turned on. A library of a module left out answers `422 provider_not_available`. Turn on only what you use |
 | `PROVIDER_MAX_CONCURRENCY` | `8` | `api`, `worker` | 1 to 256 | Calls at once to one provider module, in each process. Lower it when a provider answers `429` |
-| `PROVIDER_TIMEOUT_MS` | `30000` | `api`, `worker` | Whole number, at least 100 | Longest HTTP call of the WebDAV and Bunny modules about something (a state, a listing), in milliseconds |
-| `PROVIDER_IDLE_TIMEOUT_MS` | `120000` | `api`, `worker` | Whole number, at least 1000 | A transfer of content of the WebDAV and Bunny modules, which may rightly last hours, is aborted when no byte moves either way for this long, while it sends and while its answer is read |
+| `PROVIDER_TIMEOUT_MS` | `30000` | `api`, `worker` | Whole number, at least 100 | Longest call of any provider module about something (a state, a listing, a deletion), in milliseconds; the attempt is given up then even when the client library of the provider does not listen |
+| `PROVIDER_IDLE_TIMEOUT_MS` | `120000` | `api`, `worker` | Whole number, at least 1000 | A transfer of content of any provider module, which may rightly last hours, is aborted when no byte moves either way for this long, while it sends and while its answer is read |
 | `PROVIDER_MAX_ATTEMPTS` | `4` | `api`, `worker` | 1 to 20 | Attempts in all for a call that fails with a passing error. Writes of content are tried once |
 | `LOCAL_STORAGE_ROOT` | `./data` | `api`, `worker` | A path | The directory of the libraries of the local module. The default is relative to the working directory, which is on the read-only file system of the image: the Compose file and the Kubernetes base set `/data`. The API and the worker must see the same directory |
 | `UPLOAD_GRANT_SECONDS` | `3600` | `api` | 60 to 604800 | Life of an upload grant, in seconds |

@@ -194,7 +194,7 @@ El `subscriber` comprueba cada orden que toma:
 
 `verify` está pensado para el periodo en que los solicitantes empiezan a firmar; cambie a `require` cuando todos lo hagan. Cuando se comprueba una firma y se sostiene, la orden actúa en nombre de la clave que la firmó.
 
-Un `subscriber` desplegado (`SERVICE_ENVIRONMENT` o `NODE_ENV` en `production`) no arranca mientras `EVENT_SIGNATURE_CHECK` sea `off`: cualquiera que pueda publicar en el exchange podría pedir permisos de cualquier archivo. Active la comprobación, o fije `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` para aceptar órdenes sin firmar a propósito. Cada orden actúa además solo con los ámbitos que necesita (`files:read` y `grants:create` para `issue_read_grant`, `files:read` y `attachments:write` para `store_attachment`, `files:read` para `read_attachment`) y solo alcanza las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante.
+Un `subscriber` desplegado (`SERVICE_ENVIRONMENT` o `NODE_ENV` en `production`) no arranca mientras `EVENT_SIGNATURE_CHECK` sea `off`: cualquiera que pueda publicar en el exchange podría pedir permisos de cualquier archivo. Active la comprobación, o fije `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` para aceptar órdenes sin firmar a propósito. Cada orden actúa además solo con los ámbitos que necesita (`files:read` y `grants:create` para `issue_read_grant` y `revoke_read_grant`, `files:read` y `attachments:write` para `store_attachment`, `files:read` para `read_attachment`) y solo alcanza las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante.
 
 ### Campos sellados
 
@@ -243,4 +243,4 @@ rabbitmqctl set_permissions -p <vhost> file-manager '^(events|file-manager\.orde
 rabbitmqctl set_topic_permissions -p <vhost> file-manager events '^file-manager\.' '^file-manager\.'
 ```
 
-Un solicitante necesita, a su vez, el derecho de publicar las claves de enrutamiento de las órdenes que envía, `file-manager.issue_read_grant` y `file-manager.store_attachment`. Los permisos del broker de mensajes limitan quién puede publicar; las firmas demuestran quién lo hizo, incluso cuando un usuario tiene más derechos de los que debería.
+Un solicitante necesita, a su vez, el derecho de publicar las claves de enrutamiento de las órdenes que envía, como `file-manager.issue_read_grant`, `file-manager.revoke_read_grant`, `file-manager.store_attachment` y `file-manager.read_attachment`. Los permisos del broker de mensajes limitan quién puede publicar; las firmas demuestran quién lo hizo, incluso cuando un usuario tiene más derechos de los que debería.

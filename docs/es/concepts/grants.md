@@ -59,7 +59,7 @@ Un permiso solo se crea para un archivo `available` y para una variante que el a
 |---|---|---|---|
 | Caducidad | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` (un día) | Al menos 60 segundos; lo que supere `READ_GRANT_MAX_SECONDS` se recorta a ese valor |
 | Usos | `max_uses` | Sin límite (`null`) | De 1 a 1,000,000 |
-| Revocación | `DELETE /v1/grants/{uuid}` con `grants:create`, por quien pueda ver el archivo | | Surte efecto en el acto; revocar de nuevo conserva la primera vez |
+| Revocación | `DELETE /v1/grants/{uuid}` con `grants:create`, por quien pueda ver el archivo; o la orden `revoke_read_grant`, solo para los permisos que se emitieron a una orden del mismo solicitante, firmada igual | | Surte efecto en el acto; revocar de nuevo conserva la primera vez |
 
 El token son 256 bits aleatorios. El servicio solo guarda su SHA-256, así que la `url` se muestra una sola vez, en la respuesta que lo crea, y no se puede volver a leer. Un permiso no aparece en ningún listado; guarde su `uuid` para leerlo con `GET /v1/grants/{uuid}` o revocarlo. Su `status` (`active`, `revoked`, `expired`, `exhausted`) y su `expires_at` los calcula el reloj de la base de datos, nunca el del host que responde.
 

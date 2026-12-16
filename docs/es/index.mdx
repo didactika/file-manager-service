@@ -45,7 +45,7 @@ El servicio gestor de archivos reúne todo eso en un solo lugar. Las aplicacione
   <Feature icon="link-rounded" title="Permisos de lectura">Direcciones que caducan, cuentan sus usos, se pueden revocar y redirigen a una dirección que el proveedor ha firmado para unos pocos minutos.</Feature>
   <Feature icon="subtitles-rounded" title="Adjuntos">Subtítulos, miniaturas y otros archivos pequeños guardados junto a un archivo, escritos con condiciones para que nadie sobrescriba por error el trabajo de una persona.</Feature>
   <Feature icon="key-rounded" title="Credenciales de solo escritura">Credenciales de los proveedores cifradas con una clave maestra guardada fuera de la base de datos, o leídas de un directorio de secretos, y nunca devueltas.</Feature>
-  <Feature icon="hub-rounded" title="Eventos y órdenes">Cada cambio se publica en RabbitMQ desde una bandeja de salida, y dos órdenes, `issue_read_grant` y `store_attachment`, sirven a los servicios que solo trabajan a través del bus.</Feature>
+  <Feature icon="hub-rounded" title="Eventos y órdenes">Cada cambio se publica en RabbitMQ desde una bandeja de salida, y cuatro órdenes, `issue_read_grant`, `revoke_read_grant`, `store_attachment` y `read_attachment`, sirven a los servicios que solo trabajan a través del bus.</Feature>
   <Feature icon="sync-rounded" title="Sincronización bajo demanda">Los archivos creados en el proveedor fuera del servicio se adoptan cuando se pide, y un archivo borrado a través del servicio nunca vuelve.</Feature>
   <Feature icon="speed-rounded" title="Trabajo en segundo plano que sobrevive a los reinicios">Comprobaciones de subidas, avisos de los proveedores, lotes grandes y retención en una cola de PostgreSQL, con reintentos y alertas.</Feature>
 </FeatureGrid>

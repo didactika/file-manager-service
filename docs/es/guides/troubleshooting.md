@@ -30,6 +30,7 @@ Tres lugares responden a la mayoría de las preguntas:
 | `EXTENSION_MODULES: there is no extension called <name>` | Una extensión incluida en la lista pero ausente de la imagen | Quítela de la lista, o construya la imagen con ella |
 | `Database unreachable, retrying…` cinco veces, y después la salida | PostgreSQL no responde en esa dirección | Compruebe `DATABASE_URL` o las variables `DB_*`, y la red |
 | La API responde `500` en todas las rutas que leen tablas | No se ejecutó la migración | Ejecute la imagen de migración de la misma versión |
+| La migración registra `pg_trgm could not be created` | El usuario de la base de datos no puede crear la extensión `pg_trgm` | No falla nada: la búsqueda por nombre coincide entonces con el principio del nombre. Para buscar cualquier parte del nombre, pida a un administrador que ejecute `CREATE EXTENSION pg_trgm WITH SCHEMA file_manager;` y `CREATE INDEX file_name_idx ON file_manager.file USING GIN (name file_manager.gin_trgm_ops);`; el servicio usa el índice en diez minutos, sin reiniciar |
 
 ## Acceso
 

@@ -93,6 +93,9 @@ A file has no state for "deleted": a deleted file has no record, only its mark. 
 | `LIBRARY_SYNC_PAGE` | `LIBRARY_SYNC`, and each page for the next | Adopts, updates and at the end removes files, one page of the provider at a time |
 | `BATCH_UPDATE`, `BATCH_DELETE` | A batch of more than 100 files | Changes or deletes the files in chunks of 100, moving the counters of the task |
 | `ISSUE_READ_GRANT` | The order `issue_read_grant` | Issues the grant and publishes the answer |
+| `REVOKE_READ_GRANT` | The order `revoke_read_grant` | Revokes the requester's grants it names and publishes the answer |
+| `PROVIDER_ORPHAN_CLEANUP` | A provider reserved a new file | Removes what was reserved if the file is not finished within ten minutes; cancelled when it is |
+| `PROVIDER_OBJECT_DELETION` | A file was deleted | Removes its content at the provider when the call could not; cancelled when it did |
 | `STORE_ATTACHMENT` | The order `store_attachment` | Stores the attachment as `replace` says and publishes the answer |
 | `RETENTION_CLEANUP` | The worker, once per `RETENTION_INTERVAL_MS` | Deletes one kind of old record |
 

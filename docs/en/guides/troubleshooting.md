@@ -30,6 +30,7 @@ Three places answer most questions:
 | `EXTENSION_MODULES: there is no extension called <name>` | An extension listed but not in the image | Remove it from the list, or build the image with it |
 | `Database unreachable, retrying…` five times, then exit | PostgreSQL does not answer at that address | Check `DATABASE_URL` or the `DB_*` variables, and the network |
 | The API answers `500` on every route that reads tables | The migration did not run | Run the migration image of the same version |
+| The migration logs `pg_trgm could not be created` | The database user may not create the extension `pg_trgm` | Nothing fails: the search by name then matches the start of a name. To search any part of a name, have an administrator run `CREATE EXTENSION pg_trgm WITH SCHEMA file_manager;` and `CREATE INDEX file_name_idx ON file_manager.file USING GIN (name file_manager.gin_trgm_ops);`; the service uses the index within ten minutes, without a restart |
 
 ## Access
 

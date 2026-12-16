@@ -56,6 +56,10 @@ A task can be read by the identity that started it, or by any identity that sees
 | `BATCH_UPDATE`, `BATCH_DELETE` | A large batch, in chunks of 100 | 1 each |
 | `ISSUE_READ_GRANT` | Answers the order `issue_read_grant` | 20%: 2 |
 | `STORE_ATTACHMENT` | Answers the order `store_attachment` | 20%: 2 |
+| `READ_ATTACHMENT` | Answers the order `read_attachment` | 20%: 2 |
+| `REVOKE_READ_GRANT` | Answers the order `revoke_read_grant` | 10%: 1 |
+| `PROVIDER_ORPHAN_CLEANUP` | Removes what a provider reserved for a file whose creation never finished; queued as soon as the provider reserves, due ten minutes later, and cancelled when the file is finished | 10%: 1 |
+| `PROVIDER_OBJECT_DELETION` | Removes at its provider the content of a file deleted here when the provider failed to remove it at once; due five minutes after the deletion, cancelled when the removal in the call works, tried again until the provider confirms | 10%: 1 |
 | `RETENTION_CLEANUP` | Deletes one kind of old record, in batches of 5,000 rows | 1 |
 
 Each share is rounded and is at least 1. A worker fills each kind up to its own number and tops it up as soon as one finishes, so heavy work of one kind never holds back the light work of another.
@@ -86,14 +90,14 @@ When a job ends `FAILED`, in the same transaction:
 
 - `notification_generated` is published, with the type of the job, the `uuid` of its file or task when it has one, `reason_code: retries_exhausted` and the number of attempts;
 - its task, if any, closes `failed` with `failure_reason: retries_exhausted`;
-- the job of an order publishes the answer `read_grant_refused` or `attachment_refused` with `retries_exhausted` (retryable), unless the order was already answered, so its requester does not wait for ever.
+- the job of an order publishes the answer `read_grant_refused`, `attachment_refused`, `attachment_read_refused` or `read_grant_revocation_refused` with `retries_exhausted` (retryable), unless the order was already answered, so its requester does not wait for ever.
 
 ## Calls to providers
 
 Every call to a provider, from the `api` or the `worker`, goes through one place that:
 
 - lets at most `PROVIDER_MAX_CONCURRENCY` calls (8) run at once per provider module in each process; the others wait their turn;
-- stops an HTTP call of the `webdav`, `bunny-storage` and `bunny-stream` modules after `PROVIDER_TIMEOUT_MS` (30 seconds), except the transfers of content, which are stopped instead when no byte moves either way for `PROVIDER_IDLE_TIMEOUT_MS` (two minutes); the `s3`, `gcs` and `azure-blob` modules call through the client libraries of their providers, with the retries of those libraries turned off;
+- gives up a call about something (a state, a listing, a deletion) after `PROVIDER_TIMEOUT_MS` (30 seconds), in every module; the transfers of content are stopped instead when no byte moves either way for `PROVIDER_IDLE_TIMEOUT_MS` (two minutes), while they send and while their answer is read. The `s3`, `gcs` and `azure-blob` modules call through the client libraries of their providers, with the retries of those libraries turned off; their transfers are watched byte by byte by the service, which destroys a stream that stops moving and aborts its request;
 - stops every call a job of the worker makes once the job has run `JOB_MAX_RUNTIME_MS` (15 minutes), and the job is tried again;
 - tries a call that failed with a passing error again, up to `PROVIDER_MAX_ATTEMPTS` (4) attempts in all, with a random wait around 0.25, 0.5, 1 … seconds, and at least one second after a `429`;
 - never tries a write of content again, because its stream cannot be sent twice;
@@ -116,4 +120,6 @@ A call that still fails becomes, in the API, `503 provider_unavailable` with `Re
 | The provider refuses the credentials | Each call answers `502 provider_error`; the log of provider calls shows the status. Set the credentials again |
 | The provider lost a file that was available | The next refresh, notice or synchronisation removes it and publishes `file_deleted` |
 | Bunny Stream fails to encode a video | The file becomes `failed` (`provider_processing_failed`) and `file_failed` is published; nothing tries it again |
-| A transfer of content stalls | It is aborted after `PROVIDER_IDLE_TIMEOUT_MS` without a byte; an upload through the service can be sent again |
+| A transfer of content stalls | It is aborted after `PROVIDER_IDLE_TIMEOUT_MS` without a byte, whatever the module; an upload through the service can be sent again |
+| The provider fails while a file is deleted | The file is deleted here all the same; a `PROVIDER_OBJECT_DELETION` job removes its content later, and raises `notification_generated` if the provider never does |
+| A process stops between the reservation at the provider and the finished file | A `PROVIDER_ORPHAN_CLEANUP` job removes what the provider reserved ten minutes later; the check of the upload removes the unfinished record |

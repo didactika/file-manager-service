@@ -40,6 +40,10 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- Fewer commits for the same work: the outbox claims a batch in one statement and writes the
+  confirmed publications together, the metric events of the bus are written in batches, and a
+  worker claims every kind of work in one statement and writes back the jobs that ended together.
+  See the study of performance.
 - The service names no other service: the examples of the AsyncAPI contract, the guides, the event
   reference, `.env.example` (`ORDER_REQUESTER_LIBRARIES=example-requester=bunny-stream/100001`),
   the help of `keys --types` and the tests name an invented requester, `example-requester`, and
@@ -60,6 +64,18 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Fixed
 
+- A synchronisation of a library that did not change no longer writes every file again. The
+  renditions and the data of the provider were compared as JSON text with what the database
+  returned, whose `jsonb` keeps the keys of an object in another order, so every file looked
+  changed: a second synchronisation of 300 Bunny Stream videos took 11.1 s and counted 300
+  updates; it now takes 0.2 s, counts none and announces only `library_synchronised` (2 000
+  videos: 0.8 s). The renditions a listing confirmed are kept fresh by one statement per page.
+- Removing a file no longer reads every read grant: `access_grant` and `upload` have an index
+  on `file_id` (migration `20261217120000_grant_and_upload_file_indexes`). With 100 000 grants a
+  removal took 14 ms, and a synchronisation paid it for every file it removed; it takes 0.7 ms.
+- The publisher no longer reconnects to the broker for a message the broker returns because no
+  queue is bound to its routing key, which closed its connection and failed every publication in
+  flight with it: a catalogue announced whole meant one reconnection per message.
 - The transfers of the `s3`, `gcs` and `azure-blob` modules stop after
   `PROVIDER_IDLE_TIMEOUT_MS` without a byte, and their other calls after `PROVIDER_TIMEOUT_MS`:
   a stalled provider no longer holds a request, a connection and a job for ever.

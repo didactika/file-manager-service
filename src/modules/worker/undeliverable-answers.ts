@@ -58,7 +58,7 @@ export class UndeliverableAnswers {
                     details: { answer_uuid: row.messageId, answer_type: row.type, attempts: row.attempt, error: (row.errorMessage ?? "").slice(0, 300) },
                 },
             },
-        })), new Date(), { skipDuplicates: true });
+        })), undefined, { skipDuplicates: true });
 
         return stuck.length;
     }

@@ -2,6 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import DatabaseClock from "../../database/database-clock";
 import { activeClient } from "../../database/transaction-context";
 import { MessageSigner } from "./security/message-signer";
 import type { OutboxEntry } from "../../types/events/event.types";
@@ -36,19 +37,21 @@ export class EventOutbox {
      * an order is written once.
      *
      * @param events - The facts, with their name and their domain objects.
-     * @param firedAt - When they happened; now when omitted.
+     * @param firedAt - When they happened; now by the database clock when omitted, which every replica shares, so that consumers comparing `fired_at` see the facts of one file in the order they happened whichever replica wrote them.
      * @param options - `skipDuplicates` writes nothing for a fact whose `uuid` is already in the outbox, instead of failing.
      * @returns Resolves once they are in the outbox.
      */
-    public async record(events: readonly OutboxEntry[], firedAt: Date = new Date(), options: { skipDuplicates?: boolean } = {}): Promise<void> {
+    public async record(events: readonly OutboxEntry[], firedAt?: Date, options: { skipDuplicates?: boolean } = {}): Promise<void> {
         if (events.length === 0 || !this.config.getOrThrow<boolean>("EVENTS_ENABLED")) return;
+
+        const at = firedAt ?? await DatabaseClock.instant();
 
         const namespace = this.config.getOrThrow<string>("EVENT_NAMESPACE");
         const limit = this.config.getOrThrow<number>("EVENT_MAX_BYTES");
         const rows: Prisma.ResilientMqOutboxEventCreateManyInput[] = events.map((event) => {
             const uuid = event.uuid ?? randomUUID();
             const type = `${namespace}.${event.name}`;
-            const payload = EventOutbox.payloadOf(event, uuid, firedAt);
+            const payload = EventOutbox.payloadOf(event, uuid, at);
             const size = Buffer.byteLength(JSON.stringify(payload));
 
             if (size > limit) throw new Error(`The event ${type} takes ${size} bytes, over EVENT_MAX_BYTES (${limit})`);
@@ -62,7 +65,7 @@ export class EventOutbox {
                 propertiesJson: {
                     type,
                     messageId: uuid,
-                    timestamp: firedAt.getTime(),
+                    timestamp: at.getTime(),
                     deliveryMode: 2,
                     contentType: "application/json",
                     headers: { type, content_type: "application/json", ...(event.answer ? { [EventOutbox.ANSWER_HEADER]: "true" } : {}), ...this.signer.headersFor({ type, messageId: uuid, payload }) },

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { LibraryCredential, Task } from "@prisma/client";
 import { z } from "zod";
+import DatabaseClock from "../../database/database-clock";
 import { PrismaService } from "../../database/prisma.service";
 import { runTransaction } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
@@ -219,11 +220,13 @@ export class LibrariesService {
         await provider.verifyLibrary({ ...open.context, credentials: { ...open.context.credentials, ...resolved } });
 
         await runTransaction(async (tx) => {
+            const setAt = await DatabaseClock.now();
+
             for (const [name, value] of Object.entries(body.credentials)) {
                 const reference = SecretStore.referenceOf(value);
                 const data = reference
-                    ? { source: "reference" as const, reference, ciphertext: null, last4: null, setAt: new Date() }
-                    : { source: "value" as const, reference: null, ciphertext: new Uint8Array(this.secrets.encrypt(value)), last4: value.length >= 12 ? value.slice(-4) : null, setAt: new Date() };
+                    ? { source: "reference" as const, reference, ciphertext: null, last4: null, setAt }
+                    : { source: "value" as const, reference: null, ciphertext: new Uint8Array(this.secrets.encrypt(value)), last4: value.length >= 12 ? value.slice(-4) : null, setAt };
 
                 await tx.libraryCredential.upsert({
                     where: { libraryId_name: { libraryId: row.id, name } },
@@ -232,7 +235,7 @@ export class LibrariesService {
                 });
             }
 
-            await tx.library.update({ where: { id: row.id }, data: { updatedAt: new Date() } });
+            await tx.library.update({ where: { id: row.id }, data: { updatedAt: setAt } });
 
             if (before.join(",") !== after.join(",")) {
                 await this.outbox.record([{ name: "library_updated", body: { library: FileMapper.library(row), changes: { capabilities: after } } }]);

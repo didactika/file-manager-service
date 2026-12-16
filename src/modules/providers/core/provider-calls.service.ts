@@ -44,6 +44,8 @@ export class ProviderCallsService implements OnApplicationShutdown {
 
     private timer: NodeJS.Timeout | null = null;
 
+    private droppedRows = 0;
+
     public constructor(
         private readonly config: ConfigService,
         private readonly prisma: PrismaService,
@@ -243,8 +245,18 @@ export class ProviderCallsService implements OnApplicationShutdown {
         if (rows.length === 0) return;
 
         await this.prisma.providerCall.createMany({ data: rows }).catch((error: unknown) => {
+            this.droppedRows += rows.length;
             this.logger.warn(`Could not write ${rows.length} provider call rows: ${error instanceof Error ? error.message : String(error)}`);
         });
+    }
+
+    /**
+     * How many rows of `operations.provider_call` this process could not write and dropped since it started.
+     *
+     * @returns The count.
+     */
+    public get dropped(): number {
+        return this.droppedRows;
     }
 
     /** Writes what is left before the process ends. */

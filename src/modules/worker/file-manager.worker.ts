@@ -54,6 +54,10 @@ const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
  * holds its slot on a provider that stopped answering. Once a minute, whichever replica claims it, the worker starts the
  * synchronisations that are due; and it raises a notice for each answer to an
  * order that keeps coming back from the broker.
+ *
+ * Each route names the kinds its runs may queue (`feeds`), which the worker
+ * looks for again as soon as one ends instead of at its next look at the
+ * queue.
  */
 @Injectable()
 export class FileManagerWorker extends RoutedWorker {
@@ -107,11 +111,11 @@ export class FileManagerWorker extends RoutedWorker {
         this.routes = {
             [ProcessType.PROVIDER_NOTIFICATION]: { runner: notification, concurrency: share(0.4) },
             [ProcessType.UPLOAD_VERIFICATION]: { runner: verification, concurrency: share(0.3) },
-            [ProcessType.LIBRARY_SYNC]: { runner: sync, concurrency: 1 },
+            [ProcessType.LIBRARY_SYNC]: { runner: sync, concurrency: 1, feeds: [ProcessType.LIBRARY_SYNC_PAGE] },
             [ProcessType.LIBRARY_SYNC_PAGE]: { runner: syncPage, concurrency: share(0.2) },
             [ProcessType.BATCH_UPDATE]: { runner: batch, concurrency: 1 },
             [ProcessType.BATCH_DELETE]: { runner: batch, concurrency: 1 },
-            [ProcessType.RETENTION_CLEANUP]: { runner: retention, concurrency: 1 },
+            [ProcessType.RETENTION_CLEANUP]: { runner: retention, concurrency: 1, feeds: [ProcessType.UPLOAD_VERIFICATION] },
             [ProcessType.ISSUE_READ_GRANT]: { runner: grant, concurrency: share(0.2) },
             [ProcessType.STORE_ATTACHMENT]: { runner: attachment, concurrency: share(0.2) },
             [ProcessType.READ_ATTACHMENT]: { runner: reading, concurrency: share(0.2) },

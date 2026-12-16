@@ -213,7 +213,7 @@ export class FilesService {
                 include: { library: true },
             });
 
-            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: now.toISOString() }, { availableAt: new Date(now.getTime() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS")) });
+            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: now.toISOString() }, { delayMs: this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS") });
 
             return created;
         });

@@ -162,7 +162,7 @@ with their defaults.
 | `ORDER_DEAD_LETTER_QUEUE` | `<ORDER_QUEUE>.dead` | Queue of the orders that ran out of attempts; it can be shared with other services |
 | `ORDER_PREFETCH`, `ORDER_MAX_ATTEMPTS`, `ORDER_RETRY_DELAY_MS` | `16`, `5`, `10000` | Orders held at once, and how an order that could not be stored is retried |
 | `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
-| `JOB_MAX_RUNTIME_MS` | `900000` | Deadline of the provider calls of one job |
+| `JOB_MAX_RUNTIME_MS` | `900000` | Longest run of one job; past it the run is a failed attempt and its provider calls are aborted |
 | `LIBRARY_SYNC_MAX_DELETE_PERCENT`, `LIBRARY_SYNC_MAX_CONFIRMATIONS` | `20`, `1000` | Share of a library a synchronisation may remove, and how many removals it confirms with the provider |
 | `ORDER_REQUESTER_LIBRARIES` | empty: every library | Libraries the orders of each requester reach, `<requester>=<library>\|<library>,…` |
 | `ORDER_PENDING_RETRY_MS`, `OUTBOX_ANSWER_ALERT_ATTEMPTS` | `30000`, `10` | How often an order for a file still arriving looks again; returns of an answer before it raises a notice |

@@ -20,7 +20,20 @@ export class ProviderCallDeadline {
      * @returns What the work returns.
      */
     public static async within<T>(milliseconds: number, work: () => Promise<T>): Promise<T> {
-        return await ProviderCallDeadline.storage.run(AbortSignal.timeout(milliseconds), work);
+        return await ProviderCallDeadline.under(AbortSignal.timeout(milliseconds), work);
+    }
+
+    /**
+     * Runs work under the signal of whoever runs it, such as the signal the
+     * worker aborts when a job runs past its maximum runtime: every provider
+     * call the work makes is aborted with it.
+     *
+     * @param signal - The signal.
+     * @param work - The work.
+     * @returns What the work returns.
+     */
+    public static async under<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+        return await ProviderCallDeadline.storage.run(signal, work);
     }
 
     /**

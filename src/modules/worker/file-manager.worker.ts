@@ -48,10 +48,10 @@ const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
  * A job that ends in FAILED publishes `notification_generated` in the same
  * transaction that records the failure, and closes its task when it has one.
  *
- * Every job runs under a deadline of `JOB_MAX_RUNTIME_MS` for its calls to
- * the providers: a call still going when it passes is aborted and the job is
- * tried again, so that no job holds its slot on a provider that stopped
- * answering. Once a minute, whichever replica claims it, the worker starts the
+ * Every job may run `JOB_MAX_RUNTIME_MS`, whatever its kind: past it the
+ * queue gives the run up as a failed attempt and aborts its signal, and every
+ * call to a provider the job makes listens to that signal, so that no job
+ * holds its slot on a provider that stopped answering. Once a minute, whichever replica claims it, the worker starts the
  * synchronisations that are due; and it raises a notice for each answer to an
  * order that keeps coming back from the broker.
  */
@@ -137,13 +137,28 @@ export class FileManagerWorker extends RoutedWorker {
     }
 
     /**
-     * Runs a job under the deadline of its provider calls.
+     * How long one run of a job may take: `JOB_MAX_RUNTIME_MS` for every kind.
+     * A single limit is enough: the jobs that wait (upload checks, orders for
+     * files still arriving) return between their looks instead of running, and
+     * the long work is split into pages and chunks that each fit in it.
+     *
+     * @param _type - The kind of work.
+     * @returns Milliseconds.
+     */
+    protected override maxRuntimeMsFor(_type: ProcessType): number {
+        return this.maxRuntimeMs;
+    }
+
+    /**
+     * Runs a job with its provider calls under its signal, which the queue
+     * aborts when the run passes its maximum runtime.
      *
      * @param process - The job.
+     * @param signal - The signal of the run.
      * @returns How it went.
      */
-    protected override async runOne(process: ProcessQueue): Promise<ProcessOutcome> {
-        return await ProviderCallDeadline.within(this.maxRuntimeMs, async () => await super.runOne(process));
+    protected override async runOne(process: ProcessQueue, signal: AbortSignal): Promise<ProcessOutcome> {
+        return await ProviderCallDeadline.under(signal, async () => await super.runOne(process, signal));
     }
 
     /**

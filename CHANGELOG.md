@@ -38,6 +38,8 @@ Every change that matters to whoever deploys or calls the service. The format fo
 - The transfers of the `s3`, `gcs` and `azure-blob` modules stop after
   `PROVIDER_IDLE_TIMEOUT_MS` without a byte, and their other calls after `PROVIDER_TIMEOUT_MS`:
   a stalled provider no longer holds a request, a connection and a job for ever.
+- `JOB_MAX_RUNTIME_MS` bounds the whole run of every job, not only its provider calls: past it the
+  queue counts a failed attempt and aborts the signal every provider call of the job listens to.
 - `fired_at` of every fact is stamped by the database clock (`clock_timestamp()`), not by the
   clock of the replica that writes it.
 

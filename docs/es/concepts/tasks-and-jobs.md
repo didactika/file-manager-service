@@ -98,6 +98,7 @@ Toda llamada a un proveedor, desde la `api` o desde el `worker`, pasa por un ún
 
 - deja que se ejecuten a la vez como máximo `PROVIDER_MAX_CONCURRENCY` llamadas (8) por módulo de proveedor en cada proceso; las demás esperan su turno;
 - abandona una llamada sobre algo (un estado, un listado, un borrado) tras `PROVIDER_TIMEOUT_MS` (30 segundos), en todos los módulos; las transferencias de contenido se detienen en cambio cuando no se mueve ningún byte en ningún sentido durante `PROVIDER_IDLE_TIMEOUT_MS` (dos minutos), mientras envían y mientras se lee su respuesta. Los módulos `s3`, `gcs` y `azure-blob` llaman a través de las bibliotecas cliente de sus proveedores, con los reintentos de esas bibliotecas desactivados; el servicio vigila sus transferencias byte a byte, destruye un flujo que deja de moverse y aborta su petición;
+- detiene toda llamada que hace un trabajo del `worker` cuando el trabajo lleva `JOB_MAX_RUNTIME_MS` (15 minutos) en marcha, sea cual sea su tipo: la ejecución cuenta como un intento fallido y el trabajo se reintenta;
 - repite una llamada que falló con un error pasajero, hasta `PROVIDER_MAX_ATTEMPTS` (4) intentos en total, con una espera aleatoria de alrededor de 0.25, 0.5, 1 … segundos, y de al menos un segundo tras un `429`;
 - nunca repite una escritura de contenido, porque su flujo no se puede enviar dos veces;
 - escribe cada intento en `operations.provider_call`: el módulo y la operación, la biblioteca, sobre qué era, el resultado, la duración y, en caso de fallo, una descripción breve y el estado del proveedor.

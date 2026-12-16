@@ -1,6 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import { ProcessStatus, ProcessType } from "@prisma/client";
-import DatabaseClock from "../../database/database-clock";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import type { ScheduledCleanup } from "../../types/files/provider-cleanup.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
@@ -20,8 +19,8 @@ import type { ProviderObjectDetails } from "../../types/queue/process-details.ty
  *   job is cancelled, and when it fails, or the process stops first, the job
  *   tries again with the backoff of the worker.
  *
- * The delay is computed from the database clock (`SELECT now()`), the clock
- * the claim compares with.
+ * The delay is added to the clock of the database, the clock the claim
+ * compares with.
  */
 @Injectable()
 export class ProviderCleanup {
@@ -44,7 +43,7 @@ export class ProviderCleanup {
      */
     public async guardReservation(file: Pick<FileWithLibrary, "libraryId" | "uuid">, providerRef: string): Promise<ScheduledCleanup> {
         const details: ProviderObjectDetails = { libraryId: file.libraryId.toString(), providerRef, fileUuid: file.uuid };
-        const job = await this.queue.enqueue(ProcessType.PROVIDER_ORPHAN_CLEANUP, details, { availableAt: await DatabaseClock.after(ProviderCleanup.RESERVATION_MS) });
+        const job = await this.queue.enqueue(ProcessType.PROVIDER_ORPHAN_CLEANUP, details, { delayMs: ProviderCleanup.RESERVATION_MS });
 
         return { id: job.id!, details };
     }
@@ -59,12 +58,11 @@ export class ProviderCleanup {
     public async scheduleDeletions(files: readonly Pick<FileWithLibrary, "libraryId" | "uuid" | "providerRef">[]): Promise<ScheduledCleanup[]> {
         if (files.length === 0) return [];
 
-        const availableAt = await DatabaseClock.after(ProviderCleanup.DELETION_DELAY_MS);
         const jobs: ScheduledCleanup[] = [];
 
         for (const file of files) {
             const details: ProviderObjectDetails = { libraryId: file.libraryId.toString(), providerRef: file.providerRef, fileUuid: file.uuid };
-            const job = await this.queue.enqueue(ProcessType.PROVIDER_OBJECT_DELETION, details, { availableAt });
+            const job = await this.queue.enqueue(ProcessType.PROVIDER_OBJECT_DELETION, details, { delayMs: ProviderCleanup.DELETION_DELAY_MS });
 
             jobs.push({ id: job.id!, details });
         }

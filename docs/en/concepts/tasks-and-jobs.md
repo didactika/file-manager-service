@@ -98,7 +98,7 @@ Every call to a provider, from the `api` or the `worker`, goes through one place
 
 - lets at most `PROVIDER_MAX_CONCURRENCY` calls (8) run at once per provider module in each process; the others wait their turn;
 - gives up a call about something (a state, a listing, a deletion) after `PROVIDER_TIMEOUT_MS` (30 seconds), in every module; the transfers of content are stopped instead when no byte moves either way for `PROVIDER_IDLE_TIMEOUT_MS` (two minutes), while they send and while their answer is read. The `s3`, `gcs` and `azure-blob` modules call through the client libraries of their providers, with the retries of those libraries turned off; their transfers are watched byte by byte by the service, which destroys a stream that stops moving and aborts its request;
-- stops every call a job of the worker makes once the job has run `JOB_MAX_RUNTIME_MS` (15 minutes), and the job is tried again;
+- stops every call a job of the worker makes once the job has run `JOB_MAX_RUNTIME_MS` (15 minutes), whatever its kind: the run counts as a failed attempt and the job is tried again;
 - tries a call that failed with a passing error again, up to `PROVIDER_MAX_ATTEMPTS` (4) attempts in all, with a random wait around 0.25, 0.5, 1 … seconds, and at least one second after a `429`;
 - never tries a write of content again, because its stream cannot be sent twice;
 - writes each attempt to `operations.provider_call`: the module and operation, the library, what it was about, the result, the duration and, for a failure, a short description and the status of the provider.

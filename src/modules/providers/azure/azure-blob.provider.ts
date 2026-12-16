@@ -13,6 +13,7 @@ import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
+import type { ProviderCall } from "../../../types/providers/provider-calls.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
 
@@ -24,7 +25,9 @@ const SINGLE_PUT_LIMIT = 5000 * 1024 ** 2;
  * another address, an emulator or a sovereign cloud.
  *
  * Uploads and reads use SAS addresses that expire, so no byte goes through the
- * service.
+ * service. When bytes do go through it (an upload through the service, a
+ * stream of a grant), the transfer is under an `IdleWatch`; every other
+ * call is given up after `PROVIDER_TIMEOUT_MS`.
  */
 @Injectable()
 export class AzureBlobProvider extends ObjectStoreProvider {
@@ -55,7 +58,7 @@ export class AzureBlobProvider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     public async verifyLibrary(library: LibraryContext): Promise<void> {
-        const exists = await this.call(library, "get_container", null, (container) => container.exists());
+        const exists = await this.call(library, "get_container", null, (container, abortSignal) => container.exists({ abortSignal }));
 
         if (!exists) throw ProblemError.unprocessable("library_not_found_at_provider", "The container does not exist or the credentials cannot see it.");
     }
@@ -80,28 +83,44 @@ export class AzureBlobProvider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async putObject(library: LibraryContext, key: string, body: Readable | Buffer, _sizeBytes: number | null, mediaType: string): Promise<void> {
-        await this.call(library, "put_object", key, async (container) => {
-            const blob = container.getBlockBlobClient(key);
+        if (Buffer.isBuffer(body)) {
+            await this.call(library, "put_object", key, async (container, abortSignal) => {
+                await container.getBlockBlobClient(key).uploadData(body, { blobHTTPHeaders: { blobContentType: mediaType }, abortSignal });
+            }, { retry: false });
 
-            if (Buffer.isBuffer(body)) await blob.uploadData(body, { blobHTTPHeaders: { blobContentType: mediaType } });
-            else await blob.uploadStream(body, 4 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: mediaType } });
-        }, false);
+            return;
+        }
+
+        const watch = this.calls.idleWatch({ provider: this.name, operation: "put_object" });
+
+        try {
+            await this.call(library, "put_object", key, async (container, abortSignal) => {
+                await container.getBlockBlobClient(key).uploadStream(watch.watch(body, false), 4 * 1024 * 1024, 4, { blobHTTPHeaders: { blobContentType: mediaType }, abortSignal: watch.joined(abortSignal) });
+            }, { retry: false, timeoutMs: null });
+        } finally {
+            watch.stop();
+        }
     }
 
     /** @inheritdoc */
     protected async getObject(library: LibraryContext, key: string): Promise<ObjectContent> {
-        const answer = await this.call(library, "get_object", key, async (container) => {
+        const watch = this.calls.idleWatch({ provider: this.name, operation: "get_object" });
+        const answer = await this.call(library, "get_object", key, async (container, abortSignal) => {
             try {
-                return await container.getBlobClient(key).download();
+                return await container.getBlobClient(key).download(0, undefined, { abortSignal: watch.joined(abortSignal) });
             } catch (error) {
                 if (AzureBlobProvider.isMissing(error)) throw ProblemError.notFound("Content");
 
                 throw error;
             }
+        }, { timeoutMs: null }).catch((error: unknown) => {
+            watch.stop();
+
+            throw error;
         });
 
         return {
-            stream: answer.readableStreamBody instanceof Readable ? answer.readableStreamBody : Readable.from([]),
+            stream: watch.watch(answer.readableStreamBody instanceof Readable ? answer.readableStreamBody : Readable.from([])),
             sizeBytes: answer.contentLength ?? null,
             mediaType: answer.contentType ?? "application/octet-stream",
         };
@@ -109,9 +128,9 @@ export class AzureBlobProvider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async headObject(library: LibraryContext, key: string): Promise<StoredObject | null> {
-        return await this.call(library, "head_object", key, async (container) => {
+        return await this.call(library, "head_object", key, async (container, abortSignal) => {
             try {
-                const properties = await container.getBlobClient(key).getProperties();
+                const properties = await container.getBlobClient(key).getProperties({ abortSignal });
 
                 return { sizeBytes: properties.contentLength ?? null, mediaType: properties.contentType ?? null };
             } catch (error) {
@@ -124,14 +143,14 @@ export class AzureBlobProvider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async deleteObject(library: LibraryContext, key: string): Promise<void> {
-        await this.call(library, "delete_object", key, (container) => container.getBlobClient(key).deleteIfExists());
+        await this.call(library, "delete_object", key, (container, abortSignal) => container.getBlobClient(key).deleteIfExists({ abortSignal }));
     }
 
     /** @inheritdoc */
     protected async listKeys(library: LibraryContext, prefix: string, cursor: string | null, limit: number): Promise<KeyPage> {
-        const page = await this.call(library, "list_objects", null, async (container) => {
+        const page = await this.call(library, "list_objects", null, async (container, abortSignal) => {
             const pages = container
-                .listBlobsFlat({ prefix: prefix || undefined })
+                .listBlobsFlat({ prefix: prefix || undefined, abortSignal })
                 .byPage({ maxPageSize: Math.min(limit, this.maxPageSize), ...(cursor ? { continuationToken: cursor } : {}) });
 
             return (await pages.next()).value as ListBlobsFlatSegmentResponse | undefined;
@@ -172,14 +191,14 @@ export class AzureBlobProvider extends ObjectStoreProvider {
      * @param library - The library.
      * @param operation - What is asked.
      * @param subject - The key the call is about.
-     * @param task - The call.
-     * @param retry - Whether to try again on a passing failure.
+     * @param task - The call, given the container and the signal of the attempt.
+     * @param options - Whether to try again on a passing failure, and the time an attempt may take (null for a transfer under an idle watch).
      * @returns What the call returns.
      */
-    private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (container: ContainerClient) => Promise<T>, retry = true): Promise<T> {
+    private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (container: ContainerClient, abortSignal: AbortSignal | undefined) => Promise<T>, options: Pick<ProviderCall, "retry" | "timeoutMs"> = {}): Promise<T> {
         const container = this.containerOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, retry }, () => task(container));
+        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, ...options }, (signal) => task(container, signal));
     }
 
     /**

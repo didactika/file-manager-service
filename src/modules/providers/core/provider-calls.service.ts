@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../../database/prisma.service";
 import { ProblemError } from "../../../shared/http/problem.error";
 import { Semaphore } from "../../../shared/utils/semaphore";
+import { IdleWatch } from "./idle-watch";
 import { ProviderCallDeadline } from "./provider-call-deadline";
 import { ProviderError } from "./provider.error";
 import type { ProviderCall, ProviderFetchInit } from "../../../types/providers/provider-calls.types";
@@ -24,10 +25,13 @@ const BODILESS_STATUSES = new Set([101, 204, 205, 304]);
  * are written in batches so that logging never slows the call down.
  *
  * No call waits for ever. A call about something (a listing, a state) is
- * aborted after `PROVIDER_TIMEOUT_MS`. A call that moves content, which can
- * rightly last hours, opts out of that limit and is aborted instead when no
- * byte moves either way for `PROVIDER_IDLE_TIMEOUT_MS`, while it sends its body
- * and while its answer is read. Any call made inside a
+ * given up after `PROVIDER_TIMEOUT_MS`: its signal is aborted, and the attempt
+ * fails then even when the client library does not listen to it. A call that
+ * moves content, which can rightly last hours, opts out of that limit and is
+ * aborted instead when no byte moves either way for
+ * `PROVIDER_IDLE_TIMEOUT_MS`, while it sends its body and while its answer is
+ * read: `fetch` watches its own bodies, and the modules built on a client
+ * library watch theirs with an {@link IdleWatch}. Any call made inside a
  * {@link ProviderCallDeadline} is also aborted when that deadline passes.
  */
 @Injectable()
@@ -49,12 +53,13 @@ export class ProviderCallsService implements OnApplicationShutdown {
      * Runs a call to a provider.
      *
      * @param call - What the call is.
-     * @param task - The call itself.
+     * @param task - The call itself, given the signal of its attempt: aborted when the attempt runs out of time or the deadline of its job passes.
      * @returns What the call returns.
      * @throws ProviderError when the call fails and trying again does not help.
      */
-    public async run<T>(call: ProviderCall, task: () => Promise<T>): Promise<T> {
+    public async run<T>(call: ProviderCall, task: (signal: AbortSignal | undefined) => Promise<T>): Promise<T> {
         const attempts = call.retry === false ? 1 : this.config.getOrThrow<number>("PROVIDER_MAX_ATTEMPTS");
+        const timeoutMs = call.timeoutMs === undefined ? this.config.getOrThrow<number>("PROVIDER_TIMEOUT_MS") : call.timeoutMs;
         const limit = this.limitFor(call.provider);
 
         for (let attempt = 1; ; attempt++) {
@@ -63,7 +68,9 @@ export class ProviderCallsService implements OnApplicationShutdown {
             try {
                 ProviderCallDeadline.signal()?.throwIfAborted();
 
-                const result = await limit.run(task);
+                const signals = [timeoutMs ? AbortSignal.timeout(timeoutMs) : null, ProviderCallDeadline.signal()].filter((one): one is AbortSignal => Boolean(one));
+                const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+                const result = await limit.run(async () => await ProviderCallsService.bounded(task(signal), signal));
 
                 this.record(call, "completed", startedAt, attempt);
 
@@ -100,7 +107,7 @@ export class ProviderCallsService implements OnApplicationShutdown {
         const timeoutMs = init.timeoutMs === undefined ? this.config.getOrThrow<number>("PROVIDER_TIMEOUT_MS") : init.timeoutMs;
         const idleMs = timeoutMs === null ? this.config.getOrThrow<number>("PROVIDER_IDLE_TIMEOUT_MS") : null;
 
-        return await this.run(call, async () => {
+        return await this.run({ ...call, timeoutMs: null }, async () => {
             const idle = idleMs === null ? null : ProviderCallsService.idleWatch(idleMs, `${call.provider} ${call.operation}`);
             const signals = [timeoutMs ? AbortSignal.timeout(timeoutMs) : null, idle?.signal, init.signal, ProviderCallDeadline.signal()].filter((one): one is AbortSignal => Boolean(one));
             const body = idle && init.body instanceof ReadableStream ? init.body.pipeThrough(idle.meter()) : init.body;
@@ -121,6 +128,45 @@ export class ProviderCallsService implements OnApplicationShutdown {
             idle?.stop();
 
             throw new ProviderError(call.provider, call.operation, ProviderError.retryableStatus(response.status), new Error(`HTTP ${response.status}: ${text.slice(0, 300)}`), response.status);
+        });
+    }
+
+    /**
+     * A watch over the bytes of a transfer made by a client library, which
+     * aborts it after `PROVIDER_IDLE_TIMEOUT_MS` without one.
+     *
+     * @param call - The call it watches.
+     * @returns The watch, already running.
+     */
+    public idleWatch(call: Pick<ProviderCall, "provider" | "operation">): IdleWatch {
+        return new IdleWatch(this.config.getOrThrow<number>("PROVIDER_IDLE_TIMEOUT_MS"), `${call.provider} ${call.operation}`);
+    }
+
+    /**
+     * The work of an attempt, given up when its signal is aborted, whether or
+     * not the work listens to it.
+     *
+     * @param work - The work, already started.
+     * @param signal - The signal of the attempt.
+     * @returns What the work returns.
+     * @throws The reason of the signal when it is aborted first.
+     */
+    private static async bounded<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
+        if (!signal) return await work;
+
+        return await new Promise<T>((resolve, reject) => {
+            const abort = (): void => reject(signal.reason as Error);
+
+            if (signal.aborted) abort();
+            else signal.addEventListener("abort", abort, { once: true });
+
+            work.then((value) => {
+                signal.removeEventListener("abort", abort);
+                resolve(value);
+            }, (error: unknown) => {
+                signal.removeEventListener("abort", abort);
+                reject(error as Error);
+            });
         });
     }
 

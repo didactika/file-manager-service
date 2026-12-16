@@ -10,6 +10,13 @@ export interface ProviderCall {
     readonly subject?: string | null;
     /** Whether to try again on a retryable failure; false for calls that stream a body. */
     readonly retry?: boolean;
+    /**
+     * Give up on an attempt after this long, whether or not the client library
+     * listens to the signal it is given; `PROVIDER_TIMEOUT_MS` when omitted. Null for a
+     * call that moves content, which can rightly last hours and is bounded by an
+     * idle watch of its bytes instead.
+     */
+    readonly timeoutMs?: number | null;
 }
 
 /** Options of an HTTP call to a provider. */

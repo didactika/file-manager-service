@@ -8,6 +8,7 @@ import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
+import type { ProviderCall } from "../../../types/providers/provider-calls.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
 
@@ -17,6 +18,9 @@ import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerm
  * module at another address, an emulator for example.
  *
  * Uploads and reads use V4 signed addresses, so no byte goes through the service.
+ * When bytes do go through it (an upload through the service, a stream of a
+ * grant), the transfer is under an `IdleWatch`; every other call is given
+ * up after `PROVIDER_TIMEOUT_MS`, which the client library cannot be told.
  *
  * `emulator: true` is for local emulators only: the client then never asks
  * Google for an access token, and still signs addresses with the key.
@@ -73,17 +77,23 @@ export class GcsProvider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async putObject(library: LibraryContext, key: string, body: Readable | Buffer, _sizeBytes: number | null, mediaType: string): Promise<void> {
-        await this.call(library, "put_object", key, async (bucket) => {
-            const file = bucket.file(key);
+        if (Buffer.isBuffer(body)) {
+            await this.call(library, "put_object", key, async (bucket) => {
+                await bucket.file(key).save(body, { contentType: mediaType, resumable: false });
+            }, { retry: false });
 
-            if (Buffer.isBuffer(body)) {
-                await file.save(body, { contentType: mediaType, resumable: false });
+            return;
+        }
 
-                return;
-            }
+        const watch = this.calls.idleWatch({ provider: this.name, operation: "put_object" });
 
-            await pipeline(body, file.createWriteStream({ contentType: mediaType, resumable: false }));
-        }, false);
+        try {
+            await this.call(library, "put_object", key, async (bucket, signal) => {
+                await pipeline(watch.watch(body, false), bucket.file(key).createWriteStream({ contentType: mediaType, resumable: false }), { signal: watch.joined(signal) });
+            }, { retry: false, timeoutMs: null });
+        } finally {
+            watch.stop();
+        }
     }
 
     /** @inheritdoc */
@@ -92,7 +102,9 @@ export class GcsProvider extends ObjectStoreProvider {
 
         if (!stored) throw ProblemError.notFound("Content");
 
-        return { stream: this.bucketOf(library).file(key).createReadStream(), sizeBytes: stored.sizeBytes, mediaType: stored.mediaType ?? "application/octet-stream" };
+        const watch = this.calls.idleWatch({ provider: this.name, operation: "get_object" });
+
+        return { stream: watch.watch(this.bucketOf(library).file(key).createReadStream()), sizeBytes: stored.sizeBytes, mediaType: stored.mediaType ?? "application/octet-stream" };
     }
 
     /** @inheritdoc */
@@ -137,14 +149,14 @@ export class GcsProvider extends ObjectStoreProvider {
      * @param library - The library.
      * @param operation - What is asked.
      * @param subject - The key the call is about.
-     * @param task - The call.
-     * @param retry - Whether to try again on a passing failure.
+     * @param task - The call, given the bucket and the signal of the attempt.
+     * @param options - Whether to try again on a passing failure, and the time an attempt may take (null for a transfer under an idle watch).
      * @returns What the call returns.
      */
-    private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (bucket: Bucket) => Promise<T>, retry = true): Promise<T> {
+    private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (bucket: Bucket, signal: AbortSignal | undefined) => Promise<T>, options: Pick<ProviderCall, "retry" | "timeoutMs"> = {}): Promise<T> {
         const bucket = this.bucketOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, retry }, () => task(bucket));
+        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, ...options }, (signal) => task(bucket, signal));
     }
 
     /**

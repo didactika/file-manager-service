@@ -23,7 +23,7 @@ Analysis: [README](../../../analysis/use-cases/keepAttachments/README.md)
 | `AttachmentsService.list`, `get`, `content`, `put`, `batch`, `delete` | service | `src/modules/attachments/attachments.service.ts` |
 | `AttachmentsService.write`, `conditionHolds` | service | `src/modules/attachments/attachments.service.ts` |
 | `StorageProvider.putAttachment`, `readAttachment`, `removeAttachment` | provider module | `src/modules/providers/core/storage-provider.ts` |
-| `AttachmentWriteSchema`, `AttachmentBatchSchema`, `AttachmentName` | schema | `src/types/api/api.schemas.ts` |
+| `AttachmentWriteSchema`, `AttachmentBatchSchema`, `AttachmentName` | schema | `src/shared/http/api.schemas.ts` |
 
 ## Sequence
 

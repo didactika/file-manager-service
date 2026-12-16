@@ -27,7 +27,7 @@ Analysis: [README](../../../analysis/use-cases/orderReadGrant/README.md)
 | `OrderAnswers.uuidOf`, `answered`, `answer` | service | `src/modules/orders/order-answers.ts` |
 | `OrderIdentity.of` | identity | `src/modules/orders/order-identity.ts` |
 | `FieldSealer.seal` | message security | `src/modules/events/security/field-sealer.ts` |
-| `IssueReadGrantOrderSchema` | schema | `src/types/orders/order.schemas.ts` |
+| `IssueReadGrantOrderSchema` | schema | `src/modules/orders/order.schemas.ts` |
 
 ## Sequence
 

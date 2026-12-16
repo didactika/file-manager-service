@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from "@nestjs/common";
-import { GrantCreateSchema } from "../../types/api/api.schemas";
+import { GrantCreateSchema } from "../../shared/http/api.schemas";
 import { CurrentIdentity, PublicRoute, RequireScope } from "../auth/auth.decorators";
 import { GrantStreamWatch } from "./grant-stream-watch";
 import { GrantsService } from "./grants.service";

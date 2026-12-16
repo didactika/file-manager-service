@@ -28,7 +28,7 @@ Analysis: [README](../../../analysis/use-cases/uploadFile/README.md)
 | `MultipartReader` | stream parser | `src/shared/http/multipart-reader.ts` |
 | `UploadVerificationRunner` | job runner | `src/modules/worker/runners/upload-verification.runner.ts` |
 | `FileStateService.apply`, `availableEvent` | service | `src/modules/files/file-state.service.ts` |
-| `FileCreateSchema`, `FileUploadFormSchema` | schema | `src/types/api/api.schemas.ts` |
+| `FileCreateSchema`, `FileUploadFormSchema` | schema | `src/shared/http/api.schemas.ts` |
 
 ## Sequence
 

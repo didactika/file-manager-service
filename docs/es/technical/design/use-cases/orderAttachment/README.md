@@ -24,7 +24,7 @@ Análisis: [README](../../../analysis/use-cases/orderAttachment/README.md)
 | `AttachmentReplacePolicy.decide` | regla | `src/modules/attachments/attachment-replace-policy.ts` |
 | `AttachmentsService.current`, `storeForOrder` | servicio | `src/modules/attachments/attachments.service.ts` |
 | `OrderAnswers` | servicio | `src/modules/orders/order-answers.ts` |
-| `StoreAttachmentOrderSchema`, `StoreAttachmentAddressSchema` | esquema | `src/types/orders/order.schemas.ts` |
+| `StoreAttachmentOrderSchema`, `StoreAttachmentAddressSchema` | esquema | `src/modules/orders/order.schemas.ts` |
 
 ## Secuencia
 

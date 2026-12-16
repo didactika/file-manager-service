@@ -26,7 +26,7 @@ Análisis: [README](../../../analysis/use-cases/manageFiles/README.md)
 | `BatchRunner` | ejecutor de trabajos | `src/modules/worker/runners/batch.runner.ts` |
 | `FileStateService.forget`, `mark` | servicio | `src/modules/files/file-state.service.ts` |
 | `CursorUtils` | utilidad | `src/shared/utils/cursor.utils.ts` |
-| `FileListQuerySchema`, `FileUpdateSchema`, `BatchGetSchema`, `BatchUpdateSchema`, `BatchDeleteSchema` | esquema | `src/types/api/api.schemas.ts` |
+| `FileListQuerySchema`, `FileUpdateSchema`, `BatchGetSchema`, `BatchUpdateSchema`, `BatchDeleteSchema` | esquema | `src/shared/http/api.schemas.ts` |
 
 ## Secuencia
 

@@ -15,7 +15,7 @@ import { SecretStore } from "../secrets/secret-store.service";
 import { TasksService } from "../tasks/tasks.service";
 import LibraryNames from "./library-names";
 import { LibraryResolver } from "./library.resolver";
-import type { CredentialsWriteSchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
+import type { CredentialsWriteSchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../shared/http/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { LibraryName, LibraryWithCredentials, NewLibrary } from "../../types/libraries/libraries.types";
 

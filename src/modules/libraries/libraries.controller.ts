@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Req } from "@nestjs/common";
 import { HalPages } from "../../shared/http/hal-pages";
-import { CredentialsWriteSchema, LibraryListQuerySchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../types/api/api.schemas";
+import { CredentialsWriteSchema, LibraryListQuerySchema, LibraryRegistrationSchema, LibraryUpdateSchema } from "../../shared/http/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import { LibrariesService } from "./libraries.service";
 import { RouteLibrary } from "./library.decorators";

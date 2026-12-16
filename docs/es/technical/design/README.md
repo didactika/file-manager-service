@@ -31,6 +31,8 @@ El código se organiza por funcionalidad, una carpeta por módulo bajo `src/modu
 - **Trabajo en segundo plano**: `queue` (la cola de trabajos en PostgreSQL) y `worker` (los ejecutores de cada tipo de trabajo).
 - **Operación**: `operations` (cola, métricas y salud), `secrets` (cifrado de credenciales) y `extensions` (módulos de la API añadidos por configuración).
 
+Cada `interface` y `type` vive en un fichero de declaraciones `src/types/<funcionalidad>/<nombre>.types.d.ts` (tests: `tests/support/types/`); los valores de ejecución, como los esquemas zod y las constantes, se quedan en su módulo y los tipos los referencian con `import type`.
+
 Tres elecciones dan forma al diseño. Primero, **cada cambio escribe su evento en su propia transacción**, mediante el buzón de salida, de modo que un evento se publica si y solo si su cambio se guardó, y un intermediario caído retrasa los eventos sin perderlos. Segundo, **el trabajo en segundo plano vive en una tabla de la misma base de datos**, que se toma con `FOR UPDATE SKIP LOCKED`, de modo que un trabajo se pone en la cola en la transacción del cambio que lo necesita y no hace falta otro almacén. Tercero, **el proveedor es la fuente de verdad del contenido**: el servicio guarda registros y lee el estado en el proveedor cada vez que un aviso, una subida o una sincronización dicen que algo cambió.
 
 ## Clases de diseño

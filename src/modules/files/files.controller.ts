@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res } from "@nestjs/common";
 import { HalPages } from "../../shared/http/hal-pages";
-import { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema, IncludeQuerySchema } from "../../types/api/api.schemas";
+import { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema, IncludeQuerySchema } from "../../shared/http/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import LibraryNames from "../libraries/library-names";
 import { RouteLibrary } from "../libraries/library.decorators";

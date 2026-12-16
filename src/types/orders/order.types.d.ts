@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { IssueReadGrantOrderSchema, OrderAttachmentSchema, ReadAttachmentOrderSchema, ReplacePolicySchema, RevokeReadGrantOrderSchema, StoreAttachmentOrderSchema } from "./order.schemas";
+import type { IssueReadGrantOrderSchema, OrderAttachmentSchema, ReadAttachmentOrderSchema, ReplacePolicySchema, RevokeReadGrantOrderSchema, StoreAttachmentOrderSchema } from "../../modules/orders/order.schemas";
 import type { OrderRequestBody } from "../events/event.types";
 
 /** The order `issue_read_grant`, as validated. */

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { AttachmentName, AttachmentWriteSchema, LanguageTag } from "../api/api.schemas";
-import type { NamedAttachment } from "../attachments/attachments.types";
+import { AttachmentName, AttachmentWriteSchema, LanguageTag } from "../../shared/http/api.schemas";
+import type { NamedAttachment } from "../../types/attachments/attachments.types";
 
 /** The envelope every message carries. */
 const EnvelopeSchema = z.object({

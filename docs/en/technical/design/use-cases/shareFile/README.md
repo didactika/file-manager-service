@@ -23,7 +23,7 @@ Analysis: [README](../../../analysis/use-cases/shareFile/README.md)
 | `GrantsService.create`, `renditionsOf`, `issue`, `revoke` | service | `src/modules/grants/grants.service.ts` |
 | `StorageProvider.renditions` | provider module | `src/modules/providers/core/storage-provider.ts` |
 | `HashUtils.token`, `sha256` | utility | `src/shared/utils/hash.utils.ts` |
-| `GrantCreateSchema` | schema | `src/types/api/api.schemas.ts` |
+| `GrantCreateSchema` | schema | `src/shared/http/api.schemas.ts` |
 
 ## Sequence
 

@@ -14,7 +14,7 @@ import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 import { FilesService } from "../files/files.service";
 import { LibraryResolver } from "../libraries/library.resolver";
 import { OrderAnswers } from "../orders/order-answers";
-import type { AttachmentBatchSchema, AttachmentWriteSchema } from "../../types/api/api.schemas";
+import type { AttachmentBatchSchema, AttachmentWriteSchema } from "../../shared/http/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { OutboxEntry } from "../../types/events/event.types";
 import type { WriteConditions } from "../../types/attachments/attachments.types";

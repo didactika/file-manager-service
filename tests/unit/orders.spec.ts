@@ -6,7 +6,7 @@ import AttachmentReplacePolicy from "../../src/modules/attachments/attachment-re
 import RenditionChoice from "../../src/modules/grants/rendition-choice";
 import { OrderAnswers } from "../../src/modules/orders/order-answers";
 import OrderIdentity from "../../src/modules/orders/order-identity";
-import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../src/modules/orders/order.schemas";
 
 const ORDER = "3f9a6c1e-2b7d-4e8a-9c05-1d2e3f4a5b6c";
 

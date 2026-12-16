@@ -26,7 +26,7 @@ import { FileNameSearch } from "./file-name-search";
 import { FileStateService } from "./file-state.service";
 import { ProviderCleanup } from "./provider-cleanup";
 import { RenditionsCache } from "./renditions-cache";
-import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../types/api/api.schemas";
+import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../shared/http/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewObject, Rendition, ReservedObject, UploadGrant } from "../../types/providers/provider.types";
 import type { PageSlice } from "../../types/http/hal.types";

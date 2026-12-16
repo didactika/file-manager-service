@@ -8,7 +8,7 @@ import ResilientMqLoggingAdapter from "../events/resilient-mq-logging.adapter";
 import { MessageGuard } from "../events/security/message-guard";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { OrderAnswers } from "./order-answers";
-import { IssueReadGrantOrderSchema, OrderAddressSchema, OrderOriginSchema, ReadAttachmentOrderSchema, REVOKE_MAX_GRANTS, RevokeReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, OrderAddressSchema, OrderOriginSchema, ReadAttachmentOrderSchema, REVOKE_MAX_GRANTS, RevokeReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "./order.schemas";
 import type { FileManagerEvent } from "../../types/events/event.types";
 import type { IssueReadGrantOrder, OrderName, ReadAttachmentOrder, RevokeReadGrantOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
 import type { OrderJobDetails, OrderOriginDetails } from "../../types/queue/process-details.types";

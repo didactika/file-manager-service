@@ -11,7 +11,8 @@
  *   BENCH_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/file_manager_bench \
  *   BENCH_FILES=50000 node tools/bench-database.mjs
  *
- * BENCH_RUNS (default 5) is how many times each statement is timed; the median
+ * Every statement runs without the JIT compiler, as the service runs them;
+ * BENCH_JIT=on times them with it. BENCH_RUNS (default 5) is how many times each statement is timed; the median
  * is printed. BENCH_SEED=false times the statements on what is already there,
  * BENCH_ONLY=<regular expression> times only the statements it matches and
  * BENCH_PLANS=true prints each plan.
@@ -27,7 +28,7 @@ if (!/bench/.test(new URL(url || "postgresql://x/none").pathname)) {
     process.exit(1);
 }
 
-const client = new pg.Client({ connectionString: url });
+const client = new pg.Client({ connectionString: url, ...(process.env.BENCH_JIT === "on" ? {} : { options: "-c jit=off" }) });
 
 await client.connect();
 
@@ -115,10 +116,16 @@ const statements = {
     "sync: stamp a page with its generation": `UPDATE "file_manager"."file" SET "sync_generation" = gen_random_uuid(), "synced_at" = now() WHERE "library_id" = 1 AND "provider_ref" = ANY(${refs})`,
     "sync: renew the renditions of a page": `UPDATE "file_manager"."file" SET "renditions_at" = now() WHERE "library_id" = 1 AND "provider_ref" = ANY(${refs}) AND "status" = 'available'`,
     "sync: files not listed": "SELECT COUNT(*) FROM \"file_manager\".\"file\" WHERE \"library_id\" = 1 AND \"status\" <> 'pending_upload' AND (\"sync_generation\" IS NULL OR \"sync_generation\" <> '00000000-0000-0000-0000-000000000001')",
-    "queue: claim every kind": `WITH "candidates" AS MATERIALIZED (SELECT "picked"."id" FROM unnest('{ISSUE_READ_GRANT,STORE_ATTACHMENT,READ_ATTACHMENT,LIBRARY_SYNC_PAGE}'::"operations"."ProcessType"[], '{8,8,8,2}'::int[]) AS "kind"("type", "room")
+    "queue: claim every kind, joined to the picked set (before)": `WITH "candidates" AS MATERIALIZED (SELECT "picked"."id" FROM unnest('{ISSUE_READ_GRANT,STORE_ATTACHMENT,READ_ATTACHMENT,LIBRARY_SYNC_PAGE}'::"operations"."ProcessType"[], '{8,8,8,2}'::int[]) AS "kind"("type", "room")
         CROSS JOIN LATERAL (SELECT c."id" FROM "operations"."process_queue" c WHERE c."type" = "kind"."type" AND c."status" IN ('PENDING','RETRYING') AND c."available_at" <= NOW()
         ORDER BY c."priority", c."available_at", c."id" LIMIT "kind"."room" FOR UPDATE SKIP LOCKED) AS "picked")
         UPDATE "operations"."process_queue" SET "status" = 'PROCESSING', "locked_by" = 'bench', "locked_at" = NOW() FROM "candidates" WHERE "process_queue"."id" = "candidates"."id"`,
+    "queue: claim every kind, by an array of ids": `WITH "candidates" AS MATERIALIZED (SELECT "picked"."id" FROM unnest('{ISSUE_READ_GRANT,STORE_ATTACHMENT,READ_ATTACHMENT,LIBRARY_SYNC_PAGE}'::"operations"."ProcessType"[], '{8,8,8,2}'::int[]) AS "kind"("type", "room")
+        CROSS JOIN LATERAL (SELECT c."id" FROM "operations"."process_queue" c WHERE c."type" = "kind"."type" AND c."status" IN ('PENDING','RETRYING') AND c."available_at" <= NOW()
+        ORDER BY c."priority", c."available_at", c."id" LIMIT "kind"."room" FOR UPDATE SKIP LOCKED) AS "picked")
+        UPDATE "operations"."process_queue" SET "status" = 'PROCESSING', "locked_by" = 'bench', "locked_at" = NOW() WHERE "process_queue"."id" = ANY(ARRAY(SELECT "id" FROM "candidates"))`,
+    "operations: queue by type and status, whole table (before)": "SELECT \"type\", \"status\", COUNT(*), MIN(\"available_at\") FROM \"operations\".\"process_queue\" GROUP BY \"type\", \"status\"",
+    "operations: queue by type and status, open jobs only": "SELECT \"type\", \"status\", COUNT(*), MIN(\"available_at\") FROM \"operations\".\"process_queue\" WHERE \"status\" IN ('PENDING', 'PROCESSING', 'RETRYING', 'FAILED') GROUP BY \"type\", \"status\"",
     "outbox: claim a batch": `WITH "picked" AS MATERIALIZED (SELECT "id" FROM "resilientmq"."outbox_events" WHERE "namespace" = 'file-manager' AND (("status" IN ('PENDING_PUBLICATION','PUBLICATION_ERROR') AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= now()))
         OR ("status" = 'PUBLISHING' AND ("leaseExpiresAt" IS NULL OR "leaseExpiresAt" <= now()))) ORDER BY "nextAttemptAt" ASC NULLS LAST, "createdAt" ASC, "id" ASC LIMIT 100 FOR UPDATE SKIP LOCKED)
         UPDATE "resilientmq"."outbox_events" e SET "status" = 'PUBLISHING', "fencingToken" = 'bench' FROM "picked" WHERE e."id" = "picked"."id"`,

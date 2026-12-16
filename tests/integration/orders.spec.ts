@@ -206,7 +206,7 @@ describe("the orders", () => {
         expect(grant.url.startsWith("http://files.test/v1/content/")).toBe(true);
     });
 
-    it("refuses a grant with the reason: no audio, a file that is not there, content that has not arrived", async () => {
+    it("refuses a grant with the reason: no audio, a file that is not there, a rendition it does not have; waits for content that has not arrived", async () => {
         const notes = await file("notes.pdf", "application/pdf", "the notes");
         const pending = await file("pending.mp4", "video/mp4");
         const missing = randomUUID();
@@ -216,16 +216,37 @@ describe("the orders", () => {
         send("issue_read_grant", { ...envelope(pending), rendition: "original" });
         send("issue_read_grant", { ...envelope(notes), rendition: "720p" });
         await done(4);
-        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
 
-        const refused = await answers("read_grant_refused");
-        const byFile = (uuid: string) => refused.filter((one) => (one.file as { uuid: string }).uuid === uuid).map((one) => one.failure);
+        const outcomes = await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+        const refused = async () => await answers("read_grant_refused");
+        const byFile = async (uuid: string) => (await refused()).filter((one) => (one.file as { uuid: string }).uuid === uuid).map((one) => one.failure);
 
-        expect(byFile(notes)).toEqual(expect.arrayContaining([expect.objectContaining({ reason_code: "no_audio", retryable: false }), expect.objectContaining({ reason_code: "rendition_not_found", retryable: false })]));
-        expect(byFile(missing)).toEqual([expect.objectContaining({ reason_code: "file_not_found", retryable: false })]);
-        expect(byFile(pending)).toEqual([expect.objectContaining({ reason_code: "file_not_available", retryable: true })]);
+        expect(await byFile(notes)).toEqual(expect.arrayContaining([expect.objectContaining({ reason_code: "no_audio", retryable: false }), expect.objectContaining({ reason_code: "rendition_not_found", retryable: false })]));
+        expect(await byFile(missing)).toEqual([expect.objectContaining({ reason_code: "file_not_found", retryable: false })]);
+        expect(await byFile(pending)).toEqual([]);
+        expect(outcomes.filter((one) => one.result === "notYet")).toEqual([expect.objectContaining({ reason: "the file is pending_upload", retryAfterMs: 30_000 })]);
         expect(await answers("read_grant_issued")).toHaveLength(0);
         expect(await app.get(PrismaService).accessGrant.count()).toBe(0);
+
+        await app.get(PrismaService).file.update({ where: { uuid: pending }, data: { status: "failed", failureReason: "provider_processing_failed" } });
+        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+
+        expect(await byFile(pending)).toEqual([expect.objectContaining({ reason_code: "file_not_available", retryable: false })]);
+    });
+
+    it("issues the grant of a file whose content arrives while its order waits", async () => {
+        const created = await request("POST", "/v1/libraries/local/media/files", { name: "later.mp4", media_type: "video/mp4" });
+        const uuid = (created.file as { uuid: string }).uuid;
+
+        send("issue_read_grant", { ...envelope(uuid), rendition: "original" });
+        await done(1);
+        expect(await drainQueue(app, [ProcessType.ISSUE_READ_GRANT])).toEqual([expect.objectContaining({ result: "notYet" })]);
+        expect(await answers("read_grant_refused")).toHaveLength(0);
+
+        await request("PUT", new URL((created.upload as { url: string }).url).pathname, Buffer.from("arrived"), { "content-type": "video/mp4" });
+
+        expect(await drainQueue(app, [ProcessType.ISSUE_READ_GRANT])).toEqual([expect.objectContaining({ result: "succeeded", reason: "granted original" })]);
+        expect(await answers("read_grant_issued")).toEqual([expect.objectContaining({ file: { uuid } })]);
     });
 
     it("keeps a caption a person wrote and replaces a generated one, as generated_only says", async () => {
@@ -272,7 +293,7 @@ describe("the orders", () => {
         await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
 
         expect(await answers("attachment_stored")).toEqual([expect.objectContaining({ requester: "captioning", attachment: expect.objectContaining({ key: "caption-en" }) })]);
-        expect((await answers("attachment_refused")).map((one) => (one.failure as { reason_code: string }).reason_code).sort()).toEqual(["exists", "invalid_attachment"]);
+        expect((await answers("attachment_refused")).map((one) => (one.failure as { reason_code: string }).reason_code).sort()).toEqual(["exists", "invalid_attachment", "invalid_order"]);
         expect(await app.get(PrismaService).processQueue.count({ where: { type: ProcessType.STORE_ATTACHMENT } })).toBe(2);
         expect((await channel.checkQueue(`${queue}-dead-letter-queue`)).messageCount).toBe(0);
     });
@@ -325,7 +346,7 @@ describe("the orders", () => {
             request: byLanguage.request,
             requester: "captioning",
             file: { uuid },
-            attachment: { kind: "caption", key: "es", label: "Caption es", language: "es", origin: "manual", sha256: expect.stringMatching(/^[0-9a-f]{64}$/), media_type: "text/vtt", size_bytes: Buffer.byteLength(written) },
+            attachment: { kind: "caption", key: "es", label: "Caption es", language: "es", origin: "manual", content_state: "known", sha256: expect.stringMatching(/^[0-9a-f]{64}$/), media_type: "text/vtt", size_bytes: Buffer.byteLength(written) },
             content: written,
         });
         expect(await answerTo("attachment_read", byKey)).toMatchObject({ attachment: { kind: "caption", key: "en-auto", language: "en", origin: "generated" }, content: expect.stringContaining("Welcome.") });
@@ -337,6 +358,7 @@ describe("the orders", () => {
         expect(await answers("attachment_read_refused")).toHaveLength(0);
 
         await app.get(AuditService).flush();
+        await until(async () => (await prisma.auditLog.count({ where: { action: "read_attachment", targetUuid: uuid } })) >= 2);
 
         const audited = await prisma.auditLog.findMany({ where: { action: "read_attachment", targetUuid: uuid } });
 
@@ -489,7 +511,7 @@ describe("the orders", () => {
         }
     });
 
-    it("ignores a read_attachment that names no attachment, or names it both by its key and by its language", async () => {
+    it("refuses a read_attachment that names no attachment, or names it both by its key and by its language, with invalid_order", async () => {
         const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
 
         await caption(uuid, "es", "es", "manual", "WEBVTT\n\nwritten by a person\n");
@@ -509,7 +531,8 @@ describe("the orders", () => {
         await drainQueue(app, [ProcessType.READ_ATTACHMENT]);
 
         expect(await answers("attachment_read")).toEqual([expect.objectContaining({ request: valid.request })]);
-        expect(await answers("attachment_read_refused")).toHaveLength(0);
+        expect((await answers("attachment_read_refused")).map((one) => (one.failure as { reason_code: string }).reason_code)).toEqual(["invalid_order", "invalid_order", "invalid_order", "invalid_order", "invalid_order"]);
+        expect((await answers("attachment_read_refused")).find((one) => !(one.attachment as { kind: string }).kind)).toMatchObject({ attachment: { kind: "", key: "es" }, file: { uuid } });
         expect((await channel.checkQueue(`${queue}-dead-letter-queue`)).messageCount).toBe(0);
     });
 });

@@ -45,6 +45,13 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
     }
 
     /** @inheritdoc */
+    public override capabilitiesOf(settings: Readonly<Record<string, unknown>>, credentialNames: ReadonlySet<string>): ReadonlySet<Capability> {
+        if (credentialNames.has("token_key") && typeof settings.pull_zone_url === "string") return this.capabilities;
+
+        return new Set([...this.capabilities].filter((capability) => capability !== "signed_urls"));
+    }
+
+    /** @inheritdoc */
     public async verifyLibrary(library: LibraryContext): Promise<void> {
         await this.request(library, "list_objects", null, "", { method: "GET" });
     }
@@ -137,7 +144,9 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
     }
 
     /**
-     * An HTTP call to the storage API with the password of the zone.
+     * An HTTP call to the storage API with the password of the zone. It asks
+     * for the identity encoding: a compressed answer announces its compressed
+     * size, which would be taken for the size of the file.
      *
      * @param library - The library.
      * @param operation - What is asked.
@@ -154,8 +163,6 @@ export class BunnyStorageProvider extends ObjectStoreProvider {
 
         return await this.calls.fetch({ provider: this.name, operation, library: library.externalId, subject, retry }, url, {
             ...init,
-            // Identity encoding: a compressed answer announces its compressed size,
-            // which would be taken for the size of the file.
             headers: { "accept-encoding": "identity", ...(init.headers as Record<string, string> | undefined), accesskey: library.credentials.password ?? "", accept: "application/json" },
         });
     }

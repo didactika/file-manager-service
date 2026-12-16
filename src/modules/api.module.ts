@@ -9,6 +9,7 @@ import { AuthModule } from "./auth/auth.module";
 import { DomainModule } from "./domain.module";
 import { FilesController } from "./files/files.controller";
 import { FoldersController } from "./folders/folders.controller";
+import { GrantStreamWatch } from "./grants/grant-stream-watch";
 import { GrantsController } from "./grants/grants.controller";
 import { LibrariesController } from "./libraries/libraries.controller";
 import { OperationsController } from "./operations/operations.controller";
@@ -20,7 +21,9 @@ import { HalPages } from "../shared/http/hal-pages";
 import { TasksController } from "./tasks/tasks.controller";
 import { FormUploadController } from "./uploads/form-upload.controller";
 import { UploadsController } from "./uploads/uploads.controller";
+import { NoticeLimiter } from "./webhooks/notice-limiter";
 import { WebhooksController } from "./webhooks/webhooks.controller";
+import { WebhooksService } from "./webhooks/webhooks.service";
 import { ProblemFilter } from "../shared/http/problem.filter";
 
 /**
@@ -63,6 +66,9 @@ import { ProblemFilter } from "../shared/http/problem.filter";
         OperationsService,
         ContractDocuments,
         FormUploadService,
+        GrantStreamWatch,
+        NoticeLimiter,
+        WebhooksService,
         HalPages,
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_FILTER, inject: [ConfigService], useFactory: (config: ConfigService) => new ProblemFilter(config.getOrThrow<string>("PUBLIC_BASE_URL")) },

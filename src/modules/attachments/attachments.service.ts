@@ -1,16 +1,19 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import type { Attachment } from "@prisma/client";
 import type { z } from "zod";
 import { PrismaService } from "../../database/prisma.service";
-import { runTransaction } from "../../database/transaction-context";
+import { activeClient, runTransaction } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
 import HashUtils from "../../shared/utils/hash.utils";
 import { AuditService } from "../audit/audit.service";
 import { EventOutbox } from "../events/event-outbox";
 import FileMapper from "../files/file.mapper";
 import type { FileWithLibrary } from "../../types/files/files.types";
+import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 import { FilesService } from "../files/files.service";
 import { LibraryResolver } from "../libraries/library.resolver";
+import { OrderAnswers } from "../orders/order-answers";
 import type { AttachmentBatchSchema, AttachmentWriteSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { OutboxEntry } from "../../types/events/event.types";
@@ -27,10 +30,22 @@ export const ATTACHMENT_MAX_BYTES = 5 * 1024 * 1024;
  * A write can be conditional, so that nobody overwrites without meaning to: with
  * `If-None-Match: *` only if it does not exist, with `If-Match` only if it has not
  * changed since it was read.
+ *
+ * Every write and removal of the attachments of a file holds the row of the
+ * file locked (`SELECT ... FOR UPDATE`) from the check of its conditions until
+ * its sheets are saved, with the content written at the provider in between:
+ * two writers cannot both pass a condition that only one of them should. A
+ * batch is all or nothing as the service tells it: when the provider fails
+ * half way, the attachments it had just created are removed again, those it
+ * had overwritten are left with an `unknown` content (their fingerprint no
+ * longer holds) and no sheet is changed otherwise.
  */
 @Injectable()
 export class AttachmentsService {
+    private readonly logger = new Logger(AttachmentsService.name);
+
     public constructor(
+        private readonly config: ConfigService,
         private readonly prisma: PrismaService,
         private readonly files: FilesService,
         private readonly resolver: LibraryResolver,
@@ -105,7 +120,9 @@ export class AttachmentsService {
     }
 
     /**
-     * The content of an attachment of a file, read from the provider.
+     * The content of an attachment of a file, read from the provider. Reading
+     * the content of an attachment whose content was unknown makes it known:
+     * its fingerprint and size are kept, unless it changed meanwhile.
      *
      * @param file - The file.
      * @param attachment - Its attachment.
@@ -113,8 +130,16 @@ export class AttachmentsService {
      */
     public async read(file: FileWithLibrary, attachment: Attachment): Promise<Buffer> {
         const library = await this.resolver.openRow(file.library);
+        const content = await library.provider.readAttachment(library.context, file.providerRef, attachment.providerRef);
 
-        return await library.provider.readAttachment(library.context, file.providerRef, attachment.providerRef);
+        if (attachment.contentState === "unknown") {
+            await this.prisma.attachment.updateMany({
+                where: { id: attachment.id, contentState: "unknown", updatedAt: attachment.updatedAt },
+                data: { contentState: "known", sha256: HashUtils.sha256(content), sizeBytes: content.length },
+            });
+        }
+
+        return content;
     }
 
     /**
@@ -177,8 +202,9 @@ export class AttachmentsService {
 
     /**
      * Stores several attachments of one file with one write per item at the
-     * provider and one transaction here. An item whose condition fails is not
-     * written and is reported as `precondition_failed`; the others are stored.
+     * provider and one transaction here. An item whose condition fails, judged
+     * under the lock of the file, is not written and is reported as
+     * `precondition_failed`; the others are stored.
      *
      * @param identity - The caller.
      * @param uuid - The file.
@@ -197,10 +223,7 @@ export class AttachmentsService {
             keys.add(id);
         }
 
-        const current = await this.prisma.attachment.findMany({ where: { fileId: file.id, OR: body.items.map((item) => ({ kind: item.kind, key: item.key })) } });
-        const byId = new Map(current.map((row) => [`${row.kind}/${row.key}`, row]));
-        const passes = body.items.filter((item) => AttachmentsService.conditionHolds(byId.get(`${item.kind}/${item.key}`), item.if_match, item.if_none_match));
-        const stored = await this.write(file, passes, false);
+        const stored = await this.write(file, body.items, false);
         const byStored = new Map(stored.map((one) => [`${one.attachment.kind}/${one.attachment.key}`, one.attachment]));
 
         this.audit.record({ subject: identity.subject, action: "put_attachments", target: "attachments", targetUuid: uuid, result: "ok" });
@@ -227,18 +250,20 @@ export class AttachmentsService {
      */
     public async delete(identity: Identity, uuid: string, kind: string, key: string, ifMatch?: string): Promise<void> {
         const file = await this.files.find(identity, uuid);
-        const row = await this.prisma.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
-
-        if (!row) throw ProblemError.notFound("Attachment");
-        if (!AttachmentsService.conditionHolds(row, ifMatch, undefined)) throw ProblemError.preconditionFailed(`${kind}/${key} does not meet the condition of the request.`);
-
         const library = await this.resolver.openRow(file.library);
 
-        await library.provider.removeAttachment(library.context, file.providerRef, row.providerRef);
         await runTransaction(async (tx) => {
+            await AttachmentsService.lock(file.id);
+
+            const row = await tx.attachment.findUnique({ where: { fileId_kind_key: { fileId: file.id, kind, key } } });
+
+            if (!row) throw ProblemError.notFound("Attachment");
+            if (!AttachmentsService.conditionHolds(row, ifMatch, undefined)) throw ProblemError.preconditionFailed(`${kind}/${key} does not meet the condition of the request.`);
+
+            await library.provider.removeAttachment(library.context, file.providerRef, row.providerRef);
             await tx.attachment.delete({ where: { id: row.id } });
             await this.outbox.record([{ name: "attachment_removed", body: { file: FileMapper.reference(file), attachment: FileMapper.attachmentReference(row) } }]);
-        });
+        }, this.lockedFor(1));
 
         this.audit.record({ subject: identity.subject, action: "delete_attachment", target: `${kind}/${key}`, targetUuid: uuid, result: "ok" });
     }
@@ -259,58 +284,74 @@ export class AttachmentsService {
     }
 
     /**
-     * Checks the conditions of every item, writes the contents at the provider and
-     * saves the sheets with their facts in one transaction.
+     * Writes attachments under the lock of their file: checks the conditions
+     * of every item against the sheets stored now, writes the contents of
+     * those that pass at the provider and saves their sheets with their facts.
+     * With `strict`, one condition that fails refuses the whole write with 412;
+     * otherwise the items whose condition fails are left out.
      *
      * @param file - The file.
      * @param items - The attachments.
-     * @param checked - Whether the conditions are enforced.
+     * @param strict - Whether a failed condition refuses everything.
      * @param receipt - The order the write answers, when it answers one.
-     * @returns The sheets and whether each one was created.
+     * @returns The sheets of the items stored and whether each one was created.
+     * @throws ProblemError 412 when a condition fails with `strict`; the error of the provider when a write fails, after undoing what it can.
      */
-    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: "*" })[], checked: boolean, receipt?: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }[]> {
+    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: "*" })[], strict: boolean, receipt?: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }[]> {
         const library = await this.resolver.openRow(file.library);
 
         library.provider.require("attachments");
 
-        const existing = await this.prisma.attachment.findMany({ where: { fileId: file.id, OR: items.map((item) => ({ kind: item.kind, key: item.key })) } });
-        const byId = new Map(existing.map((row) => [`${row.kind}/${row.key}`, row]));
         const prepared = items.map((item) => {
             const content = item.encoding === "base64" ? Buffer.from(item.content, "base64") : Buffer.from(item.content, "utf8");
-            const current = byId.get(`${item.kind}/${item.key}`);
 
             if (content.length > ATTACHMENT_MAX_BYTES) throw ProblemError.unprocessable("attachment_too_large", `${item.kind}/${item.key} is larger than 5 MiB.`);
 
-            if (checked && !AttachmentsService.conditionHolds(current, item.if_match, item.if_none_match)) {
-                throw ProblemError.preconditionFailed(`${item.kind}/${item.key} does not meet the condition of the request.`);
+            return { item, content, sha256: HashUtils.sha256(content) };
+        });
+        const outcome = await runTransaction(async (tx) => {
+            await AttachmentsService.lock(file.id);
+
+            const existing = await tx.attachment.findMany({ where: { fileId: file.id, OR: items.map((item) => ({ kind: item.kind, key: item.key })) } });
+            const byId = new Map(existing.map((row) => [`${row.kind}/${row.key}`, row]));
+            const passes = prepared.flatMap((one) => {
+                const current = byId.get(`${one.item.kind}/${one.item.key}`);
+
+                if (AttachmentsService.conditionHolds(current, one.item.if_match, one.item.if_none_match)) return [{ ...one, current }];
+                if (strict) throw ProblemError.preconditionFailed(`${one.item.kind}/${one.item.key} does not meet the condition of the request.`);
+
+                return [];
+            });
+            const written: (typeof passes[number] & { providerRef: string })[] = [];
+
+            for (const one of passes) {
+                try {
+                    const providerRef = await library.provider.putAttachment(library.context, file.providerRef, {
+                        kind: one.item.kind,
+                        key: one.item.key,
+                        content: one.content,
+                        mediaType: one.item.media_type,
+                        language: one.item.language ?? null,
+                        label: one.item.label ?? null,
+                    });
+
+                    written.push({ ...one, providerRef });
+                } catch (error) {
+                    await this.undo(library, file, [...written, one]);
+
+                    return { failure: error };
+                }
             }
 
-            return { item, content, current, sha256: HashUtils.sha256(content) };
-        });
-        const stored: (typeof prepared[number] & { providerRef: string })[] = [];
-
-        for (const one of prepared) {
-            const providerRef = await library.provider.putAttachment(library.context, file.providerRef, {
-                kind: one.item.kind,
-                key: one.item.key,
-                content: one.content,
-                mediaType: one.item.media_type,
-                language: one.item.language ?? null,
-                label: one.item.label ?? null,
-            });
-
-            stored.push({ ...one, providerRef });
-        }
-
-        return await runTransaction(async (tx) => {
             const results: { created: boolean; attachment: Attachment }[] = [];
             const events: OutboxEntry[] = [];
 
-            for (const one of stored) {
+            for (const one of written) {
                 const data = {
                     label: one.item.label ?? null,
                     language: one.item.language ?? null,
                     origin: one.item.origin,
+                    contentState: "known" as const,
                     sha256: one.sha256,
                     mediaType: one.item.media_type,
                     sizeBytes: one.content.length,
@@ -327,7 +368,8 @@ export class AttachmentsService {
                 const body = { file: FileMapper.reference(file), attachment: { ...FileMapper.attachmentReference(attachment), sha256: attachment.sha256 } };
 
                 if (receipt) {
-                    events.push({ uuid: receipt.answerUuid, name: "attachment_stored", body: { ...body, request: receipt.request, requester: receipt.requester } });
+                    events.push({ uuid: receipt.answerUuid, answer: true, name: "attachment_stored", body: { ...body, request: receipt.request, requester: receipt.requester } });
+                    await OrderAnswers.remember(receipt.orderUuid, "attachment_stored");
                 } else if (one.current?.sha256 !== one.sha256 || one.current?.origin !== one.item.origin || one.current?.language !== (one.item.language ?? null)) {
                     events.push({ name: "attachment_stored", body });
                 }
@@ -335,7 +377,58 @@ export class AttachmentsService {
 
             await this.outbox.record(events);
 
-            return results;
-        });
+            return { results };
+        }, this.lockedFor(items.length));
+
+        if ("failure" in outcome) throw outcome.failure;
+
+        return outcome.results;
+    }
+
+    /**
+     * Undoes a write the provider failed half way, inside its transaction: the
+     * attachments it created are removed again, and those it may have
+     * overwritten are marked with an unknown content. A removal that fails is
+     * written to the log; the sheet of that attachment was never saved.
+     *
+     * @param library - The open library.
+     * @param file - The file.
+     * @param touched - The items written, and the one that failed.
+     */
+    private async undo(library: OpenLibrary, file: FileWithLibrary, touched: readonly { item: { kind: string; key: string }; current?: Attachment; providerRef?: string }[]): Promise<void> {
+        for (const one of touched) {
+            if (one.current || !one.providerRef) continue;
+
+            await library.provider.removeAttachment(library.context, file.providerRef, one.providerRef).catch((error: unknown) => {
+                this.logger.error(`Could not remove ${one.item.kind}/${one.item.key} of the file ${file.uuid} after a write failed half way: ${error instanceof Error ? error.message : String(error)}`);
+            });
+        }
+
+        const overwritten = touched.flatMap((one) => (one.current ? [one.current.id] : []));
+
+        if (overwritten.length > 0) await activeClient().attachment.updateMany({ where: { id: { in: overwritten } }, data: { contentState: "unknown", sha256: null } });
+    }
+
+    /**
+     * Locks the row of a file until the transaction ends, so that its
+     * attachments are written by one writer at a time.
+     *
+     * Raw SQL for correctness: Prisma has no `SELECT ... FOR UPDATE`.
+     *
+     * @param fileId - The internal id of the file.
+     */
+    private static async lock(fileId: bigint): Promise<void> {
+        await activeClient().$queryRaw`SELECT "id" FROM "file_manager"."file" WHERE "id" = ${fileId} FOR UPDATE`;
+    }
+
+    /**
+     * How long a transaction that writes attachments at the provider may last:
+     * one call of `PROVIDER_TIMEOUT_MS` per item and one more.
+     *
+     * @param items - How many attachments it writes.
+     * @returns The options of the transaction.
+     */
+    private lockedFor(items: number): { maxWait: number; timeout: number } {
+        return { maxWait: 10_000, timeout: this.config.getOrThrow<number>("PROVIDER_TIMEOUT_MS") * (items + 1) + 5000 };
     }
 }

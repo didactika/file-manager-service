@@ -34,6 +34,8 @@ export class ProblemFilter implements ExceptionFilter {
             this.logger.error(`${request.url ?? "?"}: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
         }
 
+        if (error instanceof ProblemError && error.retryAfterSeconds !== undefined) reply.header("retry-after", String(error.retryAfterSeconds));
+
         reply
             .status(problem.status)
             .header("content-type", "application/problem+json")
@@ -43,6 +45,7 @@ export class ProblemFilter implements ExceptionFilter {
                 status: problem.status,
                 code: problem.code,
                 ...(problem.detail ? { detail: problem.detail } : {}),
+                ...(error instanceof ProblemError ? error.extensions : {}),
             });
     }
 

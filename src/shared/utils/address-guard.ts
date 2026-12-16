@@ -9,6 +9,13 @@ import { ProblemError } from "../http/problem.error";
  * Only HTTPS, never a literal private, loopback, link-local or reserved address,
  * never a name that resolves to one, and only the hosts of the list when there
  * is a list.
+ *
+ * The name is resolved when the address is checked, not when it is fetched,
+ * and the fetch is made by the provider, not by the service: a name whose
+ * answer changes between the two (DNS rebinding) is only stopped by the
+ * provider's own network. The guard keeps the service from being pointed at
+ * its own network through a provider in the same one; where that matters,
+ * `SOURCE_URL_ALLOWED_HOSTS` lists the hosts content may come from.
  */
 export class AddressGuard {
     /**

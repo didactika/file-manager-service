@@ -1,19 +1,9 @@
 import { PassThrough, type Readable } from "node:stream";
-import type { MultipartFailure, MultipartHandlers, MultipartLimits } from "../../types/http/multipart.types";
+import { MultipartError } from "./multipart-error";
+import type { MultipartHandlers, MultipartLimits } from "../../types/http/multipart.types";
 
 const CRLF = Buffer.from("\r\n");
 const HEADERS_END = Buffer.from("\r\n\r\n");
-
-/** Why a body could not be read. */
-export class MultipartError extends Error {
-    /**
-     * @param failure - What went wrong.
-     */
-    public constructor(public readonly failure: MultipartFailure) {
-        super(failure);
-        this.name = "MultipartError";
-    }
-}
 
 /**
  * Reads a `multipart/form-data` body as it arrives. Plain fields are handed

@@ -215,9 +215,10 @@ describe("the API with the local provider", () => {
         const { created, uploaded, uuid } = await uploadFile(content, { folder: "courses/2026", metadata: { unit: "01", languages: "es" } });
 
         expect(created.status).toBe(201);
-        expect(created.body).toMatchObject({ file: { status: "pending", metadata: { unit: "01", languages: "es" } }, upload: { protocol: "put" } });
+        expect(created.body).toMatchObject({ file: { status: "pending_upload", expires_at: expect.any(String), metadata: { unit: "01", languages: "es" } }, upload: { protocol: "put" } });
         expect((created.body as { file: object }).file).not.toHaveProperty("languages");
         expect(uploaded.status).toBe(200);
+        expect(uploaded.body).toMatchObject({ uuid, status: "available" });
 
         const file = await request("GET", `/v1/files/${uuid}?include=renditions,attachments`, keys.reader!);
 
@@ -437,7 +438,8 @@ describe("the API with the local provider", () => {
         for (let index = 0; index < 5; index++) await uploadFile(Buffer.from(`file ${index}`), { name: `f${index}.mp4`, folder: index % 2 ? "odd" : "even" });
 
         const names = (body: unknown): string[] => (body as { data: { name: string }[] }).data.map((item) => item.name);
-        const first = await request("GET", "/v1/libraries/local/media/files?limit=2&folder=even", keys.reader!);
+        const first = await request("GET", "/v1/libraries/local/media/files?limit=2&folder=even&page=1", keys.reader!);
+        const keyset = await request("GET", "/v1/libraries/local/media/files?limit=2&folder=even", keys.reader!);
         const third = await request("GET", "/v1/libraries/local/media/files?limit=2&page=3", keys.reader!);
         const byCursor = await request("GET", "/v1/libraries/local/media/files?limit=2&cursor=", keys.reader!);
         const nextCursor = (byCursor.body as { pagination: { nextCursor: string } }).pagination.nextCursor;
@@ -445,6 +447,9 @@ describe("the API with the local provider", () => {
 
         expect(first.body).toMatchObject({ pagination: { page: 1, limit: 2, total: 3, totalPages: 2, hasNext: true, hasPrev: false }, _links: { next: { href: "http://files.test/v1/libraries/local/media/files?folder=even&page=2&limit=2" } } });
         expect(names(first.body)).toEqual(["f4.mp4", "f2.mp4"]);
+        expect(names(keyset.body)).toEqual(["f4.mp4", "f2.mp4"]);
+        expect(keyset.body).toMatchObject({ pagination: { page: 1, limit: 2, total: 3, hasNext: true, hasPrev: false, nextCursor: expect.any(String) }, _links: { next: { href: expect.stringContaining("cursor=") } } });
+        expect(keyset.body).not.toHaveProperty("_links.last");
         expect(names(third.body)).toEqual(["f0.mp4"]);
         expect(third.body).toMatchObject({ pagination: { page: 3, total: 5, hasNext: false, hasPrev: true } });
         expect(names(byCursor.body)).toEqual(["f4.mp4", "f3.mp4"]);
@@ -462,7 +467,7 @@ describe("the API with the local provider", () => {
 
         const names = async (query: string) => ((await request("GET", `/v1/libraries/local/media/files?${query}`, keys.reader!)).body as { data: { name: string }[] }).data.map((item) => item.name).sort();
 
-        expect(await names("status=pending")).toEqual(["lesson 02.mp4"]);
+        expect(await names("status=pending_upload")).toEqual(["lesson 02.mp4"]);
         expect(await names("status=available")).toEqual(["Lesson 01.mp4", "Summary.pdf"]);
         expect(await names("media_type=video/*")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
         expect(await names("q=LESSON")).toEqual(["Lesson 01.mp4", "lesson 02.mp4"]);
@@ -495,7 +500,8 @@ describe("the API with the local provider", () => {
         expect(changed.body).toMatchObject({ results: [{ uuid: one.uuid, status: "updated" }, { uuid: missing, status: "not_found" }] });
         expect(deleted.status).toBe(200);
         expect((deleted.body as { results: { status: string }[] }).results.map((one) => one.status)).toEqual(["deleted", "deleted"]);
-        expect((await request("GET", `/v1/files/${one.uuid}`, keys.reader!)).status).toBe(404);
+        expect((await request("GET", `/v1/files/${one.uuid}`, keys.reader!))).toMatchObject({ status: 410, body: { code: "file_deleted", reason: "deleted" } });
+        expect((await request("GET", `/v1/files/${missing}`, keys.reader!))).toMatchObject({ status: 404, body: { code: "not_found" } });
     });
 
     it("keeps folders and refuses to delete one that holds files", async () => {

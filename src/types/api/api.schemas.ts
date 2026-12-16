@@ -80,7 +80,7 @@ export const UuidListQuery = z.union([z.string(), z.array(z.string())])
 export const FileListQuerySchema = z.object({
     uuid: UuidListQuery.optional(),
     folder: z.string().max(1024).optional(),
-    status: z.enum(["pending", "available"]).optional(),
+    status: z.enum(["pending_upload", "processing", "available", "failed", "expired"]).optional(),
     media_type: z.string().max(255).optional(),
     q: z.string().min(1).max(1024).optional(),
     updated_since: z.iso.datetime({ offset: true }).optional(),

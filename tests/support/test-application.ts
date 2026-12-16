@@ -63,7 +63,7 @@ export async function createTestApplication(): Promise<NestFastifyApplication> {
 
     const { AppModule } = await import("../../src/app.module");
     const adapter = new FastifyAdapter({ bodyLimit: 16 * 1024 * 1024 });
-    const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { logger: false, rawBody: true });
+    const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { logger: false, rawBody: true, abortOnError: false });
 
     app.getHttpAdapter().getInstance().addContentTypeParser("*", (_request: unknown, payload: unknown, done: (error: null, body: unknown) => void) => done(null, payload));
 
@@ -81,7 +81,7 @@ export async function createTestApplication(): Promise<NestFastifyApplication> {
 export async function resetDatabase(app: NestFastifyApplication): Promise<void> {
     const prisma = app.get(PrismaService);
 
-    await prisma.$executeRawUnsafe(`TRUNCATE "file_manager"."library", "file_manager"."task", "operations"."process_queue", "operations"."provider_call", "operations"."audit_log", "operations"."deleted_record", "resilientmq"."outbox_events", "resilientmq"."inbox_events", "resilientmq"."metric_events" RESTART IDENTITY CASCADE`);
+    await prisma.$executeRawUnsafe(`TRUNCATE "file_manager"."library", "file_manager"."task", "operations"."process_queue", "operations"."provider_call", "operations"."audit_log", "operations"."deleted_record", "operations"."order_answer", "operations"."notice_rejection", "operations"."scheduled_run", "resilientmq"."outbox_events", "resilientmq"."inbox_events", "resilientmq"."metric_events" RESTART IDENTITY CASCADE`);
 }
 
 /**

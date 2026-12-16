@@ -186,15 +186,18 @@ export class GcsProvider extends ObjectStoreProvider {
      * @throws ProblemError when it is not a key.
      */
     private static parseKey(json: string): { client_email: string; private_key: string; project_id?: string } {
-        try {
-            const key = JSON.parse(json) as { client_email?: string; private_key?: string; project_id?: string };
+        const invalid = ProblemError.unprocessable("credentials_invalid", "service_account_json is not the JSON key of a service account.");
+        let key: { client_email?: string; private_key?: string; project_id?: string };
 
-            if (key.client_email && key.private_key) return { client_email: key.client_email, private_key: key.private_key, project_id: key.project_id };
+        try {
+            key = JSON.parse(json) as typeof key;
         } catch {
-            // Falls through to the error below.
+            throw invalid;
         }
 
-        throw ProblemError.unprocessable("credentials_invalid", "service_account_json is not the JSON key of a service account.");
+        if (key.client_email && key.private_key) return { client_email: key.client_email, private_key: key.private_key, project_id: key.project_id };
+
+        throw invalid;
     }
 
     /**

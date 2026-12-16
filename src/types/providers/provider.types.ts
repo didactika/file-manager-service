@@ -113,7 +113,9 @@ export interface Rendition {
 export interface ObjectState {
     /** Whether the content is complete and can be read. */
     readonly ready: boolean;
-    /** Whether the provider gave up processing it. */
+    /** Whether the content has arrived, even if the provider is still preparing it; when ready, it has. */
+    readonly received?: boolean;
+    /** Whether the provider gave up taking or preparing it, which is final. */
     readonly failed?: boolean;
     readonly sizeBytes?: number | null;
     readonly mediaType?: string;
@@ -139,6 +141,8 @@ export interface ListedObject {
 export interface ListedAttachment {
     readonly kind: string;
     readonly key: string;
+    /** Whether a person or a program made it, as the provider tells it. */
+    readonly origin: "manual" | "generated";
     readonly language: string | null;
     readonly label: string | null;
     readonly providerRef: string;

@@ -4,7 +4,7 @@ import { ProblemError } from "../../shared/http/problem.error";
 import { AuditService } from "../audit/audit.service";
 import FileMapper from "../files/file.mapper";
 import { OrderAnswers } from "../orders/order-answers";
-import OrderIdentity from "../orders/order-identity";
+import { OrderAccess } from "../orders/order-access";
 import AttachmentChoice from "./attachment-choice";
 import { AttachmentsService } from "./attachments.service";
 import type { NamedAttachment } from "../../types/attachments/attachments.types";
@@ -33,6 +33,7 @@ export class ReadAttachmentRunner implements ProcessRunner {
         private readonly attachments: AttachmentsService,
         private readonly answers: OrderAnswers,
         private readonly audit: AuditService,
+        private readonly access: OrderAccess,
     ) {}
 
     /**
@@ -51,9 +52,9 @@ export class ReadAttachmentRunner implements ProcessRunner {
         let stored: Attachment[];
 
         try {
-            ({ file, attachments: stored } = await this.attachments.stored(OrderIdentity.of(details), details.fileUuid, named.kind));
+            ({ file, attachments: stored } = await this.attachments.stored(this.access.identityOf(details, "read_attachment"), details.fileUuid, named.kind));
         } catch (error) {
-            if (error instanceof ProblemError && error.status === 404) return await this.refuse(process, details, "file_not_found", "The file does not exist.");
+            if (error instanceof ProblemError && (error.status === 404 || error.status === 410)) return await this.refuse(process, details, "file_not_found", "The file does not exist.");
 
             throw error;
         }
@@ -86,7 +87,7 @@ export class ReadAttachmentRunner implements ProcessRunner {
 
         await this.answers.answer(details.orderUuid, answer);
 
-        this.audit.record({ subject: OrderIdentity.of(details).subject, action: "read_attachment", target: `${attachment.kind}/${attachment.key}`, targetUuid: file.uuid, result: "ok" });
+        this.audit.record({ subject: this.access.identityOf(details, "read_attachment").subject, action: "read_attachment", target: `${attachment.kind}/${attachment.key}`, targetUuid: file.uuid, result: "ok" });
 
         return { id: process.id, result: "succeeded", reason: `read ${attachment.kind}/${attachment.key}` };
     }
@@ -102,7 +103,7 @@ export class ReadAttachmentRunner implements ProcessRunner {
             },
         });
 
-        this.audit.record({ subject: OrderIdentity.of(details).subject, action: "read_attachment", target: AttachmentChoice.describe(details.attachment), targetUuid: details.fileUuid, result: code });
+        this.audit.record({ subject: this.access.identityOf(details, "read_attachment").subject, action: "read_attachment", target: AttachmentChoice.describe(details.attachment), targetUuid: details.fileUuid, result: code });
 
         return { id: process.id, result: "succeeded", reason: `refused: ${code}` };
     }

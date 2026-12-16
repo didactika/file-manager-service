@@ -4,6 +4,7 @@ import { AuditModule } from "./audit/audit.module";
 import { EventsModule } from "./events/events.module";
 import { FileStateService } from "./files/file-state.service";
 import { FilesService } from "./files/files.service";
+import { RenditionsCache } from "./files/renditions-cache";
 import { FoldersService } from "./folders/folders.service";
 import { GrantsService } from "./grants/grants.service";
 import { LibrariesService } from "./libraries/libraries.service";
@@ -14,25 +15,24 @@ import { QueueModule } from "./queue/queue.module";
 import { SecretsModule } from "./secrets/secrets.module";
 import { TasksService } from "./tasks/tasks.service";
 import { UploadsService } from "./uploads/uploads.service";
-import { WebhooksService } from "./webhooks/webhooks.service";
 
 const SERVICES = [
     LibraryResolver,
     LibrariesService,
+    RenditionsCache,
     FileStateService,
     FilesService,
     FoldersService,
     AttachmentsService,
     GrantsService,
     UploadsService,
-    WebhooksService,
     TasksService,
     OrderAnswers,
 ];
 
 /**
  * The domain of the service: libraries, files, folders, attachments, grants,
- * uploads, notices, tasks and the answers to orders, over the provider modules. The API and the worker
+ * uploads, tasks and the answers to orders, over the provider modules. The API and the worker
  * both build on it; neither reaches the providers by another way.
  */
 @Module({

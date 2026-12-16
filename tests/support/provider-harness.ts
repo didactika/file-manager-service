@@ -19,6 +19,7 @@ export function testConfig(values: Record<string, unknown> = {}): ConfigService 
         PROVIDER_MAX_ATTEMPTS: 2,
         PROVIDER_MAX_CONCURRENCY: 4,
         PROVIDER_TIMEOUT_MS: 10_000,
+        PROVIDER_IDLE_TIMEOUT_MS: 10_000,
         LOCAL_STORAGE_ROOT: process.env.LOCAL_STORAGE_ROOT,
         ...values,
     });
@@ -28,13 +29,14 @@ export function testConfig(values: Record<string, unknown> = {}): ConfigService 
  * The service that runs provider calls, with a database that only collects the
  * rows it would write.
  *
+ * @param values - Settings that replace those of the test configuration.
  * @returns The service and the rows.
  */
-export function testCalls(): { calls: ProviderCallsService; rows: unknown[] } {
+export function testCalls(values: Record<string, unknown> = {}): { calls: ProviderCallsService; rows: unknown[] } {
     const rows: unknown[] = [];
     const prisma = { providerCall: { createMany: async ({ data }: { data: unknown[] }) => rows.push(...data) } } as unknown as PrismaService;
 
-    return { calls: new ProviderCallsService(testConfig(), prisma), rows };
+    return { calls: new ProviderCallsService(testConfig(values), prisma), rows };
 }
 
 /**

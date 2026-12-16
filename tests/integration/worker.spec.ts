@@ -49,16 +49,18 @@ describe("the background work", () => {
         writeOutside("sync", "lectures/intro.mp4", "intro");
         writeOutside("sync", "notes.pdf", "notes");
 
+        for (let index = 1; index <= 5; index++) writeOutside("sync", `kept/${index}.txt`, `kept ${index}`);
+
         const task = await request("POST", "/v1/libraries/local/sync/sync");
 
         expect(task.status).toBe(202);
         await drainQueue(app);
 
-        expect((await request("GET", `/v1/tasks/${String(task.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 2, updated: 0, deleted: 0 } });
+        expect((await request("GET", `/v1/tasks/${String(task.body!.uuid)}`)).body).toMatchObject({ status: "completed", outcome: "clean", result: { created: 7, updated: 0, deleted: 0 } });
 
-        const files = (await request("GET", "/v1/libraries/local/sync/files")).body!.data as { uuid: string; name: string; folder: string | null; media_type: string }[];
+        const files = (await request("GET", "/v1/libraries/local/sync/files?folder=lectures")).body!.data as { uuid: string; name: string; folder: string | null; media_type: string }[];
 
-        expect(files.map((file) => [file.name, file.folder, file.media_type]).sort()).toEqual([["intro.mp4", "lectures", "video/mp4"], ["notes.pdf", null, "application/pdf"]]);
+        expect(files.map((file) => [file.name, file.folder, file.media_type])).toEqual([["intro.mp4", "lectures", "video/mp4"]]);
 
         const intro = files.find((file) => file.name === "intro.mp4")!;
 
@@ -70,13 +72,13 @@ describe("the background work", () => {
 
         await drainQueue(app);
 
-        expect((await request("GET", `/v1/tasks/${String(second.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 0, deleted: 1 } });
-        expect(((await request("GET", "/v1/libraries/local/sync/files")).body!.data as unknown[])).toHaveLength(0);
+        expect((await request("GET", `/v1/tasks/${String(second.body!.uuid)}`)).body).toMatchObject({ status: "completed", outcome: "clean", result: { created: 0, deleted: 1 } });
+        expect(((await request("GET", "/v1/libraries/local/sync/files")).body!.data as { name: string }[]).map((file) => file.name).sort()).toEqual(["1.txt", "2.txt", "3.txt", "4.txt", "5.txt"]);
 
         const names = (await outboxEvents(app)).map((event) => event.name);
 
         expect(names.filter((name) => name === "library_synchronised")).toHaveLength(2);
-        expect(names.filter((name) => name === "file_imported")).toHaveLength(2);
+        expect(names.filter((name) => name === "file_imported")).toHaveLength(7);
         expect(names.filter((name) => name === "file_created" || name === "file_available")).toHaveLength(0);
         expect(names.filter((name) => name === "file_deleted")).toHaveLength(2);
 
@@ -98,7 +100,7 @@ describe("the background work", () => {
         await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
 
         expect((await request("GET", `/v1/tasks/${String(task.body!.uuid)}`)).body).toMatchObject({ status: "completed", result: { created: 0, deleted: 0 } });
-        expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ uuid, status: "pending" });
+        expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ uuid, status: "pending_upload" });
         expect((await outboxEvents(app)).map((event) => event.name)).not.toContain("file_deleted");
     });
 
@@ -118,7 +120,7 @@ describe("the background work", () => {
         const uuid = (created.body!.file as { uuid: string }).uuid;
 
         expect(await drainQueue(app, [ProcessType.UPLOAD_VERIFICATION])).toEqual([expect.objectContaining({ result: "notYet" })]);
-        expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ status: "pending" });
+        expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ status: "pending_upload" });
 
         const waiting = await app.get(PrismaService).processQueue.findFirstOrThrow({ where: { type: ProcessType.UPLOAD_VERIFICATION } });
 

@@ -27,7 +27,7 @@ export class WebhooksController {
     public async receive(@RouteLibrary() library: LibraryName, @Req() request: RawRequest): Promise<{ accepted: true }> {
         const body = request.rawBody ?? Buffer.from(typeof request.body === "string" ? request.body : JSON.stringify(request.body ?? {}));
 
-        await this.webhooks.receive(library, request.headers, body);
+        await this.webhooks.receive(library, request.headers, body, request.ip ?? "unknown");
 
         return { accepted: true };
     }

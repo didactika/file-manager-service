@@ -1,13 +1,17 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
-import { activeClient, runTransaction } from "../../database/transaction-context";
+import { LibrariesService } from "../libraries/libraries.service";
 import { ProviderRegistry } from "../providers/core/provider-registry";
-import { TasksService } from "../tasks/tasks.service";
 
 /** Who asks for the synchronisations the service starts on its own. */
 export const SCHEDULER_SUBJECT = "scheduler";
+
+/** How many due libraries one pass starts at most; the next pass starts the rest. */
+const PASS_LIMIT = 500;
+
+/** How often the scheduler looks for due libraries, whatever the number of replicas, in seconds. */
+const EVERY_SECONDS = 60;
 
 /**
  * Starts a synchronisation of every library whose provider lists its files
@@ -15,69 +19,83 @@ export const SCHEDULER_SUBJECT = "scheduler";
  * deleted at the provider by hand reaches the service without anyone asking.
  * `0` turns it off.
  *
- * A library is synchronised when none of its synchronisations is queued or
- * running and the last one started at least an interval ago, whoever asked
- * for it. The row of the library is locked while this is decided, so two
- * workers never start the same synchronisation twice.
+ * A library is due when none of its synchronisations is queued or running and
+ * the last one was asked for at least an interval ago, whoever asked for it,
+ * by the database clock. The due libraries are found by an index on the time
+ * of their last synchronisation, once a minute by one replica only, and each
+ * is started with its row locked, so two workers never start the same
+ * synchronisation twice.
  */
 @Injectable()
 export class LibrarySyncScheduler {
     private readonly logger = new Logger(LibrarySyncScheduler.name);
 
-    private readonly intervalMs: number;
+    private readonly intervalMinutes: number;
 
     public constructor(
         config: ConfigService,
         private readonly prisma: PrismaService,
         private readonly providers: ProviderRegistry,
-        private readonly tasks: TasksService,
+        private readonly libraries: LibrariesService,
     ) {
-        this.intervalMs = config.getOrThrow<number>("LIBRARY_SYNC_INTERVAL_MINUTES") * 60_000;
+        this.intervalMinutes = config.getOrThrow<number>("LIBRARY_SYNC_INTERVAL_MINUTES");
     }
 
     /** Whether the service synchronises its libraries on its own. */
     public get enabled(): boolean {
-        return this.intervalMs > 0;
+        return this.intervalMinutes > 0;
+    }
+
+    /**
+     * Starts the due synchronisations if no replica did it in the last minute.
+     *
+     * Raw SQL for correctness: one conditional statement, judged by the
+     * database clock, lets one replica a minute through.
+     *
+     * @returns How many were started.
+     */
+    public async startDueOncePerMinute(): Promise<number> {
+        const claimed = await this.prisma.$queryRaw<{ name: string }[]>`
+            INSERT INTO "operations"."scheduled_run" ("name", "last_run_at") VALUES ('library_sync', now())
+            ON CONFLICT ("name") DO UPDATE SET "last_run_at" = now()
+            WHERE "scheduled_run"."last_run_at" <= now() - make_interval(secs => ${EVERY_SECONDS}::int)
+            RETURNING "name"`;
+
+        return claimed.length > 0 ? await this.startDue() : 0;
     }
 
     /**
      * Starts the synchronisations that are due.
      *
-     * @param now - The time to judge by.
+     * Raw SQL for efficiency and correctness: the due libraries are read by
+     * the index on their provider and the time of their last synchronisation,
+     * compared with the database clock.
+     *
      * @returns How many were started.
      */
-    public async startDue(now = new Date()): Promise<number> {
+    public async startDue(): Promise<number> {
         if (!this.enabled) return 0;
 
         const listing = this.providers.all().filter((provider) => provider.can("listing")).map((provider) => provider.name);
 
         if (listing.length === 0) return 0;
 
-        const libraries = await this.prisma.library.findMany({ where: { provider: { in: listing } }, select: { id: true } });
+        const due = await this.prisma.$queryRaw<{ id: bigint }[]>`
+            SELECT "id" FROM "file_manager"."library"
+            WHERE "provider" = ANY(${listing}::text[])
+              AND ("last_sync_at" IS NULL OR "last_sync_at" <= now() - make_interval(mins => ${this.intervalMinutes}::int))
+            ORDER BY "last_sync_at" ASC NULLS FIRST
+            LIMIT ${PASS_LIMIT}`;
         let started = 0;
 
-        for (const library of libraries) if (await this.startIfDue(library.id, now)) started++;
+        for (const library of due) {
+            const result = await this.libraries.startSynchronisation(library.id, SCHEDULER_SUBJECT, this.intervalMinutes);
+
+            if (result?.created) started++;
+        }
 
         if (started > 0) this.logger.log(`Started ${started} scheduled library synchronisation(s)`);
 
         return started;
-    }
-
-    private async startIfDue(libraryId: bigint, now: Date): Promise<boolean> {
-        return await runTransaction(async () => {
-            // Raw SQL for correctness: Prisma has no SELECT ... FOR UPDATE, and the lock keeps two workers from starting the same synchronisation.
-            await activeClient().$queryRaw(Prisma.sql`SELECT id FROM "file_manager"."library" WHERE id = ${libraryId} FOR UPDATE`);
-
-            const last = await activeClient().task.findFirst({ where: { kind: "library_sync", libraryId }, orderBy: { createdAt: "desc" } });
-
-            if (last && (last.status === "queued" || last.status === "running")) return false;
-            if (last && now.getTime() - last.createdAt.getTime() < this.intervalMs) return false;
-
-            const task = await this.tasks.create("library_sync", SCHEDULER_SUBJECT, libraryId, null);
-
-            await this.tasks.enqueue("LIBRARY_SYNC", { taskUuid: task.uuid, libraryId: libraryId.toString(), scheduled: true });
-
-            return true;
-        });
     }
 }

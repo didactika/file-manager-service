@@ -8,7 +8,9 @@ import { ProcessStatus, ProcessType } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { PrismaService } from "../../src/database/prisma.service";
+import { FileStateService } from "../../src/modules/files/file-state.service";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
+import { UndeliverableAnswers } from "../../src/modules/worker/undeliverable-answers";
 import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { drainQueue } from "../support/queue-drain";
@@ -113,6 +115,19 @@ describe("the AsyncAPI contract", () => {
         await call("DELETE", `/v1/files/${uuid}`);
 
         const prisma = app.get(PrismaService);
+        const answer = await prisma.resilientMqOutboxEvent.findFirstOrThrow({ where: { type: { endsWith: ".read_grant_refused" } } });
+
+        await prisma.resilientMqOutboxEvent.update({ where: { id: answer.id }, data: { status: "ERROR", attempt: 10, errorMessage: "returned as unroutable" } });
+        await app.get(UndeliverableAnswers).raise();
+
+        for (const ending of ["failed", "expired"] as const) {
+            const pending = await call("POST", "/v1/libraries/local/events/files", { name: `${ending}.mp4`, media_type: "video/mp4" });
+            const file = await prisma.file.update({ where: { uuid: (pending.file as { uuid: string }).uuid }, data: { expiresAt: new Date(Date.now() - 60_000) }, include: { library: true } });
+
+            if (ending === "failed") await app.get(FileStateService).fail(file, "upload_rejected");
+            else await app.get(FileStateService).expire(file);
+        }
+
         const job = await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.PROCESSING, details: { fileUuid: uuid, since: new Date().toISOString() } } });
 
         await (app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> }).saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 6, details: job.details });

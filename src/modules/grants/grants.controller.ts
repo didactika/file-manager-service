@@ -1,16 +1,20 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from "@nestjs/common";
 import { GrantCreateSchema } from "../../types/api/api.schemas";
 import { CurrentIdentity, PublicRoute, RequireScope } from "../auth/auth.decorators";
+import { GrantStreamWatch } from "./grant-stream-watch";
 import { GrantsService } from "./grants.service";
 import type { Identity } from "../../types/auth/identity.types";
 import type { ReplyLike } from "../../types/http/http.types";
 
 /**
- * Read grants: create and revoke them, and the anonymous address that redeems them.
+ * Read grants: create, read and revoke them, and the anonymous address that redeems them.
  */
 @Controller("v1")
 export class GrantsController {
-    public constructor(private readonly grants: GrantsService) {}
+    public constructor(
+        private readonly grants: GrantsService,
+        private readonly watch: GrantStreamWatch,
+    ) {}
 
     /**
      * Creates a read grant of a file.
@@ -28,6 +32,19 @@ export class GrantsController {
     }
 
     /**
+     * Reads a read grant: its status and its uses, never its address.
+     *
+     * @param identity - The caller.
+     * @param uuid - The grant.
+     * @returns The grant.
+     */
+    @Get("grants/:uuid")
+    @RequireScope("grants:create")
+    public async get(@CurrentIdentity() identity: Identity, @Param("uuid", ParseUUIDPipe) uuid: string): Promise<Record<string, unknown>> {
+        return await this.grants.get(identity, uuid);
+    }
+
+    /**
      * Revokes a read grant.
      *
      * @param identity - The caller.
@@ -42,7 +59,8 @@ export class GrantsController {
 
     /**
      * Redeems a read grant: redirects to the provider, or streams the content
-     * when the provider cannot sign an address. The token is the credential.
+     * when the provider cannot sign an address, cut when the client leaves and
+     * when the grant expires or is revoked. The token is the credential.
      *
      * @param token - The token.
      * @param reply - The reply.
@@ -60,6 +78,7 @@ export class GrantsController {
 
         const { content } = redemption;
 
+        this.watch.watch(redemption.grant.id, redemption.grant.msUntilExpiry, content.stream, reply.raw);
         reply.header("content-type", content.mediaType);
 
         if (content.sizeBytes !== null) reply.header("content-length", String(content.sizeBytes));

@@ -29,6 +29,21 @@ export class FakeBunny {
     /** Whether the pull zones refuse whoever comes without a `Referer`, as a library that blocks direct access does. */
     public blocksDirectAccess = false;
 
+    /** Videos the listing leaves out, as a listing paged by number over a changing list can. */
+    public readonly hiddenFromListing = new Set<string>();
+
+    /** A status every pull zone answers instead of the content, when set. */
+    public pullZoneStatus: number | null = null;
+
+    /** A status the API answers when a single video is read, when set. */
+    public videoReadStatus: number | null = null;
+
+    /** Whether the pull zones send the headers and then nothing more. */
+    public stallsPullZone = false;
+
+    /** Every request, as `<method> <path>`, oldest first. */
+    public readonly requests: string[] = [];
+
     private server: Server | null = null;
 
     private counter = 0;
@@ -58,7 +73,20 @@ export class FakeBunny {
 
     /** Stops the simulator. */
     public async stop(): Promise<void> {
+        this.server?.closeAllConnections();
         await new Promise<void>((resolve) => this.server?.close(() => resolve()));
+    }
+
+    /** Puts every switch back as it was. */
+    public reset(): void {
+        this.videos.clear();
+        this.storage.clear();
+        this.hiddenFromListing.clear();
+        this.requests.length = 0;
+        this.blocksDirectAccess = false;
+        this.pullZoneStatus = null;
+        this.videoReadStatus = null;
+        this.stallsPullZone = false;
     }
 
     /**
@@ -71,6 +99,8 @@ export class FakeBunny {
         const url = new URL(request.url ?? "/", this.base);
         const body = await FakeBunny.read(request);
         const path = decodeURIComponent(url.pathname);
+
+        this.requests.push(`${request.method ?? "GET"} ${path}`);
 
         if (path.startsWith("/storage/")) return this.storageApi(request, response, path.slice("/storage/".length), body);
         if (path.startsWith("/storage-cdn/")) return this.pullZone(request, response, url, path.slice("/storage-cdn".length), (key) => this.storage.get(`${FAKE_BUNNY.zone}${key}`) ?? null);
@@ -162,7 +192,9 @@ export class FakeBunny {
             const size = Number(url.searchParams.get("itemsPerPage") ?? "100");
             const all = [...this.videos.values()];
 
-            return FakeBunny.send(response, 200, { totalItems: all.length, currentPage: page, itemsPerPage: size, items: all.slice((page - 1) * size, page * size).map((one) => FakeBunny.describe(one)) });
+            const listed = all.filter((one) => !this.hiddenFromListing.has(one.guid));
+
+            return FakeBunny.send(response, 200, { totalItems: listed.length, currentPage: page, itemsPerPage: size, items: listed.slice((page - 1) * size, page * size).map((one) => FakeBunny.describe(one)) });
         }
 
         const video = this.videos.get(guid);
@@ -170,6 +202,7 @@ export class FakeBunny {
         if (!video) return FakeBunny.send(response, 404, { Message: "Video not found" });
 
         if (!part) {
+            if (request.method === "GET" && this.videoReadStatus !== null) return FakeBunny.send(response, this.videoReadStatus, {});
             if (request.method === "GET") return FakeBunny.send(response, 200, FakeBunny.describe(video));
             if (request.method === "DELETE") {
                 this.videos.delete(guid);
@@ -238,6 +271,7 @@ export class FakeBunny {
      */
     private pullZone(request: IncomingMessage, response: ServerResponse, url: URL, path: string, lookup: (path: string) => Buffer | null): void {
         if (this.blocksDirectAccess && !request.headers.referer) return FakeBunny.send(response, 403, {});
+        if (this.pullZoneStatus !== null) return FakeBunny.send(response, this.pullZoneStatus, {});
 
         const token = url.searchParams.get("token");
         const expires = url.searchParams.get("expires");
@@ -251,6 +285,13 @@ export class FakeBunny {
         const content = lookup(path);
 
         if (!content) return FakeBunny.send(response, 404, {});
+
+        if (this.stallsPullZone) {
+            response.writeHead(200, { "content-length": String(content.length + 1), "content-type": "video/mp4" });
+            response.write(content);
+
+            return;
+        }
 
         response.writeHead(200, { "content-length": String(content.length), "content-type": "video/mp4" });
         response.end(content);

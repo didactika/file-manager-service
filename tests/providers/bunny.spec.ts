@@ -3,6 +3,7 @@ import { Readable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BunnyStorageProvider } from "../../src/modules/providers/bunny/bunny-storage.provider";
 import { BunnyStreamProvider } from "../../src/modules/providers/bunny/bunny-stream.provider";
+import { ProviderCallDeadline } from "../../src/modules/providers/core/provider-call-deadline";
 import { FAKE_BUNNY, FakeBunny } from "../support/fake-bunny";
 import { objectStoreContract, testCalls } from "../support/provider-harness";
 import type { LibraryContext } from "../../src/types/providers/provider.types";
@@ -17,6 +18,20 @@ afterAll(async () => {
     await fake.stop();
 });
 
+/**
+ * Reads a stream whole.
+ *
+ * @param stream - The stream.
+ * @returns Its content.
+ */
+const collect = async (stream: Readable): Promise<Buffer> => {
+    const chunks: Buffer[] = [];
+
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+
+    return Buffer.concat(chunks);
+};
+
 describe("Bunny Storage", () => {
     objectStoreContract({
         setup: async () => ({
@@ -28,6 +43,22 @@ describe("Bunny Storage", () => {
                 credentials: { password: FAKE_BUNNY.storagePassword, token_key: FAKE_BUNNY.tokenKey },
             },
         }),
+    });
+
+    it("offers signed addresses only when the library has a pull zone and its token key, and never hands out an unsigned one", async () => {
+        const provider = new BunnyStorageProvider(testCalls().calls);
+        const signed = { externalId: FAKE_BUNNY.zone, settings: { storage_endpoint: `${fake.base}/storage`, pull_zone_url: `${fake.base}/storage-cdn` }, credentials: { password: FAKE_BUNNY.storagePassword, token_key: FAKE_BUNNY.tokenKey } };
+        const unsigned = { ...signed, credentials: { password: FAKE_BUNNY.storagePassword } };
+
+        expect(provider.canIn(signed, "signed_urls")).toBe(true);
+        expect(provider.canIn(unsigned, "signed_urls")).toBe(false);
+        expect(provider.capabilitiesOf(signed.settings, new Set(["password"])).has("signed_urls")).toBe(false);
+        expect(await provider.signedReadUrl(unsigned, "files/x/content", "original", new Date(Date.now() + 60_000))).toBeNull();
+
+        const url = new URL((await provider.signedReadUrl(signed, "files/x/content", "original", new Date(Date.now() + 60_000)))!);
+
+        expect(url.searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{20,}$/);
+        expect(Number(url.searchParams.get("expires"))).toBeGreaterThan(Date.now() / 1000);
     });
 
     it("refuses a library whose password is wrong", async () => {
@@ -156,6 +187,88 @@ describe("Bunny Stream", () => {
         expect(await provider().verifyNotice(library(), { "x-bunnystream-signature": "0".repeat(64) }, body)).toBeNull();
         expect(await provider().verifyNotice(library(), {}, body)).toBeNull();
         expect(await provider().verifyNotice(library(), { "x-bunnystream-signature": createHmac("sha256", "webhook-secret-example").update(other).digest("hex") }, other)).toBeNull();
+    });
+
+    it("never hands out an address without a signature and an expiry: without token_key the service streams instead", async () => {
+        const reserved = await provider().reserve(library(), { uuid: "x", name: "Unsigned", mediaType: "video/mp4" });
+        const unsigned = { ...library(), credentials: { api_key: FAKE_BUNNY.streamApiKey } };
+
+        await provider().write(library(), reserved.providerRef, Readable.from([Buffer.from("the video")]), 9, "video/mp4");
+
+        expect(await provider().signedReadUrl(unsigned, reserved.providerRef, "original", new Date(Date.now() + 60_000))).toBeNull();
+        expect(provider().canIn(unsigned, "signed_urls")).toBe(false);
+        expect(provider().canIn(library(), "signed_urls")).toBe(true);
+        expect(provider().capabilitiesOf(library().settings, new Set(["api_key", "token_key"])).has("signed_urls")).toBe(true);
+        expect((await collect((await provider().read(unsigned, reserved.providerRef, "original")).stream)).toString()).toBe("the video");
+
+        const url = new URL((await provider().signedReadUrl(library(), reserved.providerRef, "original", new Date(Date.now() + 60_000)))!);
+
+        expect(url.searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{20,}$/);
+        expect(Number(url.searchParams.get("expires"))).toBeGreaterThan(Date.now() / 1000);
+    });
+
+    it("tells a refusal of its pull zone from a file that is not there, and a passing failure from a lasting one", async () => {
+        const reserved = await provider().reserve(library(), { uuid: "x", name: "Refused", mediaType: "video/mp4" });
+
+        await provider().write(library(), reserved.providerRef, Readable.from([Buffer.from("v")]), 1, "video/mp4");
+
+        try {
+            fake.pullZoneStatus = 403;
+            await expect(provider().read(library(), reserved.providerRef, "original")).rejects.toMatchObject({ status: 502, code: "provider_error" });
+            fake.pullZoneStatus = 503;
+            await expect(provider().read(library(), reserved.providerRef, "original")).rejects.toMatchObject({ status: 503, code: "provider_unavailable", retryAfterSeconds: 5 });
+            fake.pullZoneStatus = 404;
+            await expect(provider().read(library(), reserved.providerRef, "original")).rejects.toMatchObject({ status: 404 });
+        } finally {
+            fake.pullZoneStatus = null;
+        }
+    });
+
+    it("aborts a read when no byte arrives for PROVIDER_IDLE_TIMEOUT_MS, and every call when the deadline of its job passes", async () => {
+        const quick = new BunnyStreamProvider(testCalls({ PROVIDER_IDLE_TIMEOUT_MS: 300 }).calls);
+        const reserved = await quick.reserve(library(), { uuid: "x", name: "Stalled", mediaType: "video/mp4" });
+
+        await quick.write(library(), reserved.providerRef, Readable.from([Buffer.from("partial")]), 7, "video/mp4");
+
+        try {
+            fake.stallsPullZone = true;
+
+            const started = Date.now();
+            const content = await quick.read(library(), reserved.providerRef, "original");
+
+            await expect(collect(content.stream)).rejects.toThrow(/no byte moved/);
+            expect(Date.now() - started).toBeLessThan(5000);
+
+            await expect(ProviderCallDeadline.within(200, async () => {
+                const late = await quick.read(library(), reserved.providerRef, "original");
+
+                return await collect(late.stream);
+            })).rejects.toThrow();
+        } finally {
+            fake.stallsPullZone = false;
+        }
+    });
+
+    it("tells which captions Bunny generated itself, by their language", async () => {
+        const reserved = await provider().reserve(library(), { uuid: "x", name: "Captioned", mediaType: "video/mp4" });
+
+        await provider().putAttachment(library(), reserved.providerRef, { kind: "caption", key: "en-auto", content: Buffer.from("WEBVTT\n"), mediaType: "text/vtt", language: "en", label: null });
+        await provider().putAttachment(library(), reserved.providerRef, { kind: "caption", key: "es", content: Buffer.from("WEBVTT\n"), mediaType: "text/vtt", language: "es", label: null });
+
+        const listed = (await provider().list(library(), null, 1000)).items.find((item) => item.providerRef === reserved.providerRef)!;
+
+        expect(listed.attachments.map((one) => [one.key, one.language, one.origin]).sort()).toEqual([["en-auto", "en", "generated"], ["es", "es", "manual"]]);
+    });
+
+    it("says a video has arrived while Bunny prepares it, and that Bunny gave up on one", async () => {
+        const reserved = await provider().reserve(library(), { uuid: "x", name: "States", mediaType: "video/mp4" });
+        const video = fake.videos.get(reserved.providerRef)!;
+
+        expect(await provider().stat(library(), reserved.providerRef)).toMatchObject({ ready: false, received: false, failed: false });
+        video.status = 3;
+        expect(await provider().stat(library(), reserved.providerRef)).toMatchObject({ ready: false, received: true, failed: false });
+        video.status = 5;
+        expect(await provider().stat(library(), reserved.providerRef)).toMatchObject({ ready: false, received: false, failed: true });
     });
 
     it("deletes a video", async () => {

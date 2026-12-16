@@ -33,8 +33,13 @@ export interface OrderOrigin {
 
 /** What an attachment written for an order adds to its `attachment_stored`. */
 export interface OrderReceipt {
+    /** The `uuid` of the order message, kept as answered with the write. */
+    readonly orderUuid: string;
     readonly request: OrderRequestBody;
     readonly requester: string;
     /** The `uuid` of the answer, the same however often the order is run. */
     readonly answerUuid: string;
 }
+
+/** The libraries the orders of each requester reach: `*` for every one, or `<provider>` and `<provider>/<external id>`. */
+export type RequesterLibraries = ReadonlyMap<string, "*" | ReadonlySet<string>>;

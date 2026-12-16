@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { LibraryCredential } from "@prisma/client";
+import type { LibraryCredential, Task } from "@prisma/client";
 import { z } from "zod";
 import { PrismaService } from "../../database/prisma.service";
 import { runTransaction } from "../../database/transaction-context";
@@ -116,7 +116,7 @@ export class LibrariesService {
         const row = await runTransaction(async (tx) => {
             const created = await tx.library.create({ data: { provider: library.provider, externalId: library.externalId, name: library.name, settings: settings as object } });
 
-            await this.outbox.record([{ name: "library_registered", body: { library: { ...FileMapper.library(created), name: created.name, capabilities: [...provider.capabilities] } } }]);
+            await this.outbox.record([{ name: "library_registered", body: { library: { ...FileMapper.library(created), name: created.name, capabilities: [...provider.capabilitiesOf(settings, new Set())] } } }]);
 
             return created;
         });
@@ -213,6 +213,8 @@ export class LibrariesService {
         }
 
         const open = await this.resolver.openRow(row);
+        const before = [...provider.capabilitiesOf(open.row.settings as Record<string, unknown>, new Set(current.map((one) => one.name)))];
+        const after = [...provider.capabilitiesOf(open.row.settings as Record<string, unknown>, new Set([...current.map((one) => one.name), ...Object.keys(body.credentials)]))];
 
         await provider.verifyLibrary({ ...open.context, credentials: { ...open.context.credentials, ...resolved } });
 
@@ -229,7 +231,15 @@ export class LibrariesService {
                     update: data,
                 });
             }
+
+            await tx.library.update({ where: { id: row.id }, data: { updatedAt: new Date() } });
+
+            if (before.join(",") !== after.join(",")) {
+                await this.outbox.record([{ name: "library_updated", body: { library: FileMapper.library(row), changes: { capabilities: after } } }]);
+            }
         });
+
+        this.resolver.forget(row.id);
 
         this.audit.record({ subject: identity.subject, action: "set_credentials", target: LibraryNames.path(row), result: "ok" });
 
@@ -249,21 +259,47 @@ export class LibrariesService {
 
         this.providers.get(row.provider).require("listing");
 
-        const running = await this.prisma.task.findFirst({ where: { kind: "library_sync", libraryId: row.id, status: { in: ["queued", "running"] } } });
+        const started = await this.startSynchronisation(row.id, identity.subject);
 
-        if (running) return TasksService.toApi(running);
+        this.audit.record({ subject: identity.subject, action: "sync_library", target: LibraryNames.path(row), targetUuid: started!.task.uuid, result: "ok" });
 
-        const task = await runTransaction(async () => {
-            const created = await this.tasks.create("library_sync", identity.subject, row.id, null);
+        return TasksService.toApi(started!.task);
+    }
 
-            await this.tasks.enqueue("LIBRARY_SYNC", { taskUuid: created.uuid, libraryId: row.id.toString() });
+    /**
+     * Starts a synchronisation of a library, or finds the one queued or
+     * running, with the row of the library locked from the check to the queued
+     * task, so that two requests on two replicas start one. The time it was
+     * asked for is the database's, and is what the scheduler judges by.
+     *
+     * Raw SQL for correctness: Prisma has no `SELECT ... FOR UPDATE`, and
+     * whether the library is due is judged by the database clock.
+     *
+     * @param libraryId - The internal id of the library.
+     * @param subject - Who asks.
+     * @param dueAfterMinutes - For the scheduler: start only when the last one was asked for at least this long ago.
+     * @returns The task and whether it is new, or null when the library is gone or not due.
+     */
+    public async startSynchronisation(libraryId: bigint, subject: string, dueAfterMinutes?: number): Promise<{ task: Task; created: boolean } | null> {
+        return await runTransaction(async (tx) => {
+            const locked = await tx.$queryRaw<{ due: boolean }[]>`
+                SELECT ("last_sync_at" IS NULL OR "last_sync_at" <= now() - make_interval(mins => ${dueAfterMinutes ?? 0}::int)) AS "due"
+                FROM "file_manager"."library" WHERE "id" = ${libraryId} FOR UPDATE`;
 
-            return created;
+            if (locked.length === 0) return null;
+
+            const running = await tx.task.findFirst({ where: { kind: "library_sync", libraryId, status: { in: ["queued", "running"] } } });
+
+            if (running) return dueAfterMinutes === undefined ? { task: running, created: false } : null;
+            if (dueAfterMinutes !== undefined && !locked[0]!.due) return null;
+
+            const task = await this.tasks.create("library_sync", subject, libraryId, null);
+
+            await tx.$executeRaw`UPDATE "file_manager"."library" SET "last_sync_at" = now() WHERE "id" = ${libraryId}`;
+            await this.tasks.enqueue("LIBRARY_SYNC", { taskUuid: task.uuid, libraryId: libraryId.toString(), ...(dueAfterMinutes !== undefined ? { scheduled: true } : {}) });
+
+            return { task, created: true };
         });
-
-        this.audit.record({ subject: identity.subject, action: "sync_library", target: LibraryNames.path(row), targetUuid: task.uuid, result: "ok" });
-
-        return TasksService.toApi(task);
     }
 
     /**
@@ -283,7 +319,7 @@ export class LibrariesService {
             external_id: row.externalId,
             name: row.name,
             ...(provider ? { [provider.terms.block]: ProviderBlock.ofLibrary(provider, row) } : {}),
-            capabilities: provider ? [...provider.capabilities] : [],
+            capabilities: provider ? [...provider.capabilitiesOf(row.settings as Record<string, unknown>, new Set(row.credentials.map((one) => one.name)))] : [],
             credentials: LibrariesService.credentialsStatus(row.credentials),
             created_at: row.createdAt.toISOString(),
             updated_at: row.updatedAt.toISOString(),

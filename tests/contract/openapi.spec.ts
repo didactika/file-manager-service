@@ -126,7 +126,9 @@ describe("the OpenAPI contract", () => {
 
         await call("GET", content, "/v1/content/{token}", null);
         await call("GET", content, "/v1/content/{token}", null);
+        await call("GET", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);
         await call("DELETE", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);
+        await call("GET", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);
 
         const task = await call("POST", "/v1/libraries/local/media/sync", "/v1/libraries/{provider}/{external_id}/sync", admin);
 

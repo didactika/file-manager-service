@@ -1,8 +1,14 @@
 import { ProblemError } from "../../../shared/http/problem.error";
 
+/** How long a client is told to wait before trying again after a passing failure of a provider, in seconds. */
+const RETRY_AFTER_SECONDS = 5;
+
 /**
- * A call to a provider that went wrong. The API answers it as a 502 without the
- * provider's own message, which can carry addresses or identifiers.
+ * A call to a provider that went wrong. The API answers it without the
+ * provider's own message, which can carry addresses or identifiers: a passing
+ * failure (a timeout, a 429, a 5xx) as 503 `provider_unavailable` with
+ * `Retry-After`, any other (a 403 of a provider that refuses the service, a
+ * 400) as 502 `provider_error`.
  */
 export class ProviderError extends ProblemError {
     /**
@@ -19,7 +25,7 @@ export class ProviderError extends ProblemError {
         public override readonly cause?: unknown,
         public readonly providerStatus?: number,
     ) {
-        super(502, "provider_error", `The provider ${provider} could not ${operation.replaceAll("_", " ")}.`);
+        super(retryable ? 503 : 502, retryable ? "provider_unavailable" : "provider_error", `The provider ${provider} could not ${operation.replaceAll("_", " ")}.`, retryable ? RETRY_AFTER_SECONDS : undefined);
         this.name = "ProviderError";
     }
 

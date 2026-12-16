@@ -7,7 +7,7 @@ import { AuditService } from "../audit/audit.service";
 import { FieldSealer } from "../events/security/field-sealer";
 import { FilesService } from "../files/files.service";
 import { OrderAnswers } from "../orders/order-answers";
-import OrderIdentity from "../orders/order-identity";
+import { OrderAccess } from "../orders/order-access";
 import { GrantsService } from "./grants.service";
 import RenditionChoice from "./rendition-choice";
 import type { ReadGrantRefusalCode } from "../../types/events/event.types";
@@ -23,6 +23,12 @@ import type { ProcessOutcome, ProcessRunner } from "../../types/queue/process-qu
  * `rendition: "audio"` reads the lightest rendition with audio. Renditions the
  * provider cannot tell now are retried by the queue; the order is answered once
  * however often the job runs.
+ *
+ * A file whose content has not arrived yet, or that its provider is still
+ * preparing, is waited for: the job looks again every `ORDER_PENDING_RETRY_MS`
+ * and answers only when the grant is issued or the order cannot be met, such
+ * as a file that failed or expired. A job that waits past the ceiling of the
+ * worker answers `retries_exhausted`.
  */
 @Injectable()
 export class IssueReadGrantRunner implements ProcessRunner {
@@ -33,6 +39,7 @@ export class IssueReadGrantRunner implements ProcessRunner {
         private readonly answers: OrderAnswers,
         private readonly sealer: FieldSealer,
         private readonly audit: AuditService,
+        private readonly access: OrderAccess,
     ) {}
 
     /**
@@ -46,18 +53,22 @@ export class IssueReadGrantRunner implements ProcessRunner {
 
         if (await this.answers.answered(details.orderUuid)) return { id: process.id, result: "succeeded", reason: "already answered" };
 
-        const identity = OrderIdentity.of(details);
+        const identity = this.access.identityOf(details, "issue_read_grant");
         let file: FileWithLibrary;
 
         try {
             file = await this.files.find(identity, details.fileUuid);
         } catch (error) {
-            if (error instanceof ProblemError && error.status === 404) return await this.refuse(process, details, "file_not_found", "The file does not exist.", false);
+            if (error instanceof ProblemError && (error.status === 404 || error.status === 410)) return await this.refuse(process, details, "file_not_found", "The file does not exist.", false);
 
             throw error;
         }
 
-        if (file.status !== "available") return await this.refuse(process, details, "file_not_available", "The content of the file has not arrived yet.", true);
+        if (file.status === "pending_upload" || file.status === "processing") {
+            return { id: process.id, result: "notYet", reason: `the file is ${file.status}`, retryAfterMs: this.config.getOrThrow<number>("ORDER_PENDING_RETRY_MS") };
+        }
+
+        if (file.status !== "available") return await this.refuse(process, details, "file_not_available", `The file is ${file.status}; its content will not be available.`, false);
 
         let rendition = details.rendition;
 
@@ -118,7 +129,7 @@ export class IssueReadGrantRunner implements ProcessRunner {
             body: { ...OrderAnswers.originOf(details), file: { uuid: details.fileUuid }, failure: { reason_code: code, message, retryable } },
         });
 
-        this.audit.record({ subject: OrderIdentity.of(details).subject, action: "create_grant", target: "file", targetUuid: details.fileUuid, result: code });
+        this.audit.record({ subject: this.access.identityOf(details, "issue_read_grant").subject, action: "create_grant", target: "file", targetUuid: details.fileUuid, result: code });
 
         return { id: process.id, result: "succeeded", reason: `refused: ${code}` };
     }

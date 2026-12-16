@@ -4,7 +4,9 @@ import type { EnvironmentSection } from "../../types/config/environment-section.
 
 /**
  * The HTTP server: where it listens, the address it is reached at, who may call
- * it from a browser, how much it accepts and which extra API modules it loads.
+ * it from a browser, how much it accepts, how many notices a library takes from
+ * one address, how often a streamed read checks its grant again and which
+ * extra API modules it loads.
  */
 export const ApiEnvironmentSchema: EnvironmentSection = {
     shape: {
@@ -14,6 +16,8 @@ export const ApiEnvironmentSchema: EnvironmentSection = {
             .transform((value) => value.replace(/\/+$/, "")),
         CORS_ORIGINS: EnvironmentValues.list(),
         RATE_LIMIT_PER_MINUTE: EnvironmentValues.integer(600, 1),
+        WEBHOOK_RATE_LIMIT_PER_MINUTE: EnvironmentValues.integer(60, 1),
+        GRANT_STREAM_CHECK_SECONDS: EnvironmentValues.integer(30, 1, 3600),
         BODY_LIMIT_BYTES: EnvironmentValues.integer(16 * 1024 * 1024, 1024),
         TRUST_PROXY: EnvironmentValues.flag(false),
         EXTENSION_MODULES: EnvironmentValues.list(),

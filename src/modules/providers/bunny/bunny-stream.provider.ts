@@ -23,9 +23,17 @@ import type {
 } from "../../../types/providers/provider.types";
 import type { BunnyPage, BunnyVideo } from "../../../types/providers/bunny-stream.types";
 
-/** Statuses of a Bunny Stream video. */
+/** The status of a Bunny Stream video whose encoding finished. */
 const FINISHED = 4;
+
+/** The statuses of a Bunny Stream video that Bunny gave up on: an error, or an upload that failed. */
 const FAILED = [5, 6];
+
+/** The first status of a Bunny Stream video whose content arrived: uploaded, then processing and transcoding. */
+const UPLOADED = 1;
+
+/** The suffix Bunny gives the language of the captions it generated itself. */
+const GENERATED_SUFFIX = "-auto";
 
 /**
  * Bunny Stream, a provider of videos. The library is the video library; the
@@ -34,8 +42,19 @@ const FAILED = [5, 6];
  *
  * The client uploads with TUS straight to Bunny, with a signature that expires.
  * Bunny encodes the video and offers MP4 renditions when the library keeps them;
- * captions are its only kind of attachment. Bunny notices are checked with an
- * HMAC of the body and are only a hint: the state is read again from the API.
+ * captions are its only kind of attachment, and those Bunny generated itself
+ * have a language ending in `-auto`. Bunny notices are checked with an HMAC of
+ * the body and are only a hint: the state is read again from the API.
+ *
+ * Reads are redirected to a signed address of the pull zone only when the
+ * library has the `token_key` credential; without it the pull zone would serve
+ * an address that never expires, so the service streams the content instead.
+ *
+ * Bunny lists videos by page number over a list that changes while it is read:
+ * a video uploaded or deleted meanwhile moves the others between pages, and one
+ * can be left out of the listing. A synchronisation therefore never removes a
+ * file only because the listing did not show it: it asks Bunny for that video
+ * first.
  */
 @Injectable()
 export class BunnyStreamProvider extends StorageProvider {
@@ -77,6 +96,13 @@ export class BunnyStreamProvider extends StorageProvider {
 
     public constructor(private readonly calls: ProviderCallsService) {
         super();
+    }
+
+    /** @inheritdoc */
+    public override capabilitiesOf(settings: Readonly<Record<string, unknown>>, credentialNames: ReadonlySet<string>): ReadonlySet<Capability> {
+        if (credentialNames.has("token_key") && typeof settings.cdn_hostname === "string") return this.capabilities;
+
+        return new Set([...this.capabilities].filter((capability) => capability !== "signed_urls"));
     }
 
     /** @inheritdoc */
@@ -137,8 +163,19 @@ export class BunnyStreamProvider extends StorageProvider {
 
         if (!video) return null;
 
+        return BunnyStreamProvider.stateOf(video);
+    }
+
+    /**
+     * What a video says of its state.
+     *
+     * @param video - The video.
+     * @returns The state.
+     */
+    private static stateOf(video: BunnyVideo): ObjectState {
         return {
             ready: video.status === FINISHED,
+            received: video.status >= UPLOADED && !FAILED.includes(video.status),
             failed: FAILED.includes(video.status),
             sizeBytes: video.storageSize ?? null,
             mediaType: "video/mp4",
@@ -163,11 +200,26 @@ export class BunnyStreamProvider extends StorageProvider {
 
     /** @inheritdoc */
     public override async signedReadUrl(library: LibraryContext, providerRef: string, rendition: string, expiresAt: Date): Promise<string | null> {
+        if (!library.credentials.token_key) return null;
+
+        return this.pullZoneUrl(library, `/${encodeURIComponent(providerRef)}/${BunnyStreamProvider.renditionPath(rendition)}`, expiresAt);
+    }
+
+    /**
+     * An address of the pull zone, signed when the library has the
+     * `token_key` credential. Only the service reads an unsigned one: it never
+     * leaves the service.
+     *
+     * @param library - The library.
+     * @param path - The path, starting with `/`.
+     * @param expiresAt - When a signed address stops working.
+     * @returns The address.
+     */
+    private pullZoneUrl(library: LibraryContext, path: string, expiresAt: Date): string {
         const settings = this.settingsSchema.parse(library.settings);
 
         if (!settings.cdn_hostname) throw ProblemError.unprocessable("library_setting_missing", "Reading needs the cdn_hostname setting of the library.");
 
-        const path = `/${encodeURIComponent(providerRef)}/${BunnyStreamProvider.renditionPath(rendition)}`;
         const host = `${settings.cdn_scheme}://${settings.cdn_hostname}`;
 
         return library.credentials.token_key ? BunnyToken.sign(host, path, library.credentials.token_key, expiresAt) : `${host}${path}`;
@@ -185,12 +237,25 @@ export class BunnyStreamProvider extends StorageProvider {
         return { referer: `${new URL(url).origin}/` };
     }
 
-    /** @inheritdoc */
+    /**
+     * Reads a rendition through the pull zone. A 404 is content that is not
+     * there; any other refusal (a 403 of a pull zone that does not take the
+     * service) is a failure of the provider, never an absence.
+     *
+     * @param library - The library.
+     * @param providerRef - The guid of the video.
+     * @param rendition - The rendition.
+     * @returns The content.
+     */
     public async read(library: LibraryContext, providerRef: string, rendition: string): Promise<ObjectContent> {
-        const url = await this.signedReadUrl(library, providerRef, rendition, new Date(Date.now() + 3600_000));
-        const response = await this.calls.fetch({ provider: this.name, operation: "read_video", library: library.externalId, subject: providerRef, retry: false }, url!, { method: "GET", headers: BunnyStreamProvider.cameFrom(url!), timeoutMs: null, accept: [403, 404] });
+        const url = this.pullZoneUrl(library, `/${encodeURIComponent(providerRef)}/${BunnyStreamProvider.renditionPath(rendition)}`, new Date(Date.now() + 3600_000));
+        const response = await this.calls.fetch({ provider: this.name, operation: "read_video", library: library.externalId, subject: providerRef, retry: false }, url, { method: "GET", headers: BunnyStreamProvider.cameFrom(url), timeoutMs: null, accept: [404] });
 
-        if (!response.ok || !response.body) throw ProblemError.notFound("Content");
+        if (response.status === 404 || !response.body) {
+            await response.body?.cancel().catch(() => undefined);
+
+            throw ProblemError.notFound("Content");
+        }
 
         const length = response.headers.get("content-length");
 
@@ -217,13 +282,7 @@ export class BunnyStreamProvider extends StorageProvider {
 
     /** @inheritdoc */
     public override async readAttachment(library: LibraryContext, fileRef: string, attachmentRef: string): Promise<Buffer> {
-        const settings = this.settingsSchema.parse(library.settings);
-
-        if (!settings.cdn_hostname) throw ProblemError.unprocessable("library_setting_missing", "Reading needs the cdn_hostname setting of the library.");
-
-        const path = `/${encodeURIComponent(fileRef)}/${attachmentRef.split("/").map(encodeURIComponent).join("/")}.vtt`;
-        const host = `${settings.cdn_scheme}://${settings.cdn_hostname}`;
-        const url = library.credentials.token_key ? BunnyToken.sign(host, path, library.credentials.token_key, new Date(Date.now() + 300_000)) : `${host}${path}`;
+        const url = this.pullZoneUrl(library, `/${encodeURIComponent(fileRef)}/${attachmentRef.split("/").map(encodeURIComponent).join("/")}.vtt`, new Date(Date.now() + 300_000));
         const response = await this.calls.fetch({ provider: this.name, operation: "read_caption", library: library.externalId, subject: fileRef }, url, { method: "GET", headers: BunnyStreamProvider.cameFrom(url), accept: [404] });
 
         if (response.status === 404) throw ProblemError.notFound("Attachment content");
@@ -250,18 +309,12 @@ export class BunnyStreamProvider extends StorageProvider {
             folder: null,
             mediaType: "video/mp4",
             sizeBytes: video.storageSize ?? null,
-            state: {
-                ready: video.status === FINISHED,
-                failed: FAILED.includes(video.status),
-                sizeBytes: video.storageSize ?? null,
-                mediaType: "video/mp4",
-                durationSeconds: video.length ?? null,
-                providerData: { status: video.status, available_resolutions: BunnyStreamProvider.resolutions(video), mp4_fallback: Boolean(video.hasMP4Fallback) },
-            },
+            state: BunnyStreamProvider.stateOf(video),
             attachments: (video.captions ?? []).map((caption) => ({
                 kind: "caption",
                 key: caption.srclang,
-                language: caption.srclang.replace(/-auto$/, "") || null,
+                origin: caption.srclang.endsWith(GENERATED_SUFFIX) ? ("generated" as const) : ("manual" as const),
+                language: caption.srclang.slice(0, caption.srclang.endsWith(GENERATED_SUFFIX) ? -GENERATED_SUFFIX.length : undefined) || null,
                 label: caption.label ?? null,
                 providerRef: `captions/${caption.srclang}`,
                 mediaType: "text/vtt",

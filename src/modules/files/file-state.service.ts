@@ -4,6 +4,7 @@ import type { Attachment, FileStatus, Prisma } from "@prisma/client";
 import DatabaseClock from "../../database/database-clock";
 import { activeClient, runTransaction } from "../../database/transaction-context";
 import { EventOutbox } from "../events/event-outbox";
+import JsonEquality from "../../shared/utils/json-equality.utils";
 import FileMapper from "./file.mapper";
 import { RenditionsCache } from "./renditions-cache";
 import type { FileWithLibrary } from "../../types/files/files.types";
@@ -93,7 +94,7 @@ export class FileStateService {
         }
 
         if (state.sha256 && state.sha256 !== file.sha256) changes.sha256 = state.sha256;
-        if (state.providerData && JSON.stringify(state.providerData) !== JSON.stringify(file.providerData)) changes.providerData = state.providerData as object;
+        if (state.providerData && !JsonEquality.same(state.providerData, file.providerData)) changes.providerData = state.providerData as object;
 
         const becomesAvailable = state.ready && WAITING.includes(file.status);
         const becomesProcessing = !state.ready && state.received === true && file.status === "pending_upload";

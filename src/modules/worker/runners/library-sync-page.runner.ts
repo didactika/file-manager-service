@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import DatabaseClock from "../../../database/database-clock";
 import { PrismaService } from "../../../database/prisma.service";
 import { runTransaction } from "../../../database/transaction-context";
+import JsonEquality from "../../../shared/utils/json-equality.utils";
 import { Semaphore } from "../../../shared/utils/semaphore";
 import { EventOutbox } from "../../events/event-outbox";
 import FileMapper from "../../files/file.mapper";
@@ -101,6 +102,13 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     /**
      * Applies the files of a page and stamps them with the generation.
      *
+     * A file that did not change is not written, beyond that stamp: what the
+     * provider says is compared with what is kept by content, never as text,
+     * since `jsonb` keeps the keys of an object in its own order. The
+     * renditions a listing gave count as just read, so the files whose
+     * renditions are kept have their cache renewed by one statement for the
+     * page rather than one write for each.
+     *
      * @param library - The open library.
      * @param items - The files the provider listed.
      * @param generation - The task of the synchronisation.
@@ -125,7 +133,7 @@ export class LibrarySyncPageRunner implements ProcessRunner {
                     ? await this.reconcileAttachments(file, item, listedAt)
                     : await this.adoptAttachments(file.id, item);
 
-                if (item.renditions && outcome !== "available" && file.status === "available" && JSON.stringify(RenditionsCache.toRow(item.renditions)) !== JSON.stringify(file.renditions)) {
+                if (item.renditions && outcome !== "available" && file.status === "available" && !JsonEquality.same(RenditionsCache.toRow(item.renditions), file.renditions)) {
                     await this.renditions.keep(file.id, item.renditions);
                 }
 
@@ -142,6 +150,10 @@ export class LibrarySyncPageRunner implements ProcessRunner {
             where: { libraryId: library.row.id, providerRef: { in: refs }, OR: [{ syncGeneration: null }, { syncGeneration: { not: generation } }] },
             data: { syncGeneration: generation, syncedAt: listedAt },
         });
+
+        const confirmed = items.filter((item) => item.renditions).map((item) => item.providerRef);
+
+        if (confirmed.length > 0) await this.prisma.file.updateMany({ where: { libraryId: library.row.id, providerRef: { in: confirmed }, status: "available" }, data: { renditionsAt: listedAt } });
 
         return counts;
     }

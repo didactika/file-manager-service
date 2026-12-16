@@ -119,7 +119,8 @@ Every event is written to the outbox in the same transaction as its change, so a
 | The content never arrives | The file stays `pending`; its check gives up after `UPLOAD_VERIFICATION_MAX_HOURS` |
 | A provider notice is forged or repeated | A forged one answers `401 invalid_signature` and is audited; a repeated one finds its job already queued and adds nothing. Either way, the state is read from the provider before anything is published |
 | A job runs out of attempts | It ends `FAILED`, `notification_generated` is published in the same transaction, its task closes `failed`, and an order gets its answer with `retries_exhausted` |
-| A worker dies | Its jobs stay reserved until their lease expires, five minutes after the last renewal; then another worker takes them |
+| A worker dies | Its jobs stay reserved until their *lease* (the reservation, five minutes with the default settings) expires; another worker then takes them, and the lost run counts as an attempt, so a job that keeps stopping its worker fails at `WORKER_MAX_ATTEMPTS`. A late result of the dead worker is discarded: only the worker that holds the lease can write it |
+| A job keeps waiting | Every wait is counted from the first one; after six hours of waits the job fails and says what it was waiting for |
 | A worker is stopped | It gives the jobs in flight ten seconds to finish and hands the rest back to the queue |
 | The message bus is down | Events wait in the outbox; orders wait in the broker. Nothing is lost |
 | The API restarts | Files, uploads and grants are in the database. An upload through the service that was cut must be sent again with the same address while it has not expired |

@@ -36,7 +36,7 @@ Analysis: [README](../../../analysis/use-cases/orderAttachment/README.md)
 | --- | --- | --- | --- |
 | Order `<EVENT_NAMESPACE>.store_attachment` | `uuid`, `fired_at`, `request`, `requester`, `file.uuid`, `attachment`, `replace` | one job | acknowledged without answer when untrusted or invalid |
 | Answer `attachment_stored` | the order | `file`, `attachment` (with `sha256`), `request`, `requester` | none |
-| Answer `attachment_refused` | the order | `request`, `requester`, `file`, `attachment`, `failure` (`reason_code`, `message`, `retryable`) | `invalid_attachment`, `exists`, `manual_exists`, `file_not_found`, `retries_exhausted` |
+| Answer `attachment_refused` | the order | `request`, `requester`, `file`, `attachment`, `failure` (`reason_code`, `message`, `retryable`) | `invalid_attachment`, `exists`, `superseded`, `manual_exists`, `file_not_found`, `retries_exhausted` |
 
 ## Data touched
 

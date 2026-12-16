@@ -16,8 +16,8 @@ import { LibraryResolver } from "../libraries/library.resolver";
 import type { GrantCreateSchema } from "../../shared/http/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
-import type { GrantIssue, GrantRevocation, GrantSheet, GrantStatus, IssuedGrant, OwnedGrantRow, Redemption } from "../../types/grants/grants.types";
-import type { Rendition } from "../../types/providers/provider.types";
+import type { GrantInspection, GrantIssue, GrantRevocation, GrantSheet, GrantStatus, IssuedGrant, OwnedGrantRow, Redemption } from "../../types/grants/grants.types";
+import type { ByteRangeRequest, Rendition } from "../../types/providers/provider.types";
 import RenditionChoice from "./rendition-choice";
 
 /** What a person reads when a grant no longer works, by why. */
@@ -217,24 +217,36 @@ export class GrantsService {
     }
 
     /**
+     * Tells what a grant gives without using it, as `HEAD` asks: it checks the
+     * grant and its file as a redemption does, but counts no use, asks the
+     * provider for no address and reads no content.
+     *
+     * @param token - The token of the grant.
+     * @returns The type of the content, its size when the grant reads the original, and whether the service streams it.
+     * @throws ProblemError 404 `grant_not_found` when no grant has this token, 410 `grant_gone` with its `reason` when it no longer works.
+     */
+    public async inspect(token: string): Promise<GrantInspection> {
+        const { grant, file } = await this.working(token);
+        const library = await this.resolver.openRow(file.library);
+        const original = grant.rendition === "original";
+
+        return {
+            mediaType: original ? file.mediaType : "application/octet-stream",
+            sizeBytes: original && file.sizeBytes !== null ? Number(file.sizeBytes) : null,
+            streamed: !library.provider.canIn(library.context, "signed_urls"),
+        };
+    }
+
+    /**
      * Redeems a grant.
      *
      * @param token - The token of the grant.
+     * @param range - The range of bytes asked for; only a stream serves it, an address of the provider serves its own.
      * @returns Where the content is, or the content.
-     * @throws ProblemError 404 `grant_not_found` when no grant has this token, 410 `grant_gone` with its `reason` when it no longer works.
+     * @throws ProblemError 404 `grant_not_found` when no grant has this token, 410 `grant_gone` with its `reason` when it no longer works, 416 when the range is outside the content (no use is counted).
      */
-    public async redeem(token: string): Promise<Redemption> {
-        if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw GrantsService.notFound();
-
-        const grant = await this.sheet(Prisma.sql`"grant"."token_hash" = ${HashUtils.sha256(token)}`);
-
-        if (!grant) throw GrantsService.notFound();
-        if (grant.status !== "active") throw this.refused(grant, grant.status);
-
-        const file = await this.prisma.file.findUnique({ where: { id: grant.fileId }, include: { library: true } });
-
-        if (!file || file.status !== "available") throw this.refused(grant, "file_unavailable");
-
+    public async redeem(token: string, range?: ByteRangeRequest): Promise<Redemption> {
+        const { grant, file } = await this.working(token);
         const library = await this.resolver.openRow(file.library);
         const now = await DatabaseClock.now(this.prisma);
         const urlExpiry = new Date(Math.min(now.getTime() + this.config.getOrThrow<number>("READ_URL_SECONDS") * 1000, grant.expiresAt.getTime()));
@@ -246,7 +258,7 @@ export class GrantsService {
             return { kind: "redirect", url };
         }
 
-        const content = await library.provider.read(library.context, file.providerRef, grant.rendition);
+        const content = await library.provider.read(library.context, file.providerRef, grant.rendition, range);
 
         try {
             await this.use(grant);
@@ -257,6 +269,28 @@ export class GrantsService {
         }
 
         return { kind: "stream", content, grant: { id: grant.id, msUntilExpiry: grant.expiresAt.getTime() - now.getTime() } };
+    }
+
+    /**
+     * The grant of a token and its file, when both still work.
+     *
+     * @param token - The token of the grant.
+     * @returns The grant and its file.
+     * @throws ProblemError 404 `grant_not_found` when no grant has this token, 410 `grant_gone` with its `reason` when it no longer works.
+     */
+    private async working(token: string): Promise<{ grant: GrantSheet; file: FileWithLibrary }> {
+        if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw GrantsService.notFound();
+
+        const grant = await this.sheet(Prisma.sql`"grant"."token_hash" = ${HashUtils.sha256(token)}`);
+
+        if (!grant) throw GrantsService.notFound();
+        if (grant.status !== "active") throw this.refused(grant, grant.status);
+
+        const file = await this.prisma.file.findUnique({ where: { id: grant.fileId }, include: { library: true } });
+
+        if (!file || file.status !== "available") throw this.refused(grant, "file_unavailable");
+
+        return { grant, file };
     }
 
     /**

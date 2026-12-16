@@ -79,7 +79,7 @@ export interface OrderFailureBody<Code extends string> {
 export type ReadGrantRefusalCode = "file_not_found" | "file_not_available" | "no_audio" | "rendition_not_found" | "invalid_order" | "retries_exhausted";
 
 /** Why `store_attachment` was refused. */
-export type AttachmentRefusalCode = "manual_exists" | "exists" | "file_not_found" | "invalid_attachment" | "invalid_order" | "retries_exhausted";
+export type AttachmentRefusalCode = "manual_exists" | "exists" | "superseded" | "file_not_found" | "invalid_attachment" | "invalid_order" | "retries_exhausted";
 
 /** Why `read_attachment` was refused. */
 export type AttachmentReadRefusalCode = "attachment_not_found" | "attachment_too_large" | "attachment_not_text" | "file_not_found" | "invalid_order" | "retries_exhausted";

@@ -32,8 +32,8 @@ describe("the orders", () => {
     });
 
     it("turns replace into write conditions or a refusal", () => {
-        const generated = { origin: "generated" as const, sha256: "a".repeat(64) };
-        const manual = { origin: "manual" as const, sha256: "b".repeat(64) };
+        const generated = { origin: "generated" as const, sha256: "a".repeat(64), firedAt: null };
+        const manual = { origin: "manual" as const, sha256: "b".repeat(64), firedAt: null };
 
         expect(AttachmentReplacePolicy.decide(null, "always")).toEqual({ write: true, conditions: {} });
         expect(AttachmentReplacePolicy.decide(manual, "always")).toEqual({ write: true, conditions: {} });
@@ -42,6 +42,21 @@ describe("the orders", () => {
         expect(AttachmentReplacePolicy.decide(manual, "generated_only")).toMatchObject({ write: false, reason: "manual_exists" });
         expect(AttachmentReplacePolicy.decide(null, "never")).toEqual({ write: true, conditions: { ifNoneMatch: "*" } });
         expect(AttachmentReplacePolicy.decide(generated, "never")).toMatchObject({ write: false, reason: "exists" });
+    });
+
+    it("refuses an order asked for before the write the attachment holds, whatever its policy, and writes a later one under its instant", () => {
+        const earlier = new Date("2026-12-11T09:00:00.000Z");
+        const later = new Date("2026-12-11T09:05:00.000Z");
+        const stored = { origin: "generated" as const, sha256: "a".repeat(64), firedAt: later };
+
+        for (const replace of ["always", "generated_only", "never"] as const) {
+            expect(AttachmentReplacePolicy.decide(stored, replace, earlier), replace).toMatchObject({ write: false, reason: "superseded" });
+        }
+
+        expect(AttachmentReplacePolicy.decide(stored, "always", new Date("2026-12-11T09:10:00.000Z"))).toEqual({ write: true, conditions: { firedAt: new Date("2026-12-11T09:10:00.000Z") } });
+        expect(AttachmentReplacePolicy.decide(stored, "generated_only", later)).toEqual({ write: true, conditions: { ifMatch: "a".repeat(64), firedAt: later } });
+        expect(AttachmentReplacePolicy.decide({ ...stored, firedAt: null }, "always", earlier)).toEqual({ write: true, conditions: { firedAt: earlier } });
+        expect(AttachmentReplacePolicy.decide(stored, "always")).toEqual({ write: true, conditions: {} });
     });
 
     it("chooses the attachment an order names: its key, or its language, the same tag before the same primary subtag, the first by key", () => {

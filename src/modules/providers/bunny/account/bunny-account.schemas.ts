@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { digits } from "../../../../shared/http/api.schemas";
 
 /** Settings of the library this module registers, written in the block of its provider as in `POST /v1/libraries/{provider}`. */
 const Settings = z.record(z.string(), z.unknown()).default({});
 
 /** Query of `GET /v1/providers/bunny-stream/video-libraries`: the page. */
 export const BunnyVideoLibraryListQuerySchema = z.object({
-    page: z.coerce.number().int().min(1).default(1),
-    limit: z.coerce.number().int().min(1).max(200).default(50),
+    page: digits(z.number().int().min(1)).default(1),
+    limit: digits(z.number().int().min(1).max(200)).default(50),
 }).strict();
 
 /** Body of `POST /v1/providers/bunny-stream/video-libraries`. */

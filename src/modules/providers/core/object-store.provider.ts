@@ -1,16 +1,19 @@
 import { Readable } from "node:stream";
+import ByteRanges from "../../../shared/http/byte-ranges";
 import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import MediaTypes from "./media-types";
 import { StorageProvider } from "./storage-provider";
 import type {
     AttachmentContent,
+    ByteRangeRequest,
     LibraryContext,
     ListedPage,
     NewObject,
     ObjectContent,
     ObjectState,
     ReservedObject,
+    ResolvedRange,
 } from "../../../types/providers/provider.types";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
 
@@ -45,14 +48,16 @@ export abstract class ObjectStoreProvider extends StorageProvider {
     protected abstract putObject(library: LibraryContext, key: string, body: Readable | Buffer, sizeBytes: number | null, mediaType: string): Promise<void>;
 
     /**
-     * Reads an object.
+     * Reads an object, or one range of it. A module that reads the range says
+     * so with `range` in the answer; one that cannot answers the whole object.
      *
      * @param library - The library.
      * @param key - The full key.
+     * @param range - The positions to read, within the size of the object.
      * @returns The content.
      * @throws ProblemError 404 when the object does not exist.
      */
-    protected abstract getObject(library: LibraryContext, key: string): Promise<ObjectContent>;
+    protected abstract getObject(library: LibraryContext, key: string, range?: ResolvedRange): Promise<ObjectContent>;
 
     /**
      * Reads what the store says about an object.
@@ -111,11 +116,34 @@ export abstract class ObjectStoreProvider extends StorageProvider {
         return { ready: true, sizeBytes: stored.sizeBytes, mediaType: stored.mediaType ?? undefined, sha256: stored.sha256 ?? null };
     }
 
-    /** @inheritdoc */
-    public async read(library: LibraryContext, providerRef: string, rendition: string): Promise<ObjectContent> {
+    /**
+     * Reads the content of a file, or one range of it: the range is placed
+     * within the size the store tells, and refused with 416 when it covers no
+     * byte of it.
+     *
+     * @param library - The library.
+     * @param providerRef - Where the provider keeps the file.
+     * @param rendition - The rendition to read; an object store keeps only the original.
+     * @param range - The range of bytes asked for.
+     * @returns The content.
+     * @throws ProblemError 404 when the content or the rendition does not exist, 416 when the range covers none of it.
+     */
+    public async read(library: LibraryContext, providerRef: string, rendition: string, range?: ByteRangeRequest): Promise<ObjectContent> {
         if (rendition !== "original") throw ProblemError.notFound("Rendition");
+        if (!range) return await this.getObject(library, providerRef);
 
-        return await this.getObject(library, providerRef);
+        const stored = await this.headObject(library, providerRef);
+
+        if (!stored) throw ProblemError.notFound("Content");
+        if (stored.sizeBytes === null) return await this.getObject(library, providerRef);
+
+        const placed = ByteRanges.resolve(range, stored.sizeBytes);
+
+        if (!placed) throw ProblemError.rangeNotSatisfiable(stored.sizeBytes);
+
+        const content = await this.getObject(library, providerRef, placed);
+
+        return content.range ? { ...content, range: { ...content.range, total: content.range.total ?? stored.sizeBytes } } : content;
     }
 
     /** @inheritdoc */

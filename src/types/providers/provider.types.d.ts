@@ -148,8 +148,30 @@ export interface ListedPage {
 /** Content read from the provider. */
 export interface ObjectContent {
     readonly stream: Readable;
+    /** The bytes the stream carries, when known: the whole content, or the range when there is one. */
     readonly sizeBytes: number | null;
     readonly mediaType: string;
+    /** The range the stream carries, when only a range of the content was read. */
+    readonly range?: ContentRange;
+}
+
+/**
+ * One range of bytes a client asks for, as `Range` says it: from a first
+ * position to a last one or to the end, or the last `suffix` bytes.
+ */
+export type ByteRangeRequest = { readonly start: number; readonly end: number | null } | { readonly suffix: number };
+
+/** The first and the last position of a range of a content whose size is known, both included. */
+export interface ResolvedRange {
+    readonly start: number;
+    readonly end: number;
+}
+
+/** A range of a content as it is sent: its positions, both included, and the size of the whole when known. */
+export interface ContentRange {
+    readonly start: number;
+    readonly end: number;
+    readonly total: number | null;
 }
 
 /** An attachment to store. */

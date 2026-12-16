@@ -31,8 +31,11 @@ info:
     **Access.** Every route asks for `Authorization: Bearer`, with scopes by action and by
     library; the only exceptions are the read grant (`GET /v1/content/{token}`, where the token
     is the credential), the notices of a provider (signed) and the health routes. Each operation
-    checks that the object belongs to a library the identity may see. Requests are limited by
-    identity and by route (`429`).
+    checks that the object belongs to a library the identity may see. Requests are limited to
+    `RATE_LIMIT_PER_MINUTE` a minute: those of an identity by the identity, once its credential is
+    checked; failed authentications, and the routes without a credential, by the address they come
+    from (`429` with `Retry-After`). An address that keeps failing to authenticate is refused before
+    its credential is checked. The health routes are not counted.
 
     **Secrets.** The credentials of a provider are written through the API and never returned,
     and no response carries an address signed by a provider, with one exception by nature: the
@@ -40,8 +43,16 @@ info:
 
     **Conventions.** Every identifier that is a uuid is called `uuid`; no internal database
     identifier is ever returned. Lists are paged with a cursor. Errors use
-    `application/problem+json`. Every file, task and
+    `application/problem+json`, also those of the router itself: an address that is not
+    valid (`400`) or with a segment longer than the router takes (`414`). Every file, task and
     grant is traced by its own `uuid`; no identifier from another system is kept or passed on.
+
+    **Input.** Text in an address, a query or a body that the database cannot keep, a NUL
+    character or broken UTF-16 (half of a surrogate pair), is refused with `400` wherever it is.
+    A route that takes a body takes `application/json`, at most `BODY_LIMIT_BYTES` (`413`); a body
+    of another type is `415`, except where a route says it reads its body itself (the content of
+    an upload, a form, a notice of a provider). `page` and `limit` are decimal digits; a list
+    parameter may repeat up to 200 times. A malformed `uuid` in an address is `400`.
 
     Every example uses invented data.
 servers: [{url: 'https://files.example.org', description: Example deployment}]
@@ -168,6 +179,7 @@ paths:
                       - { name: api_key, required: true }
                       - { name: token_key, required: false }
                       - { name: webhook_secret, required: false }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -296,7 +308,9 @@ paths:
         there and its settings; `GET /v1/providers/{provider}` gives the JSON Schema of that
         block. What identifies the library at the provider becomes its `external_id`, the
         second piece of its address. Its credentials are set afterwards with
-        `PUT .../credentials`; no response ever returns them. `library_registered` is published.
+        `PUT .../credentials`; no response ever returns them. `library_registered` is published,
+        once: of registrations of the same library that race, one answers `201` and the others
+        `409`.
       security: [{bearer: ['libraries:admin']}]
       requestBody:
         required: true
@@ -330,6 +344,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
           description: The provider named in the address is not turned on in this deployment.
           content:
@@ -344,6 +360,8 @@ paths:
                     detail: The provider gcs is not available in this deployment.
                     code: provider_not_available
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/libraries/{provider}/{external_id}':
     parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     get:
@@ -369,6 +387,7 @@ paths:
                       fields: [{name: api_key, source: reference, set_at: '2026-12-11T08:00:30.000Z', last4: null}]
                     created_at: '2026-12-11T08:00:00.000Z'
                     updated_at: '2026-12-11T08:00:30.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -412,7 +431,24 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: 'The request is understood but cannot be done as asked; `code` says why: `library_place_fixed`, `library_not_found_at_provider`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                placeFixed:
+                  value:
+                    type: 'https://files.example.org/problems/library-place-fixed'
+                    title: Unprocessable request
+                    status: 422
+                    detail: 'bunny_stream.library_id cannot change: register another library instead.'
+                    code: library_place_fixed
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
     delete:
       tags: [libraries]
       operationId: removeLibrary
@@ -423,9 +459,11 @@ paths:
       security: [{bearer: ['libraries:admin']}]
       responses:
         '204': { description: Removed. }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
   '/v1/libraries/{provider}/{external_id}/credentials':
     parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
@@ -464,7 +502,24 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: 'The request is understood but cannot be done as asked; `code` says why: `secret_not_found`, `secret_store_not_configured`, `credentials_invalid`, `library_not_found_at_provider`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                secretNotFound:
+                  value:
+                    type: 'https://files.example.org/problems/secret-not-found'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The secret bunny_stream_100001 does not exist.
+                    code: secret_not_found
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/libraries/{provider}/{external_id}/sync':
     parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     post:
@@ -494,9 +549,11 @@ paths:
                     result: null
                     created_at: '2026-12-11T08:30:00.000Z'
                     finished_at: null
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
   /v1/providers/bunny-stream/video-libraries:
@@ -537,6 +594,7 @@ paths:
                       self: { href: 'https://files.example.org/v1/providers/bunny-stream/video-libraries?page=1&limit=50' }
                       first: { href: 'https://files.example.org/v1/providers/bunny-stream/video-libraries?page=1&limit=50' }
                       last: { href: 'https://files.example.org/v1/providers/bunny-stream/video-libraries?page=1&limit=50' }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -592,6 +650,8 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '422':
           description: The service has no account key, or Bunny refused the name.
@@ -662,6 +722,8 @@ paths:
         '429': { $ref: '#/components/responses/RateLimited' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422':
           description: The service has no account key.
           content:
@@ -718,6 +780,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '422':
           description: The service has no account key, or Bunny gives no key to check the notices with.
@@ -777,6 +840,8 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '422':
           description: The service has no account key, or Bunny refused the name.
@@ -885,8 +950,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: 'The request is understood but cannot be done as asked; `code` says why: `upload_too_large`, `source_url_not_https`, `source_url_invalid`, `source_host_not_allowed`, `source_url_unresolvable`, `library_setting_missing`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                uploadTooLarge:
+                  value:
+                    type: 'https://files.example.org/problems/upload-too-large'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The content is larger than this deployment accepts through the service.
+                    code: upload_too_large
+                sourceNotAllowed:
+                  value:
+                    type: 'https://files.example.org/problems/source-host-not-allowed'
+                    title: Unprocessable request
+                    status: 422
+                    detail: The host of the address is not in the allowed list.
+                    code: source_host_not_allowed
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
     get:
       tags: [files]
       operationId: listFiles
@@ -899,12 +988,12 @@ paths:
       parameters:
         - name: folder
           in: query
-          description: Only the files of this folder.
-          schema: { type: string }
+          description: 'Only the files of this folder, a path as a folder is written: no empty, `.` or `..` part.'
+          schema: { type: string, maxLength: 1024 }
           example: courses/2026
         - name: uuid
           in: query
-          description: Only these files. Repeat the parameter or separate the uuids with commas; at most 200.
+          description: Only these files. Repeat the parameter (up to 200 times) or separate the uuids with commas; at most 200.
           style: form
           explode: true
           schema: { type: array, maxItems: 200, items: { type: string, format: uuid } }
@@ -916,12 +1005,12 @@ paths:
           example: available
         - name: media_type
           in: query
-          description: A media type; `*` is accepted as the subtype.
-          schema: { type: string }
+          description: 'A media type, `type/subtype`, or `type/*` for every subtype of a type.'
+          schema: { type: string, maxLength: 255, pattern: '^[a-zA-Z0-9!#$&^_.+-]+/(\*|[a-zA-Z0-9!#$&^_.+-]+)$' }
           example: video/*
         - name: q
           in: query
-          description: 'Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text. Where the trigram index of the names could not be built (the database user may not create `pg_trgm`), only the names that start with this text match.'
+          description: 'Only the files whose name contains this text literally (`%` and `_` are not wildcards), whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text. Where the trigram index of the names could not be built (the database user may not create `pg_trgm`), only the names that start with this text match.'
           schema: { type: string, minLength: 1, maxLength: 1024 }
           example: Lesson
         - name: updated_since
@@ -972,6 +1061,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/libraries/{provider}/{external_id}/files/upload':
     parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
     post:
@@ -1045,7 +1136,7 @@ paths:
                       created_at: '2026-12-11T08:58:00.000Z'
                       updated_at: '2026-12-11T08:58:05.000Z'
         '400':
-          description: 'The body is not a form, has no `file`, has a field after it, or describes the file wrongly.'
+          description: 'The body is not a form, has no `file`, has a field after it, or describes the file wrongly: the name of the file sent counts as `name` and the type declared for it as `media_type`, and both are checked as such.'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -1067,6 +1158,20 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '410':
+          description: 'The file was deleted while its content arrived: the content is removed again from the provider.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                deleted:
+                  value:
+                    type: 'https://files.example.org/problems/file-deleted'
+                    title: Gone
+                    status: 410
+                    detail: The file was deleted while its content arrived.
+                    code: file_deleted
+                    reason: deleted
         '413':
           description: The content is larger than `PROXY_UPLOAD_MAX_BYTES`; nothing is left behind.
           content:
@@ -1081,6 +1186,8 @@ paths:
                     detail: The content is larger than this deployment accepts.
                     code: payload_too_large
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/files/{uuid}':
     parameters: [{$ref: '#/components/parameters/FileUuid'}]
     get:
@@ -1165,11 +1272,14 @@ paths:
                         media_type: text/vtt
                         size_bytes: 48213
                         updated_at: '2026-12-11T09:02:18.300Z'
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
     patch:
       tags: [files]
       operationId: updateFile
@@ -1211,6 +1321,8 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
     delete:
       tags: [files]
@@ -1221,14 +1333,18 @@ paths:
         late notice or synchronisation does not bring it back, and publishes `file_deleted`; then
         removes its content at the provider. When the provider fails, the call still answers
         `204`: a `PROVIDER_OBJECT_DELETION` job removes the content later and tries again until
-        the provider confirms, and raises `notification_generated` if it never does.
+        the provider confirms, and raises `notification_generated` if it never does. Of two
+        deletions of one file that race, one answers `204` and the other `410`, and `file_deleted`
+        is published once.
       security: [{bearer: ['files:delete']}]
       responses:
         '204': { description: Deleted. }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
   '/v1/files/{uuid}/refresh':
     parameters: [{$ref: '#/components/parameters/FileUuid'}]
@@ -1263,11 +1379,15 @@ paths:
                     bunny_stream: { video_id: 6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e, status: 4, available_resolutions: [240p, 360p], mp4_fallback: true }
                     created_at: '2026-12-11T08:58:00.000Z'
                     updated_at: '2026-12-11T10:12:00.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   /v1/files/batch/get:
     post:
       tags: [files]
@@ -1282,7 +1402,7 @@ paths:
               type: object
               required: [uuids]
               properties:
-                uuids: { type: array, minItems: 1, items: {type: string, format: uuid} }
+                uuids: { type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid} }
                 include: { type: array, items: {type: string, enum: [renditions, attachments]} }
             examples:
               two:
@@ -1340,7 +1460,11 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   /v1/files/batch/update:
     post:
       tags: [files]
@@ -1406,6 +1530,8 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
   /v1/files/batch/delete:
     post:
@@ -1417,6 +1543,8 @@ paths:
         larger one answers `202` with a task to follow. Each file deleted publishes
         `file_deleted`. A file is `deleted` once it is deleted here; its content at the provider
         is removed in the same call, or by a `PROVIDER_OBJECT_DELETION` job when the provider fails.
+        A file another call deleted first, such as a batch that overlaps, is `not_found`: every
+        file is deleted, and `file_deleted` published, once.
       security: [{bearer: ['files:delete']}]
       requestBody:
         required: true
@@ -1425,7 +1553,7 @@ paths:
             schema:
               type: object
               required: [uuids]
-              properties: { uuids: {type: array, minItems: 1, items: {type: string, format: uuid}} }
+              properties: { uuids: {type: array, minItems: 1, maxItems: 10000, items: {type: string, format: uuid}} }
             examples:
               two: { value: {uuids: [3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f, 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a]} }
       responses:
@@ -1458,6 +1586,8 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
   '/v1/libraries/{provider}/{external_id}/folders':
     parameters: [{$ref: '#/components/parameters/LibraryProvider'}, {$ref: '#/components/parameters/LibraryExternalId'}]
@@ -1525,6 +1655,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
     delete:
       tags: [folders]
@@ -1540,10 +1672,12 @@ paths:
           required: true
       responses:
         '204': { description: Deleted. }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
   '/v1/files/{uuid}/attachments':
     parameters: [{$ref: '#/components/parameters/FileUuid'}]
@@ -1616,8 +1750,12 @@ paths:
       tags: [attachments]
       operationId: getAttachment
       summary: Read an attachment
-      description: '`application/json` gives its record; any other accepted type gives its content, as stored.'
+      description: >-
+        `application/json` gives its record; any other accepted type gives its content, as stored,
+        with its own media type. With `If-None-Match` naming its `ETag`, the answer is `304`
+        without a body.
       security: [{bearer: ['files:read']}]
+      parameters: [{$ref: '#/components/parameters/IfNoneMatch'}]
       responses:
         '200':
           description: The record or the content.
@@ -1652,11 +1790,22 @@ paths:
 
                     00:00:04.600 --> 00:00:08.120
                     Hoy veremos cómo se organiza el material.
+            '*/*':
+              schema: { type: string, format: binary }
+        '304':
+          description: The reader has the content stored now.
+          headers:
+            ETag:
+              description: 'The fingerprint of the content, quoted.'
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
     put:
       tags: [attachments]
       operationId: putAttachment
@@ -1739,25 +1888,46 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: 'The request is understood but cannot be done as asked; `code` says why: `attachment_too_large`, `attachment_kind_not_supported`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                tooLarge:
+                  value:
+                    type: 'https://files.example.org/problems/attachment-too-large'
+                    title: Unprocessable request
+                    status: 422
+                    detail: caption/es is larger than 5 MiB.
+                    code: attachment_too_large
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
     delete:
       tags: [attachments]
       operationId: deleteAttachment
       summary: Remove an attachment
       description: >-
         With `If-Match` it is removed only if the one stored has not changed since it was
-        read (`412` otherwise). `attachment_removed` is published.
+        read (`412` otherwise), as `If-Match` says for a write. `attachment_removed` is published.
       security: [{bearer: ['attachments:write']}]
       parameters: [{$ref: '#/components/parameters/IfMatch'}]
       responses:
         '204': { description: Removed. }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/files/{uuid}/attachments/batch':
     parameters: [{$ref: '#/components/parameters/FileUuid'}]
     post:
@@ -1845,8 +2015,12 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/files/{uuid}/grants':
     parameters: [{$ref: '#/components/parameters/FileUuid'}]
     post:
@@ -1893,8 +2067,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '410': { $ref: '#/components/responses/Gone' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: 'The request is understood but cannot be done as asked; `code` says why: `no_audio`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                noAudio:
+                  value:
+                    type: 'https://files.example.org/problems/no-audio'
+                    title: Unprocessable request
+                    status: 422
+                    detail: No rendition of the file has audio.
+                    code: no_audio
         '429': { $ref: '#/components/responses/RateLimited' }
         '501': { $ref: '#/components/responses/NotSupported' }
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/grants/{uuid}':
     parameters: [{$ref: '#/components/parameters/GrantUuid'}]
     get:
@@ -1921,6 +2112,7 @@ paths:
                     uses: 2
                     revoked_at: '2026-12-11T14:20:00.000Z'
                     created_at: '2026-12-11T14:00:01.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/GrantNotFound' }
@@ -1936,11 +2128,55 @@ paths:
       security: [{bearer: ['grants:create']}]
       responses:
         '204': { description: Revoked; the address stops working at once. }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/GrantNotFound' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/RateLimited' }
   '/v1/content/{token}':
+    head:
+      tags: [grants]
+      operationId: inspectGrant
+      summary: Tell what a grant gives, without using it
+      description: >-
+        The same checks and refusals as `GET`, but no use is counted, no address of the provider
+        is asked for and no content is read: the answer carries the media type of the content and,
+        for the original, its size, and `Accept-Ranges: bytes` when the service streams it itself
+        and so serves ranges. A link preview or a player that probes the address does not spend a
+        grant of one use.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: The token of the read grant.
+          schema: { type: string }
+          example: l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8
+      responses:
+        '200':
+          description: The grant works.
+          headers:
+            Content-Type: { description: The media type of the content., schema: {type: string} }
+            Content-Length: { description: 'The size of the original, when the grant reads it and the size is known.', schema: {type: integer} }
+            Accept-Ranges: { description: '`bytes` when the service streams the content and serves ranges.', schema: {type: string} }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '404': { $ref: '#/components/responses/GrantNotFound' }
+        '410':
+          description: 'The grant no longer works: `reason` says why, as for `GET`.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                revoked:
+                  value:
+                    type: 'https://files.example.org/problems/grant-gone'
+                    title: Gone
+                    status: 410
+                    detail: The read grant was revoked.
+                    code: grant_gone
+                    reason: revoked
+        '429': { $ref: '#/components/responses/RateLimited' }
     get:
       tags: [grants]
       operationId: redeemGrant
@@ -1953,7 +2189,10 @@ paths:
         When the provider cannot sign an address for the library (local disk, WebDAV, a
         Bunny library without its `token_key`), the content is streamed from the provider
         instead, which also counts one use; the stream is cut when the client leaves and
-        when the grant expires or is revoked. A provider is never answered as a missing
+        when the grant expires or is revoked. A stream serves one range of bytes when `Range` asks
+        for one (`206`, which counts one use) and answers `416` without counting a use when the range
+        is outside the content; a `Range` it does not serve (several ranges, another unit, a last
+        position before the first) is ignored and the whole content is sent. A provider is never answered as a missing
         file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.
       security: []
       parameters:
@@ -1963,9 +2202,25 @@ paths:
           description: The token of the read grant.
           schema: { type: string }
           example: l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8
+        - name: Range
+          in: header
+          required: false
+          description: 'One range of bytes, `bytes=<first>-[<last>]` or `bytes=-<suffix>`; only a streamed content serves it.'
+          schema: { type: string }
+          example: bytes=0-1048575
       responses:
         '200':
           description: The content, streamed from a provider that cannot sign an address.
+          headers:
+            Accept-Ranges: { description: 'Always `bytes`.', schema: {type: string} }
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '206':
+          description: The range of bytes asked for, streamed from a provider that cannot sign an address.
+          headers:
+            Content-Range: { description: 'The range sent and the size of the content, `bytes <first>-<last>/<size>`.', schema: {type: string}, example: 'bytes 0-1048575/734003200' }
+            Accept-Ranges: { description: 'Always `bytes`.', schema: {type: string} }
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
@@ -1975,6 +2230,7 @@ paths:
             Location:
               description: 'Address of the provider, signed and valid for `READ_URL_SECONDS` at most, never beyond the expiry of the grant.'
               schema: { type: string, format: uri }
+        '400': { $ref: '#/components/responses/Invalid' }
         '404': { $ref: '#/components/responses/GrantNotFound' }
         '410':
           description: 'The grant no longer works: `reason` says whether it expired, was revoked, has no uses left, or its file is no longer available.'
@@ -2006,6 +2262,21 @@ paths:
                     detail: The read grant has no uses left.
                     code: grant_gone
                     reason: exhausted
+        '416':
+          description: 'The range asked for is outside the content; no use is counted.'
+          headers:
+            Content-Range: { description: '`bytes */<size>`', schema: {type: string}, example: 'bytes */734003200' }
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                outside:
+                  value:
+                    type: 'https://files.example.org/problems/range-not-satisfiable'
+                    title: Range not satisfiable
+                    status: 416
+                    detail: The range asked for is outside the content.
+                    code: range_not_satisfiable
         '429': { $ref: '#/components/responses/RateLimited' }
         '502': { $ref: '#/components/responses/ProviderError' }
         '503': { $ref: '#/components/responses/ProviderUnavailable' }
@@ -2058,6 +2329,7 @@ paths:
                 properties:
                   accepted: { type: boolean, const: true }
               examples: { accepted: {value: {accepted: true}} }
+        '400': { $ref: '#/components/responses/Invalid' }
         '401':
           description: The signature is missing or does not match.
           content:
@@ -2085,7 +2357,8 @@ paths:
         and is passed on to the provider as it arrives, never stored on the service. The
         token of the grant is the credential, and it works once: one request at a time
         sends it, and a request that fails hands it back until it expires, unless the
-        provider refused the content for good, which fails the file.
+        provider refused the content for good, which fails the file. A file deleted while its
+        content arrives does not keep it: the content is removed again and the answer is `410`.
       security: []
       parameters:
         - name: token
@@ -2113,6 +2386,7 @@ paths:
               examples:
                 available: {value: {uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e, status: available}}
                 processing: {value: {uuid: 5a4b3c2d-9b8a-4c7d-8e6f-3f2e1d0c1e0f, status: processing}}
+        '400': { $ref: '#/components/responses/Invalid' }
         '404':
           description: No pending upload has this token, or it expired.
           content:
@@ -2127,6 +2401,20 @@ paths:
                     detail: Upload not found.
                     code: not_found
         '409': { $ref: '#/components/responses/Conflict' }
+        '410':
+          description: 'The file was deleted while its content arrived: the content is removed again from the provider.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              examples:
+                deleted:
+                  value:
+                    type: 'https://files.example.org/problems/file-deleted'
+                    title: Gone
+                    status: 410
+                    detail: The file was deleted while its content arrived.
+                    code: file_deleted
+                    reason: deleted
         '413':
           description: The content is larger than `PROXY_UPLOAD_MAX_BYTES`.
           content:
@@ -2153,6 +2441,8 @@ paths:
                     status: 422
                     detail: Send the content as the raw body of the request, not as JSON.
                     code: upload_body_not_raw
+        '502': { $ref: '#/components/responses/ProviderError' }
+        '503': { $ref: '#/components/responses/ProviderUnavailable' }
   '/v1/tasks/{uuid}':
     parameters: [{$ref: '#/components/parameters/TaskUuid'}]
     get:
@@ -2210,6 +2500,7 @@ paths:
                     created_at: '2026-12-11T10:00:00.000Z'
                     started_at: null
                     finished_at: '2026-12-11T10:00:05.000Z'
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2237,6 +2528,7 @@ paths:
                     info: { title: File manager API, version: 1.0.0 }
                     servers: [{url: 'https://files.example.org', description: This deployment}]
                     paths: {}
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2267,6 +2559,7 @@ paths:
                       - url: https://files.example.org
                         description: This deployment
                     paths: {}
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2294,6 +2587,7 @@ paths:
                     info: { title: File manager messages, version: 1.0.0 }
                     channels: {}
                     operations: {}
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2322,6 +2616,7 @@ paths:
                       version: 1.0.0
                     channels: {}
                     operations: {}
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2366,6 +2661,7 @@ paths:
                         retrying: 0
                         failed: 0
                         oldest_pending_seconds: 0
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -2419,6 +2715,7 @@ paths:
                     file_manager_grants_refused_last_hour 2
                     file_manager_audit_lines_dropped_total 0
                     file_manager_provider_call_rows_dropped_total 0
+        '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -2480,25 +2777,25 @@ components:
     Limit:
       name: limit
       in: query
-      description: Size of the page.
+      description: Size of the page, in decimal digits.
       schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
       example: 50
     Page:
       name: page
       in: query
-      description: The page, from 1. Not together with `cursor`.
+      description: The page, from 1, in decimal digits. Not together with `cursor`.
       schema: { type: integer, minimum: 1, default: 1 }
       example: 1
     PageNumber:
       name: page
       in: query
-      description: The page, from 1.
+      description: The page, from 1, in decimal digits.
       schema: { type: integer, minimum: 1, default: 1 }
       example: 1
     Cursor:
       name: cursor
       in: query
-      description: 'The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`.'
+      description: 'The `pagination.nextCursor` of the previous page, to read the list by cursor instead of by page. Not together with `page`. A cursor the service did not write is `400`.'
       schema: { type: string }
       example: eyJjcmVhdGVkX2F0IjoiMjAyNi0xMi0xMVQwOTowMDowMC4wMDBaIiwidXVpZCI6IjViMGM5YTUyLTdmMWUtNGM1OC05ZDBhLTJmNmYzZjFmOGExMSJ9
     LibraryProvider:
@@ -2544,14 +2841,14 @@ components:
       in: path
       required: true
       description: Class of the attachment.
-      schema: { type: string }
+      schema: { type: string, maxLength: 40, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$' }
       example: caption
     AttachmentKey:
       name: key
       in: path
       required: true
       description: Key of the attachment inside the file and the class.
-      schema: { type: string }
+      schema: { type: string, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$' }
       example: es-auto
     Include:
       name: include
@@ -2564,16 +2861,42 @@ components:
     IfMatch:
       name: If-Match
       in: header
-      description: Go on only if the attachment exists and its `ETag` is this one.
+      description: '`*`: go on only if the attachment exists. Otherwise one or more entity tags, separated by commas: go on only if the attachment exists and its `ETag` is one of them, compared strongly (a weak `W/` tag never matches), as RFC 9110 says.'
       schema: { type: string }
       example: '"3f92e7c96a4e84bde28073ba683eeb359d577a8d07e0cc2f1326952424791776"'
     IfNoneMatch:
       name: If-None-Match
       in: header
-      description: '`*`: go on only if the attachment does not exist.'
-      schema: { type: string, const: '*' }
+      description: '`*`: go on only if the attachment does not exist. Otherwise one or more entity tags, separated by commas: go on only if the `ETag` of the attachment is none of them, compared weakly, as RFC 9110 says. On a read, an `ETag` among them answers `304`.'
+      schema: { type: string }
       example: '*'
   responses:
+    PayloadTooLarge:
+      description: The body is larger than `BODY_LIMIT_BYTES`.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            tooLarge:
+              value:
+                type: 'https://files.example.org/problems/payload-too-large'
+                title: Payload too large
+                status: 413
+                detail: Request body is too large
+                code: payload_too_large
+    UnsupportedMediaType:
+      description: The route takes a JSON body and the request sent one of another type.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            notJson:
+              value:
+                type: 'https://files.example.org/problems/unsupported-media-type'
+                title: Unsupported media type
+                status: 415
+                code: unsupported_media_type
+                detail: Send the body as application/json.
     Invalid:
       description: The request does not match the contract. Whatever is not in the schema is rejected.
       content:
@@ -2586,6 +2909,20 @@ components:
                 title: Invalid request
                 status: 400
                 detail: 'name: Invalid input: expected string, received undefined'
+                code: invalid_request
+            notStorable:
+              value:
+                type: 'https://files.example.org/problems/invalid-request'
+                title: Invalid request
+                status: 400
+                detail: Text must be text without NUL characters or broken UTF-16.
+                code: invalid_request
+            malformedUuid:
+              value:
+                type: 'https://files.example.org/problems/invalid-request'
+                title: Invalid request
+                status: 400
+                detail: Validation failed (uuid is expected)
                 code: invalid_request
     Unauthorized:
       description: 'The credential is missing, unknown or expired.'
@@ -2629,7 +2966,7 @@ components:
                 detail: File not found.
                 code: not_found
     RateLimited:
-      description: Too many requests from this identity on this route.
+      description: 'Too many requests from this identity, or failed authentications or requests without a credential from this address, in the last minute.'
       headers: { Retry-After: {description: Seconds to wait before asking again., schema: {type: integer}} }
       content:
         application/problem+json:
@@ -2682,7 +3019,7 @@ components:
                 detail: caption/es does not meet the condition of the request.
                 code: precondition_failed
     Gone:
-      description: 'The file was deleted; the mark of its deletion lasts `RETENTION_DELETED_RECORD_DAYS`, after which it answers `404`.'
+      description: 'The file was deleted, before the request or while it ran (two deletions that race: the second one); the mark of its deletion lasts `RETENTION_DELETED_RECORD_DAYS`, after which it answers `404`.'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2725,7 +3062,8 @@ components:
     Conflict:
       description: >-
         The state of the object does not allow the operation. The code tells which case:
-        `library_exists` (registering a library already registered), `folder_not_empty`
+        `library_exists` (registering a library already registered, also by two registrations
+        that race), `folder_not_empty`
         (deleting a folder that holds files), `file_not_available` (a read grant for a file
         whose content is not available), `file_already_available` (sending the content of
         a file twice) and `upload_in_progress` (sending the content of an upload while
@@ -2884,7 +3222,7 @@ components:
         storage_zone: { type: string, description: Name of the storage zone. }
         storage_endpoint: { type: string, format: uri, default: 'https://storage.bunnycdn.com' }
         pull_zone_url: { type: string, format: uri, description: Address of the pull zone that serves the zone. }
-        prefix: { type: string, maxLength: 255 }
+        prefix: { type: string, maxLength: 255, description: 'Folder under which the library is kept; slashes at its ends are dropped, and every part is a plain name (no empty, `.` or `..` part, no backslash or control character).' }
     S3Library:
       type: object
       required: [bucket]
@@ -2894,7 +3232,7 @@ components:
         region: { type: string, default: us-east-1 }
         endpoint: { type: string, format: uri, description: The store, when it is not Amazon. }
         force_path_style: { type: boolean, default: false }
-        prefix: { type: string, maxLength: 255 }
+        prefix: { type: string, maxLength: 255, description: 'Folder under which the library is kept; slashes at its ends are dropped, and every part is a plain name (no empty, `.` or `..` part, no backslash or control character).' }
     GcsLibrary:
       type: object
       required: [bucket]
@@ -2904,7 +3242,7 @@ components:
         project_id: { type: string }
         api_endpoint: { type: string, format: uri }
         emulator: { type: boolean, default: false }
-        prefix: { type: string, maxLength: 255 }
+        prefix: { type: string, maxLength: 255, description: 'Folder under which the library is kept; slashes at its ends are dropped, and every part is a plain name (no empty, `.` or `..` part, no backslash or control character).' }
     AzureBlobLibrary:
       type: object
       required: [container]
@@ -2912,7 +3250,7 @@ components:
       properties:
         container: { type: string }
         endpoint: { type: string, format: uri }
-        prefix: { type: string, maxLength: 255 }
+        prefix: { type: string, maxLength: 255, description: 'Folder under which the library is kept; slashes at its ends are dropped, and every part is a plain name (no empty, `.` or `..` part, no backslash or control character).' }
     WebdavLibrary:
       type: object
       required: [base_path, base_url]
@@ -2920,14 +3258,14 @@ components:
       properties:
         base_path: { type: string, description: The folder of the server that holds the library. }
         base_url: { type: string, format: uri }
-        prefix: { type: string, maxLength: 255 }
+        prefix: { type: string, maxLength: 255, description: 'Folder under which the library is kept; slashes at its ends are dropped, and every part is a plain name (no empty, `.` or `..` part, no backslash or control character).' }
     LocalLibrary:
       type: object
       required: [directory]
       description: A directory of the disk of the service.
       properties:
         directory: { type: string, description: A plain directory name under the storage root. }
-        prefix: { type: string, maxLength: 255 }
+        prefix: { type: string, maxLength: 255, description: 'Folder under which the library is kept; slashes at its ends are dropped, and every part is a plain name (no empty, `.` or `..` part, no backslash or control character).' }
     BunnyStreamFile:
       type: object
       required: [video_id]
@@ -3121,7 +3459,7 @@ components:
       maxProperties: 2
       description: The name of the library and the block of the provider named in the address, which is required and says where the library is there.
       properties:
-        name: { type: string, minLength: 1, maxLength: 255 }
+        name: { type: string, minLength: 1, maxLength: 255, description: 'Without NUL characters or broken UTF-16, as every text.' }
         bunny_stream: { $ref: '#/components/schemas/BunnyStreamLibrary' }
         bunny_storage: { $ref: '#/components/schemas/BunnyStorageLibrary' }
         s3: { $ref: '#/components/schemas/S3Library' }
@@ -3197,11 +3535,12 @@ components:
     FileCreate:
       type: object
       required: [name, media_type]
+      additionalProperties: false
       properties:
-        name: { type: string }
-        media_type: { type: string }
-        size_bytes: { type: integer, description: 'Size of the content that will be uploaded, when known.' }
-        folder: { type: [string, 'null'] }
+        name: { type: string, minLength: 1, maxLength: 1024 }
+        media_type: { type: string, maxLength: 255 }
+        size_bytes: { type: integer, minimum: 0, description: 'Size of the content that will be uploaded, when known.' }
+        folder: { type: [string, 'null'], maxLength: 1024, description: 'A path inside the library: no empty, `.` or `..` part.' }
         metadata:
           type: object
           additionalProperties: { type: string, maxLength: 1024 }
@@ -3254,8 +3593,9 @@ components:
         file: { $ref: '#/components/schemas/File' }
     FileUpdate:
       type: object
+      additionalProperties: false
       properties:
-        name: { type: string }
+        name: { type: string, minLength: 1, maxLength: 1024 }
         folder: { type: [string, 'null'] }
         metadata:
           type: object
@@ -3276,7 +3616,7 @@ components:
         language: { type: [string, 'null'], description: 'BCP 47 tag, or `mul` when it mixes several languages.' }
         origin: { type: string, enum: [manual, generated], default: manual }
         media_type: { type: string }
-        content: { type: string, description: The content of the attachment. }
+        content: { type: string, minLength: 1, description: 'The content of the attachment: text without NUL characters or broken UTF-16 with `utf-8`, or base64 (groups of four characters, padding only at the end, line breaks allowed) of at least one byte with `base64`; anything else is `400`.' }
         encoding: { type: string, description: How `content` is written., enum: [utf-8, base64], default: utf-8 }
     AttachmentBatchItem:
       allOf:
@@ -3293,7 +3633,7 @@ components:
     GrantCreate:
       type: object
       properties:
-        rendition: { type: string, description: "Key of the rendition to read (`original`, `play_<resolution>` on Bunny Stream); the original when left out. The keyword `audio` belongs only to the order `issue_read_grant`." }
+        rendition: { type: string, minLength: 1, maxLength: 120, description: "Key of the rendition to read (`original`, `play_<resolution>` on Bunny Stream), or the keyword `audio` for the lightest rendition with audio (`422` `no_audio` when none has); the original when left out." }
         expires_in_seconds: { type: integer, description: At most `READ_GRANT_MAX_SECONDS`., minimum: 60 }
         max_uses: { type: [integer, 'null'], description: Null for no limit. }
     Grant:

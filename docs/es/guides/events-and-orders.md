@@ -241,6 +241,8 @@ Publique `file-manager.store_attachment`:
 | `generated_only` | No hay ninguno, o el que hay tiene `origin: generated` | `manual_exists` |
 | `never` | No hay ninguno | `exists` |
 
+Diga lo que diga `replace`, gana la orden más reciente por `fired_at`, lleguen en el orden que lleguen: un adjunto guarda cuándo se pidió la escritura que contiene (el `fired_at` de su orden, o el momento en que lo escribió la API), y una orden pedida antes se rechaza con `superseded`.
+
 El contenido ocupa como máximo 5 MiB una vez decodificado, y la orden entera como máximo el `EVENT_MAX_BYTES` del emisor. Cuando se guarda, la respuesta es `attachment_stored`, publicada incluso cuando el contenido no ha cambiado, con la solicitud y el solicitante:
 
 ```json
@@ -273,7 +275,8 @@ Cuando no se guarda:
 | `manual_exists` | No | `replace` era `generated_only` y una persona escribió el adjunto |
 | `exists` | No | `replace` era `never` y ya hay uno |
 | `file_not_found` | No | No existe ese archivo |
-| `invalid_attachment` | No | El adjunto no sigue su esquema, ocupa más de 5 MiB o la biblioteca no puede guardarlo, como un tipo distinto de `caption` en Bunny Stream; `message` indica cuál |
+| `superseded` | No | El adjunto guarda una escritura pedida después de esta orden, por `fired_at` |
+| `invalid_attachment` | No | El adjunto no sigue su esquema (también un base64 que no es base64, o un texto con un carácter NUL o UTF-16 roto), ocupa más de 5 MiB o la biblioteca no puede guardarlo, como un tipo distinto de `caption` en Bunny Stream; `message` indica cuál |
 | `retries_exhausted` | Sí | La orden falló en todos sus intentos |
 
 ## Qué le ocurre a una orden
@@ -284,6 +287,8 @@ Cuando no se guarda:
 | El mismo mensaje se entrega dos veces | La bandeja de entrada reconoce su `message_id`, y el trabajo y la respuesta se nombran según el `uuid` de la orden: se ejecuta y se responde una sola vez |
 | El mensaje no sigue su esquema | Se confirma, nunca se reintenta, y se responde en el acto con su rechazo e `invalid_order` cuando nombra `uuid`, `request.uuid`, `requester` y `file.uuid` (solo los tres primeros en `revoke_read_grant`); si no, solo se registra como `Ignored the order <type> <id>: <problem>` |
 | Un `store_attachment` cuyo único fallo está en su `attachment` | Se responde en el acto con `attachment_refused` e `invalid_attachment`, para que usted sepa por qué |
+| Lleva campos que esta versión no conoce, en cualquier nivel salvo dentro de `attachment` | Se descartan y la orden se acepta, para que un emisor pueda añadir un campo antes de que el servicio lo lea |
+| Un texto tiene un carácter NUL o UTF-16 roto, que la base de datos no puede guardar | La bandeja de entrada la guarda con esos caracteres sustituidos, así que nunca se recoge una y otra vez, y se responde una sola vez con `invalid_order` (`invalid_attachment` dentro de `attachment`); la respuesta devuelve como mucho 200 caracteres de `reference`, con esos caracteres sustituidos por U+FFFD |
 | Su firma o un campo sellado no pasan las comprobaciones | Se confirma y se registra como rechazado; nunca se reintenta y nada lo responde |
 | No se puede guardar, por ejemplo porque la base de datos no responde | Va a `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` por defecto) y vuelve tras `ORDER_RETRY_DELAY_MS` (10 segundos). Tras `ORDER_MAX_ATTEMPTS` (5), va a `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto) |
 | Su trabajo falla, por ejemplo porque el proveedor está caído | Se vuelve a intentar con esperas crecientes; cuando se agotan sus intentos, la respuesta es un rechazo con `retries_exhausted` |

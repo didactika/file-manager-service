@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { FakeVideo } from "./types/fake-bunny.types";
+import BunnyTusSignature from "../../src/modules/providers/bunny/bunny-tus-signature";
 
 /** The credentials the simulator accepts. Invented values. */
 export const FAKE_BUNNY = {
@@ -58,9 +59,9 @@ export class FakeBunny {
      */
     public async start(): Promise<string> {
         this.server = createServer((request, response) => {
-            void this.handle(request, response).catch((error: unknown) => {
-                response.statusCode = 500;
-                response.end(String(error));
+            void this.handle(request, response).catch(() => {
+                response.writeHead(500, { "content-type": "application/json" });
+                response.end(JSON.stringify({ Message: "The simulator failed." }));
             });
         });
 
@@ -159,8 +160,7 @@ export class FakeBunny {
 
         if (!content) return FakeBunny.send(response, 404, { Message: "Not found" });
 
-        response.writeHead(200, { "content-length": String(content.length), "content-type": "application/octet-stream" });
-        response.end(content);
+        FakeBunny.content(request, response, content, "application/octet-stream");
     }
 
     /**
@@ -250,7 +250,7 @@ export class FakeBunny {
      */
     private tus(request: IncomingMessage, response: ServerResponse): void {
         const headers = { signature: String(request.headers.authorizationsignature), expire: String(request.headers.authorizationexpire), video: String(request.headers.videoid), library: String(request.headers.libraryid) };
-        const expected = createHash("sha256").update(`${headers.library}${FAKE_BUNNY.streamApiKey}${headers.expire}${headers.video}`).digest("hex");
+        const expected = BunnyTusSignature.sign(headers.library, FAKE_BUNNY.streamApiKey, Number(headers.expire), headers.video);
 
         this.tusUploads.push(headers);
 
@@ -293,8 +293,40 @@ export class FakeBunny {
             return;
         }
 
-        response.writeHead(200, { "content-length": String(content.length), "content-type": "video/mp4" });
-        response.end(content);
+        FakeBunny.content(request, response, content, "video/mp4");
+    }
+
+    /**
+     * Sends a content as Bunny does: whole, or the one range of bytes `Range`
+     * asks for (`206`), or `416` when that range is outside it.
+     *
+     * @param request - The request.
+     * @param response - The response.
+     * @param content - The content.
+     * @param type - Its media type.
+     */
+    private static content(request: IncomingMessage, response: ServerResponse, content: Buffer, type: string): void {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(String(request.headers.range ?? ""));
+
+        if (!match || (match[1] === "" && match[2] === "")) {
+            response.writeHead(200, { "content-length": String(content.length), "content-type": type });
+            response.end(content);
+
+            return;
+        }
+
+        const start = match[1] === "" ? Math.max(0, content.length - Number(match[2])) : Number(match[1]);
+        const end = match[1] === "" || match[2] === "" ? content.length - 1 : Math.min(Number(match[2]), content.length - 1);
+
+        if (start >= content.length) {
+            response.writeHead(416, { "content-range": `bytes */${content.length}` });
+            response.end();
+
+            return;
+        }
+
+        response.writeHead(206, { "content-length": String(end - start + 1), "content-range": `bytes ${start}-${end}/${content.length}`, "content-type": type });
+        response.end(content.subarray(start, end + 1));
     }
 
     /**

@@ -74,7 +74,13 @@ Los tokens de los permisos y de las subidas son 256 bits aleatorios, y solo se g
 
 ## Límites de peticiones
 
-Las peticiones se cuentan por ruta y por identidad, o por dirección en las rutas sin credencial: como máximo `RATE_LIMIT_PER_MINUTE` (600) por minuto. Por encima del límite, la API responde `429 rate_limited`.
+Se cuentan como máximo `RATE_LIMIT_PER_MINUTE` (600) peticiones por minuto: las de una identidad por la identidad, una vez comprobada su credencial, para que quienes llaman desde una misma dirección no compartan presupuesto; las autenticaciones fallidas, y las rutas sin credencial (permisos de lectura, subidas a través del servicio), por la dirección de la que vienen. Una dirección que supera el límite de fallos se rechaza antes de comprobar su credencial, de modo que probar claves no cuesta nada. Por encima del límite, la API responde `429 rate_limited` con `Retry-After`. Las rutas de salud no se cuentan. Cada proceso de la API cuenta por su cuenta.
+
+Una clave de servicio que pasó la comprobación se recuerda durante un minuto, y nunca más allá de su `expires_at`.
+
+## Entrada
+
+Un texto que la base de datos no puede guardar, un carácter NUL o UTF-16 roto (media pareja suplente), se rechaza con `400` venga de donde venga: la dirección, la consulta, un cuerpo JSON, un campo o el nombre de un archivo en un formulario, y toda orden del bus, que se responde con `invalid_order` en lugar de fallar una y otra vez. Una ruta que recibe JSON rechaza un cuerpo de otro tipo con `415`.
 
 Con `TRUST_PROXY=true`, la dirección del cliente se lee de `X-Forwarded-For`. Fíjela solo cuando la API esté detrás de un proxy que usted controla; si no, quien llama podría falsificar su dirección.
 

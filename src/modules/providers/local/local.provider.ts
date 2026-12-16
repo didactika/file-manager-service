@@ -6,12 +6,13 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import { z } from "zod";
+import { KeyPrefix } from "../core/key-prefix";
 import { ProblemError } from "../../../shared/http/problem.error";
 import MediaTypes from "../core/media-types";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, ObjectContent, ProviderTerms } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, ObjectContent, ProviderTerms, ResolvedRange } from "../../../types/providers/provider.types";
 
 /**
  * Files on a disk of the service, one directory per library under
@@ -33,7 +34,7 @@ export class LocalProvider extends ObjectStoreProvider {
 
     public readonly credentialNames: readonly string[] = [];
 
-    public readonly settingsSchema = z.object({ prefix: z.string().max(255).optional() }).strict();
+    public readonly settingsSchema = z.object({ prefix: KeyPrefix.optional() }).strict();
 
     public constructor(
         private readonly config: ConfigService,
@@ -67,12 +68,16 @@ export class LocalProvider extends ObjectStoreProvider {
     }
 
     /** @inheritdoc */
-    protected async getObject(library: LibraryContext, key: string): Promise<ObjectContent> {
+    protected async getObject(library: LibraryContext, key: string, range?: ResolvedRange): Promise<ObjectContent> {
         const stored = await this.headObject(library, key);
 
         if (!stored) throw ProblemError.notFound("Content");
 
-        return { stream: createReadStream(this.pathOf(library, key)), sizeBytes: stored.sizeBytes, mediaType: stored.mediaType ?? "application/octet-stream" };
+        const mediaType = stored.mediaType ?? "application/octet-stream";
+
+        if (range) return { stream: createReadStream(this.pathOf(library, key), { start: range.start, end: range.end }), sizeBytes: range.end - range.start + 1, mediaType, range: { ...range, total: stored.sizeBytes } };
+
+        return { stream: createReadStream(this.pathOf(library, key)), sizeBytes: stored.sizeBytes, mediaType };
     }
 
     /** @inheritdoc */

@@ -6,4 +6,6 @@ export interface RequestLike {
     identity?: Identity;
     method?: string;
     routeOptions?: { url?: string };
+    /** The address of the client, as the server reads it (`TRUST_PROXY`). */
+    ip?: string;
 }

@@ -16,11 +16,13 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | Libraries | A library is written in paths with its provider and its `external_id`, what identifies it at the provider: `/v1/libraries/s3/media-example`, `/v1/libraries/bunny-stream/100001`. The `external_id` has no spaces or slashes; any other character an address does not take as it is goes percent-encoded. A library the credential may not see answers `404` |
 | Provider blocks | What is of a provider goes in a block named after it and in its words (`s3`, `gcs`, `azure_blob`, `webdav`, `local`, `bunny_storage`, `bunny_stream`), in a library and in a file |
 | Identifiers | Every identifier that is a uuid is called `uuid`; no internal database identifier is ever returned |
-| Bodies | JSON. A field not in the contract is refused with `400 invalid_request` |
-| Lists | HAL, as @didactika/prisma-autoread writes it: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` has `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` and, by cursor, `nextCursor`; `_links` has `self`, `first`, `last`, `prev` and `next` by page, or `self` and `next` by cursor, absolute and with the filters. Every list takes `page` (from 1) and `limit` (1 to 200, 50 by default); the files of a library also take `cursor`, the `pagination.nextCursor` of the previous page, but not with `page`. A query parameter a route does not have answers `400 invalid_request` |
+| Bodies | JSON (`application/json`), at most `BODY_LIMIT_BYTES` (`413 payload_too_large`); a body of another type answers `415 unsupported_media_type`, except on the three routes that read their body themselves (`PUT /v1/uploads/{token}`, the form of `.../files/upload` and the notices of a provider). A field not in the contract is refused with `400 invalid_request` |
+| Text | Text the database cannot keep, a NUL character or broken UTF-16 (half of a surrogate pair), is refused with `400 invalid_request` wherever it is: in the address, the query or the body |
+| Addresses the router refuses | A malformed address (bad percent-encoding) answers `400 invalid_request` and a segment longer than the router takes `414 uri_too_long`, both as problems; an `external_id` of 255 characters is reachable. A malformed `uuid` in an address answers `400` |
+| Lists | HAL, as @didactika/prisma-autoread writes it: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` has `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` and, by cursor, `nextCursor`; `_links` has `self`, `first`, `last`, `prev` and `next` by page, or `self` and `next` by cursor, absolute and with the filters. Every list takes `page` (from 1) and `limit` (1 to 200, 50 by default), both in decimal digits (`0x10` or `1e1` answer `400`); the files of a library also take `cursor`, the `pagination.nextCursor` of the previous page, but not with `page`; a cursor the service did not write answers `400`. A list parameter may be repeated up to 200 times. A query parameter a route does not have answers `400 invalid_request` |
 | Dates | ISO 8601 in UTC with milliseconds |
 | Errors | `application/problem+json` with a stable `code`; see [Errors](page:reference/errors) |
-| Limits | `RATE_LIMIT_PER_MINUTE` requests a minute per route and identity; above it, `429 rate_limited` with `Retry-After` |
+| Limits | `RATE_LIMIT_PER_MINUTE` requests a minute per identity, once its credential is checked; failed authentications and the routes without a credential are counted per address, and an address past the limit of failures is refused before its credential is checked. Above it, `429 rate_limited` with `Retry-After`. The health routes are not counted |
 
 ## Endpoints
 
@@ -63,7 +65,8 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | `POST /v1/files/{uuid}/grants` | `grants:create` | Create a read grant |
 | `GET /v1/grants/{uuid}` | `grants:create` | Read a read grant and its status |
 | `DELETE /v1/grants/{uuid}` | `grants:create` | Revoke a read grant |
-| `GET /v1/content/{token}` | None: the token | Read the content a grant gives access to |
+| `GET /v1/content/{token}` | None: the token | Read the content a grant gives access to, or one range of it |
+| `HEAD /v1/content/{token}` | None: the token | Tell what a grant gives, without using it |
 | `POST /v1/providers/{provider}/webhooks/{external_id}` | None: the signature | Receive a notice of a provider |
 | `GET /v1/tasks/{uuid}` | `files:read` | Read a long task |
 | `GET /v1/openapi.json`, `GET /v1/openapi.yaml` | `files:read` | The contract of this HTTP API (OpenAPI 3.1) |
@@ -210,11 +213,11 @@ Any other field, `languages` among them, answers `400 invalid_request`. `201` wi
 
 | Parameter | Meaning |
 |---|---|
-| `folder` | Only the files directly in this folder |
+| `folder` | Only the files directly in this folder; a path as a folder is written (no empty, `.` or `..` part), or `400` |
 | `status` | `pending_upload`, `processing`, `available`, `failed` or `expired` |
-| `media_type` | A media type; `type/*` takes every subtype |
+| `media_type` | A media type, or `type/*` for every subtype; anything else, such as `*/*`, answers `400` |
 | `uuid` | One of these uuids: the parameter repeated or a list separated by commas, up to 200 |
-| `q` | The name contains this text, whatever the case (a trigram index serves it), or the uuid or the id at the provider is this text. Where the trigram index could not be built, the name starts with this text |
+| `q` | The name contains this text literally (`%` and `_` are not wildcards), whatever the case (a trigram index serves it), or the uuid or the id at the provider is this text. Where the trigram index could not be built, the name starts with this text |
 | `updated_since` | Changed at or after this ISO 8601 time with a time zone |
 | `include` | `renditions`, `attachments`, separated by commas |
 | `page`, `limit`, `cursor` | Paging, by cursor unless `page` is given; not `page` with `cursor` |
@@ -231,7 +234,7 @@ At least one of `name`, `folder` (or `null`), `metadata` (replaced whole); any o
 
 ### `DELETE /v1/files/{uuid}`
 
-`204`. Deletes the content and attachments at the provider, the record, its attachments, uploads and grants; leaves deletion marks, during which the file answers `410 file_deleted`. Publishes `file_deleted`.
+`204`. Deletes the content and attachments at the provider, the record, its attachments, uploads and grants; leaves deletion marks, during which the file answers `410 file_deleted`. Publishes `file_deleted`, once: of two deletions of the same file that race, one answers `204` and the other `410`.
 
 ### `POST /v1/files/{uuid}/refresh`
 
@@ -247,11 +250,11 @@ Body `{ "items": [{ "uuid": "…", "changes": { "name", "folder", "metadata" } }
 
 ### `POST /v1/files/batch/delete`
 
-Body `{ "uuids": [...] }`, 1 to 10,000. Up to 100: `200` with `results` (`deleted`, `not_found`, or `rejected` with a `code`). More: `202` with a task of kind `batch_delete`.
+Body `{ "uuids": [...] }`, 1 to 10,000. Up to 100: `200` with `results` (`deleted`, `not_found`, or `rejected` with a `code`); a file another call deleted first, such as an overlapping batch, is `not_found`, so every file is deleted and published once. More: `202` with a task of kind `batch_delete`.
 
 ### `PUT /v1/uploads/{token}`
 
-No credential: the token of the upload grant, used once. The body is the content, raw, with its media type. `200` with `{ "uuid", "status": "available" }`. Errors: `404` (unknown, used or expired token), `409 file_already_available`, `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `422 upload_body_not_raw` (sent as JSON), `502 provider_error`.
+No credential: the token of the upload grant, used once. The body is the content, raw, with its media type. `200` with `{ "uuid", "status": "available" }`. Errors: `404` (unknown, used or expired token), `409 file_already_available`, `410 file_deleted` (the file was deleted while its content arrived, which is removed again from the provider), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `422 upload_body_not_raw` (sent as JSON), `502 provider_error`.
 
 ## Folders
 
@@ -279,11 +282,11 @@ The attachments of the file, sorted by kind and key, by HAL page (`page`, `limit
 
 ### `GET /v1/files/{uuid}/attachments/{kind}/{key}`
 
-With no `Accept`, or one that includes `application/json`: `200` with the sheet. With any other `Accept`: `200` with the content, in its media type, read from the provider. Both with `ETag`, the quoted `sha256`, when known. `404` when it does not exist.
+With no `Accept`, or one that includes `application/json`: `200` with the sheet. With any other `Accept`: `200` with the content, in its media type, read from the provider. Both with `ETag`, the quoted `sha256`, when known; with `If-None-Match` naming it, `304` without a body. `404` when it does not exist; `400` for a kind or key that is not valid, the same for `PUT` and `DELETE`.
 
 ### `PUT /v1/files/{uuid}/attachments/{kind}/{key}`
 
-Headers `If-None-Match: *` or `If-Match: "<sha256>"`, optional. Body: `media_type` and `content` required; `label`, `language`, `origin` (`manual` by default), `encoding` (`utf-8` or `base64`). `201` when created, `200` when replaced, with the sheet and `ETag`. Errors: `412 precondition_failed`, `422 attachment_too_large` (over 5 MiB decoded), `422 attachment_kind_not_supported` (Bunny Stream, other than `caption`), `502 provider_error`. Publishes `attachment_stored` when the content, origin or language changed.
+Headers `If-None-Match` and `If-Match`, optional, as RFC 9110 evaluates them: `*`, or entity tags separated by commas (`If-Match` compares strongly, so a weak `W/` tag never matches; `If-None-Match` weakly). Body: `media_type` and `content` required; `label`, `language`, `origin` (`manual` by default), `encoding` (`utf-8` or `base64`). A `base64` content that is not base64, or text with a NUL character, answers `400`. `201` when created, `200` when replaced, with the sheet and `ETag`. Errors: `412 precondition_failed`, `422 attachment_too_large` (over 5 MiB decoded), `422 attachment_kind_not_supported` (Bunny Stream, other than `caption`), `502 provider_error`. Publishes `attachment_stored` when the content, origin or language changed.
 
 ### `DELETE /v1/files/{uuid}/attachments/{kind}/{key}`
 
@@ -315,7 +318,7 @@ Body `{ "items": [...] }`, 1 to 64 items, each the body of a `PUT` plus `kind`, 
 
 ### `GET /v1/content/{token}`
 
-No credential: the token. Prepares the answer, then counts one use: `302` with `Location`, an address of the provider signed for `READ_URL_SECONDS` and never beyond the expiry of the grant, or `200` with the content streamed when the library cannot sign, cut when the client leaves and when the grant expires or is revoked. Errors: `404 grant_not_found`, `410 grant_gone` with `reason` (`expired`, `revoked`, `exhausted`, `file_unavailable`), `422 library_setting_missing`, `502 provider_error`, `503 provider_unavailable` with `Retry-After`; a failure of the provider spends no use.
+No credential: the token. With `HEAD`, the same checks and errors, but no use is counted, no address of the provider is asked for and no content is read: `200` with `Content-Type`, `Content-Length` for the original, and `Accept-Ranges: bytes` when the service streams. With `GET`, prepares the answer, then counts one use: `302` with `Location`, an address of the provider signed for `READ_URL_SECONDS` and never beyond the expiry of the grant, or `200` with the content streamed when the library cannot sign, cut when the client leaves and when the grant expires or is revoked. A stream serves one range of bytes of `Range` (`206` with `Content-Range`, one use) and answers `416 range_not_satisfiable` with `Content-Range: bytes */<size>`, and no use, to a range outside the content; several ranges or another unit are ignored and the whole content is sent. Errors: `404 grant_not_found`, `410 grant_gone` with `reason` (`expired`, `revoked`, `exhausted`, `file_unavailable`), `422 library_setting_missing`, `502 provider_error`, `503 provider_unavailable` with `Retry-After`; a failure of the provider spends no use.
 
 ## Provider notices
 

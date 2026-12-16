@@ -213,24 +213,43 @@ export class FileStateService {
      * notice or page does not bring it back, and publishes `file_deleted`.
      *
      * @param file - The file with its library.
+     * @returns Whether this call removed it; false when another one already had.
      */
-    public async forget(file: FileWithLibrary): Promise<void> {
-        await this.forgetMany([file]);
+    public async forget(file: FileWithLibrary): Promise<boolean> {
+        return (await this.forgetMany([file])).length > 0;
     }
 
     /**
      * Removes several files in one transaction: one deletion of their rows, one
      * write of their marks and one of their facts.
      *
+     * Only the files this call really removes are marked and published: two
+     * deletions of the same file that race (two calls, two batches that
+     * overlap, a call and a synchronisation) wait for each other on its row,
+     * and the one that finds it gone publishes nothing, so `file_deleted` is
+     * published once.
+     *
+     * Raw SQL for correctness: the deletion says which rows it removed, in the
+     * statement that removes them.
+     *
      * @param files - The files with their library.
+     * @returns The files this call removed.
      */
-    public async forgetMany(files: readonly FileWithLibrary[]): Promise<void> {
-        if (files.length === 0) return;
+    public async forgetMany(files: readonly FileWithLibrary[]): Promise<FileWithLibrary[]> {
+        if (files.length === 0) return [];
 
-        await runTransaction(async (tx) => {
-            await tx.file.deleteMany({ where: { id: { in: files.map((file) => file.id) } } });
-            await this.mark(files);
-            await this.outbox.record(files.map((file) => ({ name: "file_deleted" as const, body: { file: FileMapper.reference(file) } })));
+        return await runTransaction(async (tx) => {
+            const removed = await tx.$queryRaw<{ id: bigint }[]>`
+                DELETE FROM "file_manager"."file" WHERE "id" = ANY(${files.map((file) => file.id)}::bigint[]) RETURNING "id"`;
+            const ids = new Set(removed.map((row) => row.id));
+            const gone = files.filter((file) => ids.has(file.id));
+
+            if (gone.length === 0) return [];
+
+            await this.mark(gone);
+            await this.outbox.record(gone.map((file) => ({ name: "file_deleted" as const, body: { file: FileMapper.reference(file) } })));
+
+            return gone;
         });
     }
 

@@ -144,6 +144,8 @@ export interface StoreAttachmentDetails extends OrderJobDetails {
         encoding: "utf-8" | "base64";
     };
     replace: "always" | "generated_only" | "never";
+    /** The `fired_at` of the order; absent in jobs queued before it was kept. */
+    firedAt?: string;
 }
 
 /** The order `read_attachment`: the content of an attachment read for the requester. */

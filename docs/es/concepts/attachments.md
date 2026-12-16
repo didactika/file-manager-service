@@ -21,7 +21,7 @@ Un *adjunto* es un archivo pequeño guardado junto a otro archivo: una pista de 
 | `size_bytes` | El tamaño de su contenido |
 | `updated_at` | Cuándo se escribió por última vez |
 
-El contenido se envía dentro de un cuerpo JSON, como texto (`encoding: utf-8`, el valor predeterminado) o como base64 (`encoding: base64`) para un contenido binario como una imagen. Una vez decodificado puede ocupar como máximo 5 MiB; uno mayor responde `422 attachment_too_large`.
+El contenido se envía dentro de un cuerpo JSON, como texto (`encoding: utf-8`, el valor predeterminado) o como base64 (`encoding: base64`) para un contenido binario como una imagen. El texto no puede llevar un carácter NUL ni UTF-16 roto, y el base64 tiene que ser base64 (grupos de cuatro caracteres, relleno solo al final, saltos de línea admitidos) de al menos un byte: cualquier otra cosa responde `400` en lugar de guardar aquello en lo que se decodificaría. Una vez decodificado puede ocupar como máximo 5 MiB; uno mayor responde `422 attachment_too_large`.
 
 ## Subtítulos y otros tipos
 
@@ -52,6 +52,10 @@ Una escritura puede llevar una condición, para que nadie sobrescriba lo que no 
 |---|---|---|
 | `If-None-Match: *` | `if_none_match: "*"` | El adjunto todavía no existe |
 | `If-Match: "<etag>"` | `if_match: "<sha256>"` | El adjunto existe y su huella es esta, es decir, nadie lo ha cambiado desde que se leyó |
+| `If-Match: *` | | El adjunto existe |
+| `If-None-Match: "<etag>"` | | La huella del adjunto no es esta |
+
+Las cabeceras siguen RFC 9110: cada una puede enumerar varias etiquetas de entidad separadas por comas; `If-Match` compara de forma estricta, así que una etiqueta débil `W/` nunca coincide, e `If-None-Match` de forma débil. Una lectura con un `If-None-Match` que nombra el ETag del adjunto responde `304` sin cuerpo.
 
 El *ETag* de un adjunto es su `sha256` entre comillas dobles. Llega en la cabecera `ETag` de cada lectura y cada escritura. Una condición que no se cumple responde `412 precondition_failed` y no se escribe nada; en un lote, ese elemento se informa como `precondition_failed` y los demás se escriben. Las condiciones se comprueban con la fila del archivo bloqueada, y el bloqueo se mantiene hasta que el contenido está en el proveedor y la ficha guardada: de dos escritores que piden `If-None-Match: *`, uno escribe y el otro recibe `412`. Si el proveedor falla a mitad de un lote, los adjuntos que acababa de crear se vuelven a eliminar, los que pudo sobrescribir pasan a `content_state: unknown` y ninguna otra ficha cambia.
 
@@ -73,6 +77,8 @@ Un servicio del bus puede enviar la orden `store_attachment` en lugar de llamar 
 | `always` | Se escribe | Se escribe | Se escribe |
 | `generated_only` | Se escribe | Se escribe, solo si no ha cambiado desde que se comprobó | Se rechaza: `manual_exists` |
 | `never` | Se escribe | Se rechaza: `exists` | Se rechaza: `exists` |
+
+Diga lo que diga `replace`, una orden pedida (`fired_at`) antes de la escritura que guarda el adjunto, mediante otra orden o la API, se rechaza con `superseded`: las órdenes pueden llegar en cualquier orden, y gana la más reciente.
 
 Si alguien cambia el adjunto entre la comprobación y la escritura, la comprobación se repite sobre lo que hay en ese momento, hasta tres veces. La orden se responde una sola vez con `attachment_stored`, que entonces lleva el `request` y el `requester` de la orden, o con `attachment_refused` y un `reason_code`. [Eventos y órdenes](page:guides/events-and-orders) muestra los mensajes.
 

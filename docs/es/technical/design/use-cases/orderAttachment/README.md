@@ -36,7 +36,7 @@ Análisis: [README](../../../analysis/use-cases/orderAttachment/README.md)
 | --- | --- | --- | --- |
 | Orden `<EVENT_NAMESPACE>.store_attachment` | `uuid`, `fired_at`, `request`, `requester`, `file.uuid`, `attachment`, `replace` | un trabajo | se confirma sin respuesta si no es de confianza o no es válida |
 | Respuesta `attachment_stored` | la orden | `file`, `attachment` (con `sha256`), `request`, `requester` | ninguno |
-| Respuesta `attachment_refused` | la orden | `request`, `requester`, `file`, `attachment`, `failure` (`reason_code`, `message`, `retryable`) | `invalid_attachment`, `exists`, `manual_exists`, `file_not_found`, `retries_exhausted` |
+| Respuesta `attachment_refused` | la orden | `request`, `requester`, `file`, `attachment`, `failure` (`reason_code`, `message`, `retryable`) | `invalid_attachment`, `exists`, `superseded`, `manual_exists`, `file_not_found`, `retries_exhausted` |
 
 ## Datos que toca
 

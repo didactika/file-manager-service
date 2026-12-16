@@ -12,13 +12,15 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { Injectable } from "@nestjs/common";
 import { Readable } from "node:stream";
 import { z } from "zod";
+import { KeyPrefix } from "../core/key-prefix";
 import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
 import type { ProviderCall } from "../../../types/providers/provider-calls.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, ResolvedRange, UploadGrant } from "../../../types/providers/provider.types";
+import ByteRanges from "../../../shared/http/byte-ranges";
 
 const SINGLE_PUT_LIMIT = 5 * 1024 ** 3;
 
@@ -55,7 +57,7 @@ export class S3Provider extends ObjectStoreProvider {
             region: z.string().min(1).max(64).default("us-east-1"),
             endpoint: z.url({ protocol: /^https?$/ }).optional(),
             force_path_style: z.boolean().default(false),
-            prefix: z.string().max(255).optional(),
+            prefix: KeyPrefix.optional(),
         })
         .strict();
 
@@ -109,9 +111,9 @@ export class S3Provider extends ObjectStoreProvider {
     }
 
     /** @inheritdoc */
-    protected async getObject(library: LibraryContext, key: string): Promise<ObjectContent> {
+    protected async getObject(library: LibraryContext, key: string, range?: ResolvedRange): Promise<ObjectContent> {
         const watch = this.calls.idleWatch({ provider: this.name, operation: "get_object" });
-        const answer = await this.call(library, "get_object", key, (client, abortSignal) => client.send(new GetObjectCommand({ Bucket: library.externalId, Key: key }), { abortSignal: watch.joined(abortSignal) }).catch((error: unknown) => {
+        const answer = await this.call(library, "get_object", key, (client, abortSignal) => client.send(new GetObjectCommand({ Bucket: library.externalId, Key: key, ...(range ? { Range: ByteRanges.header(range) } : {}) }), { abortSignal: watch.joined(abortSignal) }).catch((error: unknown) => {
             if (S3Provider.isMissing(error)) throw ProblemError.notFound("Content");
 
             throw error;
@@ -125,6 +127,7 @@ export class S3Provider extends ObjectStoreProvider {
             stream: watch.watch(answer.Body instanceof Readable ? answer.Body : Readable.from(answer.Body as AsyncIterable<Uint8Array>)),
             sizeBytes: answer.ContentLength ?? null,
             mediaType: answer.ContentType ?? "application/octet-stream",
+            ...(range && answer.ContentRange ? { range: ByteRanges.readContentRange(answer.ContentRange) ?? undefined } : {}),
         };
     }
 

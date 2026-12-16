@@ -9,6 +9,7 @@ import {
 import { Injectable } from "@nestjs/common";
 import { Readable } from "node:stream";
 import { z } from "zod";
+import { KeyPrefix } from "../core/key-prefix";
 import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
@@ -44,7 +45,7 @@ export class AzureBlobProvider extends ObjectStoreProvider {
     public readonly settingsSchema = z
         .object({
             endpoint: z.url({ protocol: /^https?$/ }).optional(),
-            prefix: z.string().max(255).optional(),
+            prefix: KeyPrefix.optional(),
         })
         .strict();
 

@@ -505,6 +505,7 @@ Every answer carries `request` (`uuid` and `reference`, `null` when the order ha
 |---|---|
 | `manual_exists` | No |
 | `exists` | No |
+| `superseded` | No |
 | `file_not_found` | No |
 | `invalid_attachment` | No |
 | `retries_exhausted` | Yes |

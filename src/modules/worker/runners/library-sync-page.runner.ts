@@ -412,12 +412,14 @@ export class LibrarySyncPageRunner implements ProcessRunner {
             const gone = batch.filter((_, index) => states[index] === null);
             const present = batch.filter((_, index) => states[index] !== null);
 
-            await runTransaction(async (tx) => {
-                await this.state.forgetMany(gone);
+            const removed = await runTransaction(async (tx) => {
+                const forgotten = await this.state.forgetMany(gone);
 
                 if (present.length > 0) await tx.file.updateMany({ where: { id: { in: present.map((file) => file.id) } }, data: { syncGeneration: generation } });
+
+                return forgotten.length;
             });
-            await this.tasks.recordPart(generation, `removed:${batch[0]!.uuid}`, { done: 0, failed: 0, counts: { deleted: gone.length } });
+            await this.tasks.recordPart(generation, `removed:${batch[0]!.uuid}`, { done: 0, failed: 0, counts: { deleted: removed } });
 
             confirmed += batch.length;
             after = batch.at(-1)!.id;

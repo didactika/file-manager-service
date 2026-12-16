@@ -37,7 +37,7 @@ describe("the OpenAPI contract", () => {
      * @param headers - More headers.
      * @returns The answer.
      */
-    const call = async (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, route: string, key: TestKey | null, body?: unknown, headers: Record<string, string> = {}): Promise<RecordedAnswer> => {
+    const call = async (method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, route: string, key: TestKey | null, body?: unknown, headers: Record<string, string> = {}): Promise<RecordedAnswer> => {
         const raw = Buffer.isBuffer(body);
         const response = await app.inject({
             method,
@@ -124,8 +124,10 @@ describe("the OpenAPI contract", () => {
         const grant = await call("POST", `/v1/files/${uuid}/grants`, "/v1/files/{uuid}/grants", admin, { max_uses: 1 });
         const content = new URL((grant.body as { url: string }).url).pathname;
 
+        await call("HEAD", content, "/v1/content/{token}", null);
+        await call("GET", content, "/v1/content/{token}", null, undefined, { range: "bytes=0-3" });
         await call("GET", content, "/v1/content/{token}", null);
-        await call("GET", content, "/v1/content/{token}", null);
+        await call("HEAD", content, "/v1/content/{token}", null);
         await call("GET", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);
         await call("DELETE", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);
         await call("GET", `/v1/grants/${(grant.body as { uuid: string }).uuid}`, "/v1/grants/{uuid}", admin);

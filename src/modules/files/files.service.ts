@@ -26,6 +26,7 @@ import { FileNameSearch } from "./file-name-search";
 import { FileStateService } from "./file-state.service";
 import { ProviderCleanup } from "./provider-cleanup";
 import { RenditionsCache } from "./renditions-cache";
+import { FileCursorSchema } from "../../shared/http/api.schemas";
 import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../shared/http/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewObject, Rendition, ReservedObject, UploadGrant } from "../../types/providers/provider.types";
@@ -337,7 +338,7 @@ export class FilesService {
         if (query.updated_since) where.updatedAt = { gte: new Date(query.updated_since) };
         if (query.media_type) where.mediaType = query.media_type.endsWith("/*") ? { startsWith: query.media_type.slice(0, -1) } : query.media_type;
 
-        const after = query.cursor ? CursorUtils.decode(query.cursor, ["created_at", "uuid"]) : null;
+        const after = query.cursor ? CursorUtils.decode(query.cursor, FileCursorSchema) : null;
         const cursorMode = query.page === undefined;
         const page = query.page ?? 1;
         const [total, rows] = await Promise.all([
@@ -401,7 +402,8 @@ export class FilesService {
     /**
      * Deletes a file: here first, with `file_deleted` and the job that removes
      * its content at the provider, in one transaction; then at the provider,
-     * at once. When the provider removes it, the job is cancelled; when it
+     * at once. A call that loses the race with another deletion of the same
+     * file answers 410, as a later call would, and publishes nothing. When the provider removes it, the job is cancelled; when it
      * fails, or the process stops before, the job removes it later and tries
      * again until the provider confirms, so nothing is left at the provider
      * and nothing waits for a synchronisation.
@@ -413,7 +415,7 @@ export class FilesService {
         const file = await this.find(identity, uuid);
         const library = await this.resolver.openRow(file.library);
         const jobs = await runTransaction(async () => {
-            await this.state.forget(file);
+            if (!(await this.state.forget(file))) throw ProblemError.gone("file_deleted", "deleted", "The file was deleted.");
 
             return FilesService.isPlaceholder(file) ? [] : await this.cleanup.scheduleDeletions([file]);
         });
@@ -575,7 +577,8 @@ export class FilesService {
     }
 
     /**
-     * Deletes several files; used by the API and by the batch task.
+     * Deletes several files; used by the API and by the batch task. A file
+     * another call deleted first is `not_found`: it is deleted once.
      *
      * @param identity - The caller.
      * @param uuids - The files.
@@ -591,15 +594,15 @@ export class FilesService {
 
         for (const files of byLibrary.values()) {
             const library = await this.resolver.openRow(files[0]!.library);
-            const jobs = await runTransaction(async () => {
-                await this.state.forgetMany(files);
+            const { removed, jobs } = await runTransaction(async () => {
+                const gone = await this.state.forgetMany(files);
 
-                return await this.cleanup.scheduleDeletions(files.filter((file) => !FilesService.isPlaceholder(file)));
+                return { removed: gone, jobs: await this.cleanup.scheduleDeletions(gone.filter((file) => !FilesService.isPlaceholder(file))) };
             }, { timeout: 60_000 });
 
-            for (const file of files) results.set(file.uuid, { uuid: file.uuid, status: "deleted" });
+            for (const file of removed) results.set(file.uuid, { uuid: file.uuid, status: "deleted" });
 
-            await this.removeAtProvider(library, files, jobs);
+            await this.removeAtProvider(library, removed, jobs);
         }
 
         this.audit.record({ subject: identity.subject, action: "batch_delete_files", target: "files", result: "ok" });

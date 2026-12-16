@@ -86,7 +86,7 @@ reader ──GET /v1/content/{token}──► api ──read status──► Pos
 
 Una redirección cuenta un uso, haga lo que haga el lector con ella. Un lector que la sigue lee del proveedor y le pide rangos, de modo que un reproductor de vídeo puede saltar a cualquier momento. La dirección firmada solo vive unos minutos: un reproductor que necesite el contenido durante más tiempo vuelve a pedir el permiso, lo que gasta otro uso. Fije `max_uses` teniéndolo en cuenta, o déjelo sin límite.
 
-Una transmisión también cuenta un uso. Se corta cuando el lector se va, cuando el permiso caduca y cuando se revoca, lo que se comprueba cada `GRANT_STREAM_CHECK_SECONDS` mientras fluye el contenido, y cuando no llega ningún byte del proveedor durante `PROVIDER_IDLE_TIMEOUT_MS`.
+Una transmisión también cuenta un uso, y sirve un rango de bytes cuando `Range` lo pide (`206`), así que un reproductor de vídeo también puede saltar a cualquier momento; un rango fuera del contenido responde `416` y no gasta ningún uso, y varios rangos u otra unidad se ignoran y se envía el contenido entero. `HEAD` sobre la dirección comprueba el permiso y dice el tipo y el tamaño del contenido sin gastar un uso, para que una vista previa de enlace o un reproductor que sondea la dirección no agote un permiso de un solo uso. Una transmisión se corta cuando el lector se va, cuando el permiso caduca y cuando se revoca, lo que se comprueba cada `GRANT_STREAM_CHECK_SECONDS` mientras fluye el contenido, y cuando no llega ningún byte del proveedor durante `PROVIDER_IDLE_TIMEOUT_MS`.
 
 Un proveedor nunca redirige a una dirección sin firma ni caducidad: una dirección así sobreviviría a la caducidad y a la revocación del permiso. Una biblioteca que no puede firmar se transmite en su lugar.
 

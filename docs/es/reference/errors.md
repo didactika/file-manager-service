@@ -42,13 +42,16 @@ Un `503` y un `429` llevan además la cabecera `Retry-After`, en segundos.
 | 410 | `Gone` |
 | 412 | `Precondition failed` |
 | 413 | `Payload too large` |
+| 414 | `URI too long` |
+| 415 | `Unsupported media type` |
+| 416 | `Range not satisfiable` |
 | 422 | `Unprocessable request` |
 | 429 | `Too many requests` |
 | 501 | `Not supported` |
 | 502 | `Provider error` |
 | 503 | `Unavailable` |
 | Cualquier otro estado de 500 o más | `Internal error` |
-| Cualquier otro estado por debajo de 500, como 405 o 415 | `Error` |
+| Cualquier otro estado por debajo de 500, como 405 | `Error` |
 
 Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un proveedor.
 
@@ -56,7 +59,7 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 
 | Estado | `code` | Significado | Reintentar | Qué hacer |
 |---|---|---|---|---|
-| 400 | `invalid_request` | Un cuerpo, una ruta o una consulta no se ajustan al contrato, contienen un campo que no figura en él, un `uuid` no es un uuid, un cursor no lo escribió el servicio, el lugar de una biblioteca nueva en su proveedor tiene espacios o barras, el bloque de un proveedor falta, es de otro proveedor o contiene un ajuste desconocido, el nombre de una credencial es desconocido, falta una credencial obligatoria, o una clave saldría de una biblioteca local. `detail` nombra el primer problema | No | Corrija la llamada |
+| 400 | `invalid_request` | Un cuerpo, una ruta o una consulta no se ajustan al contrato, contienen un campo que no figura en él, un `uuid` no es un uuid, un cursor no lo escribió el servicio, el lugar de una biblioteca nueva en su proveedor tiene espacios o barras, el bloque de un proveedor falta, es de otro proveedor o contiene un ajuste desconocido, el nombre de una credencial es desconocido, falta una credencial obligatoria, una clave saldría de una biblioteca local, un `prefix` tiene una parte vacía, `.` o `..`, un texto tiene un carácter NUL o UTF-16 roto, `page` o `limit` no están escritos en dígitos decimales, un filtro de lista no se puede aplicar (`folder`, `media_type`), un contenido base64 no es base64, o la propia dirección está mal formada. `detail` nombra el primer problema | No | Corrija la llamada |
 | 401 | `unauthorized` | No hay credencial, o la que hay es desconocida, incorrecta, ha caducado o está desactivada | No | Compruebe la clave o el token, y el archivo de claves |
 | 401 | `invalid_signature` | Un aviso de un proveedor cuya firma no corresponde a su cuerpo | No | Compruebe el `webhook_secret` de la biblioteca y la cabecera |
 | 403 | `insufficient_scope` | A la credencial le falta el ámbito de la ruta, que nombra `detail` | No | Use una credencial con ese ámbito |
@@ -73,7 +76,9 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 410 | `file_deleted` | El archivo se borró, dentro de `RETENTION_DELETED_RECORD_DAYS`; `reason` es `deleted` | No | Nada: ya no existe |
 | 412 | `precondition_failed` | No se cumplió el `If-Match` o el `If-None-Match` de un adjunto | No | Vuelva a leerlo y decida |
 | 413 | `payload_too_large` | Una subida a través del servicio por encima de `PROXY_UPLOAD_MAX_BYTES`, o un cuerpo JSON por encima de `BODY_LIMIT_BYTES` | No | Envíe menos, o suba el límite |
-| 415 | `unsupported_media_type` | Un cuerpo de un tipo que la ruta no lee | No | Envíe JSON |
+| 414 | `uri_too_long` | Un segmento de la dirección es más largo de lo que admite el enrutador | No | Acórtelo |
+| 415 | `unsupported_media_type` | Un cuerpo que no es `application/json` en una ruta que recibe JSON | No | Envíe JSON |
+| 416 | `range_not_satisfiable` | El `Range` de una lectura transmitida cae fuera del contenido; `Content-Range` da su tamaño, y no se gasta ningún uso del permiso | No | Pida un rango dentro de él |
 | 422 | `provider_not_available` | El módulo de la biblioteca no está en `PROVIDERS` | No | Actívelo |
 | 422 | `upload_too_large` | `size_bytes` supera el límite del proveedor (5 GiB en S3, 5000 MiB en Azure) o `PROXY_UPLOAD_MAX_BYTES` en las subidas a través del servicio | No | Divida el contenido, o use otro módulo |
 | 422 | `upload_body_not_raw` | Una subida a través del servicio enviada como JSON | No | Envíe el contenido en bruto, con su tipo de medio |
@@ -91,7 +96,7 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 422 | `library_place_fixed` | Un cambio de una biblioteca cuyo bloque nombra otro bucket, contenedor, zona, carpeta o biblioteca de vídeo | No | Registre otra biblioteca |
 | 422 | `attachment_too_large` | Un adjunto de más de 5 MiB una vez decodificado | No | Redúzcalo |
 | 422 | `attachment_kind_not_supported` | Bunny Stream y un adjunto de un tipo distinto de `caption` | No | Use `caption`, u otra biblioteca |
-| 429 | `rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en la ruta, o más de `WEBHOOK_RATE_LIMIT_PER_MINUTE` avisos por minuto desde una dirección sobre una biblioteca | Sí | Espere `Retry-After` y vuelva a intentarlo |
+| 429 | `rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto de una identidad, o de autenticaciones fallidas o peticiones sin credencial desde una dirección, o más de `WEBHOOK_RATE_LIMIT_PER_MINUTE` avisos por minuto desde una dirección sobre una biblioteca | Sí | Espere `Retry-After` y vuelva a intentarlo |
 | 500 | `internal_error` | Un error que el servicio no esperaba; se escribe en el registro de la API | Quizá | Consulte el registro; informe del error |
 | 501 | `not_supported` | Al módulo de la biblioteca le falta la capacidad que nombra `detail` | No | Use otra biblioteca, u otra forma |
 | 502 | `provider_error` | El proveedor rechazó la llamada de un modo que reintentar no cambia, como un 403 o un 400; `detail` nombra la operación | No | Consulte `operations.provider_call`; compruebe las credenciales y los ajustes |
@@ -120,8 +125,9 @@ Las respuestas a las órdenes llevan `failure` con `reason_code`, `message` (par
 |---|---|---|---|
 | `manual_exists` | No | `replace: generated_only` y una persona escribió el adjunto | Déjelo, o use `always` si es lo que pretende |
 | `exists` | No | `replace: never` y ya hay uno | Nada, u otro `replace` |
+| `superseded` | No | El adjunto guarda una escritura pedida después de esta orden, por `fired_at`, mediante otra orden o la API | Nada: hay uno más reciente |
 | `file_not_found` | No | No existe ese archivo | Compruebe el `uuid` |
-| `invalid_attachment` | No | El adjunto no sigue su esquema, ocupa más de 5 MiB o la biblioteca no puede guardarlo, como un tipo distinto de `caption` en Bunny Stream; `message` indica cuál | Corrija el adjunto |
+| `invalid_attachment` | No | El adjunto no sigue su esquema (también un base64 que no es base64, o un texto con un carácter NUL o UTF-16 roto), ocupa más de 5 MiB o la biblioteca no puede guardarlo, como un tipo distinto de `caption` en Bunny Stream; `message` indica cuál | Corrija el adjunto |
 | `invalid_order` | No | La orden en sí no sigue su esquema | Corrija la orden |
 | `retries_exhausted` | Sí | El trabajo falló en todos sus intentos | Envíe una orden nueva más tarde |
 

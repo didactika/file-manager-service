@@ -1,5 +1,4 @@
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from "@nestjs/common";
-import { ThrottlerException } from "@nestjs/throttler";
 import { ZodError } from "zod";
 import { ProblemError } from "./problem.error";
 import type { ReplyLike } from "../../types/http/http.types";
@@ -35,17 +34,31 @@ export class ProblemFilter implements ExceptionFilter {
         }
 
         if (error instanceof ProblemError && error.retryAfterSeconds !== undefined) reply.header("retry-after", String(error.retryAfterSeconds));
+        if (error instanceof ProblemError) for (const [name, value] of Object.entries(error.headers ?? {})) reply.header(name, value);
 
+        ProblemFilter.write(reply, this.baseUrl, problem, error instanceof ProblemError ? error.extensions : undefined);
+    }
+
+    /**
+     * Writes a problem as `application/problem+json`. Also used for what the
+     * router refuses before any handler is found.
+     *
+     * @param reply - The reply.
+     * @param baseUrl - The public address of the service; problem types live under it.
+     * @param problem - The status, the code and the detail.
+     * @param extensions - Members the problem adds to the standard ones.
+     */
+    public static write(reply: ReplyLike, baseUrl: string, problem: { status: number; code: string; detail?: string }, extensions?: Readonly<Record<string, unknown>>): void {
         reply
             .status(problem.status)
             .header("content-type", "application/problem+json")
             .send({
-                type: `${this.baseUrl}/problems/${problem.code.replaceAll("_", "-")}`,
+                type: `${baseUrl}/problems/${problem.code.replaceAll("_", "-")}`,
                 title: ProblemFilter.title(problem.status),
                 status: problem.status,
                 code: problem.code,
                 ...(problem.detail ? { detail: problem.detail } : {}),
-                ...(error instanceof ProblemError ? error.extensions : {}),
+                ...extensions,
             });
     }
 
@@ -65,11 +78,9 @@ export class ProblemFilter implements ExceptionFilter {
             return { status: 400, code: "invalid_request", detail: `${where}${issue?.message ?? "invalid"}` };
         }
 
-        if (error instanceof ThrottlerException) return { status: 429, code: "rate_limited", detail: "Too many requests; try again later." };
-
         if (error instanceof HttpException) {
             const status = error.getStatus();
-            const codes: Record<number, string> = { 400: "invalid_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 413: "payload_too_large", 415: "unsupported_media_type" };
+            const codes: Record<number, string> = { 400: "invalid_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed", 413: "payload_too_large", 414: "uri_too_long", 415: "unsupported_media_type" };
 
             return { status, code: codes[status] ?? "http_error", detail: status < 500 ? error.message : undefined };
         }
@@ -93,6 +104,9 @@ export class ProblemFilter implements ExceptionFilter {
             410: "Gone",
             412: "Precondition failed",
             413: "Payload too large",
+            414: "URI too long",
+            415: "Unsupported media type",
+            416: "Range not satisfiable",
             422: "Unprocessable request",
             429: "Too many requests",
             501: "Not supported",

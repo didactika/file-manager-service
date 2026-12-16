@@ -42,7 +42,7 @@ Three places answer most questions:
 | `403 insufficient_scope` | The credential lacks the scope named in `detail` | Give it the scope |
 | `404` on a library that exists | The credential may not see it | Add the library to `libraries` as `<provider>/<external id>`, or use `"*"` |
 | A token sees no library | It has no claim of libraries | Have the issuer add `libraries`, or set `AUTH_JWT_LIBRARIES_CLAIM` to the claim it uses |
-| `429 rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on a route | Slow down, or raise the limit |
+| `429 rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute from one identity, or failed authentications or requests without a credential from one address | Slow down, or raise the limit |
 | Every client is limited together | The API is behind a proxy and counts the proxy's address | Set `TRUST_PROXY=true`, only behind a proxy you control |
 
 ## Libraries

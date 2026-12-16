@@ -10,6 +10,9 @@ import BunnyToken from "../../src/modules/providers/bunny/bunny-token";
 import { SecretStore } from "../../src/modules/secrets/secret-store.service";
 import { AddressGuard } from "../../src/shared/utils/address-guard";
 import CursorUtils from "../../src/shared/utils/cursor.utils";
+import StorableText from "../../src/shared/utils/storable-text.utils";
+import { StorableInbox } from "../../src/modules/events/storable-inbox";
+import { FileCursorSchema } from "../../src/shared/http/api.schemas";
 import DatabaseUrlUtils from "../../src/shared/utils/database-url.utils";
 import { Semaphore } from "../../src/shared/utils/semaphore";
 import { ExtensionModules } from "../../src/modules/extensions/extension-modules";
@@ -155,8 +158,12 @@ describe("small utilities", () => {
     it("writes and reads cursors and refuses foreign ones", () => {
         const cursor = CursorUtils.encode({ created_at: "2026-12-11T09:00:00.000Z", uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" });
 
-        expect(CursorUtils.decode(cursor, ["created_at", "uuid"])).toEqual({ created_at: "2026-12-11T09:00:00.000Z", uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" });
-        expect(() => CursorUtils.decode("bm90IGpzb24", ["created_at"])).toThrow();
+        expect(CursorUtils.decode(cursor, FileCursorSchema)).toEqual({ created_at: "2026-12-11T09:00:00.000Z", uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" });
+        expect(() => CursorUtils.decode("bm90IGpzb24", FileCursorSchema)).toThrow();
+
+        for (const forged of [{ created_at: "x", uuid: "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" }, { created_at: "2026-12-11T09:00:00.000Z", uuid: "y" }, null, [], 1]) {
+            expect(() => CursorUtils.decode(Buffer.from(JSON.stringify(forged)).toString("base64url"), FileCursorSchema), JSON.stringify(forged)).toThrow(expect.objectContaining({ status: 400, code: "invalid_request" }));
+        }
     });
 
     it("guesses media types from names", () => {
@@ -191,5 +198,36 @@ describe("small utilities", () => {
         expect(ExtensionModules.load([])).toEqual([]);
         expect(() => ExtensionModules.load(["missing-extension"])).toThrow("there is no extension called missing-extension");
         expect(() => ExtensionModules.load(["../escape"])).toThrow("not a valid module name");
+    });
+});
+
+describe("text the database can keep", () => {
+    it("tells NUL characters and broken UTF-16 apart from any other text, keys included", () => {
+        expect(StorableText.is("Lección 📚")).toBe(true);
+        expect(StorableText.is("a\u0000b")).toBe(false);
+        expect(StorableText.is("\ud800")).toBe(false);
+        expect(StorableText.is("\udc00x")).toBe(false);
+        expect(StorableText.within({ a: [{ b: "ok" }], c: 1, d: null })).toBe(true);
+        expect(StorableText.within({ a: [{ b: "\u0000" }] })).toBe(false);
+        expect(StorableText.within({ ["k\ud83d"]: "v" })).toBe(false);
+    });
+
+    it("writes those characters as U+FFFD in a copy, and leaves the rest as it is", () => {
+        const value = { reference: "a\u0000b", ["k\ud83d"]: ["\udc00", "📚"], n: 1 };
+
+        expect(StorableText.cleaned(value)).toEqual({ reference: "a\ufffdb", ["k\ufffd"]: ["\ufffd", "📚"], n: 1 });
+        expect(value.reference).toBe("a\u0000b");
+
+        const kept = { a: "ok" };
+
+        expect(StorableText.cleaned(kept)).toBe(kept);
+    });
+
+    it("records in the inbox a copy of a message it can store, under the same identity", () => {
+        const event = { messageId: "07e315f2-fbd6-4360-b627-c2db5f28989b", type: "file-manager.issue_read_grant", payload: { request: { reference: "x\u0000" } } };
+        const recorded = StorableInbox.recordOf(event);
+
+        expect(recorded).toMatchObject({ messageId: event.messageId, type: event.type, payload: { request: { reference: "x\ufffd" } } });
+        expect(StorableInbox.recordOf({ ...event, payload: { ok: true } }).payload).toEqual({ ok: true });
     });
 });

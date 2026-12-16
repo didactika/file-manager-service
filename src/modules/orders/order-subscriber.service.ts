@@ -8,7 +8,8 @@ import ResilientMqLoggingAdapter from "../events/resilient-mq-logging.adapter";
 import { MessageGuard } from "../events/security/message-guard";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { OrderAnswers } from "./order-answers";
-import { IssueReadGrantOrderSchema, OrderAddressSchema, OrderOriginSchema, ReadAttachmentOrderSchema, REVOKE_MAX_GRANTS, RevokeReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "./order.schemas";
+import { StorableInbox } from "../events/storable-inbox";
+import { AnswerableAddressSchema, AnswerableOriginSchema, IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, REVOKE_MAX_GRANTS, RevokeReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "./order.schemas";
 import type { FileManagerEvent } from "../../types/events/event.types";
 import type { IssueReadGrantOrder, OrderName, ReadAttachmentOrder, RevokeReadGrantOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
 import type { OrderJobDetails, OrderOriginDetails } from "../../types/queue/process-details.types";
@@ -28,6 +29,10 @@ const ORDER_PRIORITY = 50;
  * schema, stored through the inbox, so that a repeated delivery does nothing
  * twice, and turned into one job per order message; the worker does the work
  * and publishes the answer. Nothing here calls a provider.
+ *
+ * The inbox keeps every order, even one with text the database cannot keep
+ * (NUL characters, broken UTF-16), through {@link StorableInbox}; such an
+ * order does not validate.
  *
  * An order that does not validate is acknowledged and logged, never retried:
  * it would fail the same way again. When it still names its request, its
@@ -97,6 +102,7 @@ export class OrderSubscriberService implements OnApplicationShutdown {
             ignoreUnknownEvents: true,
             middleware: [this.guard.middleware({})],
             ...stores.consumerOptions,
+            store: new StorableInbox(stores.consumerOptions.store),
             eventsToProcess: this.handlers(namespace),
         });
 
@@ -206,7 +212,7 @@ export class OrderSubscriberService implements OnApplicationShutdown {
         await this.answers.answer(order.uuid, {
             name: "attachment_refused",
             body: {
-                request: { uuid: order.request.uuid, reference: order.request.reference ?? null },
+                request: { uuid: order.request.uuid, reference: order.request.reference?.slice(0, 200) ?? null },
                 requester: order.requester,
                 file: { uuid: order.file.uuid },
                 attachment: { kind: order.attachment.kind, key: order.attachment.key },
@@ -229,6 +235,7 @@ export class OrderSubscriberService implements OnApplicationShutdown {
                 encoding: order.attachment.encoding,
             },
             replace: order.replace,
+            firedAt: new Date(order.fired_at).toISOString(),
         }, { priority: ORDER_PRIORITY });
     }
 
@@ -259,13 +266,13 @@ export class OrderSubscriberService implements OnApplicationShutdown {
      * @param error - Why it does not follow its schema.
      */
     private async refuseInvalid(order: OrderName, event: EventMessage, error: z.ZodError): Promise<void> {
-        const sender = (order === "revoke_read_grant" ? OrderOriginSchema : OrderAddressSchema).safeParse(event.payload);
+        const sender = (order === "revoke_read_grant" ? AnswerableOriginSchema : AnswerableAddressSchema).safeParse(event.payload);
 
         if (!sender.success) this.ignore(event, error);
         if (await this.answers.answered(sender.data.uuid)) return;
 
         const problem = OrderSubscriberService.describe(error);
-        const origin = { request: { uuid: sender.data.request.uuid, reference: sender.data.request.reference ?? null }, requester: sender.data.requester };
+        const origin = { request: { uuid: sender.data.request.uuid, reference: sender.data.request.reference?.slice(0, 200) ?? null }, requester: sender.data.requester };
         const failure = { reason_code: "invalid_order" as const, message: `The order is not valid: ${problem}`, retryable: false as const };
 
         this.logger.warn(`Refused the order ${event.type ?? "(no type)"} ${event.messageId}: ${problem}`);

@@ -21,7 +21,7 @@ An *attachment* is a small file kept next to another file: a caption track of a 
 | `size_bytes` | The size of its content |
 | `updated_at` | When it was last written |
 
-The content is sent inside a JSON body, as text (`encoding: utf-8`, the default) or as base64 (`encoding: base64`) for binary content such as an image. Once decoded it may hold at most 5 MiB; a larger one answers `422 attachment_too_large`.
+The content is sent inside a JSON body, as text (`encoding: utf-8`, the default) or as base64 (`encoding: base64`) for binary content such as an image. Text may not hold a NUL character or broken UTF-16, and base64 must be base64 (groups of four characters, padding only at the end, line breaks allowed) of at least one byte: anything else answers `400` rather than storing what it would decode into. Once decoded it may hold at most 5 MiB; a larger one answers `422 attachment_too_large`.
 
 ## Captions and other kinds
 
@@ -52,6 +52,10 @@ A write can carry a condition, so that nobody overwrites what they did not mean 
 |---|---|---|
 | `If-None-Match: *` | `if_none_match: "*"` | The attachment does not exist yet |
 | `If-Match: "<etag>"` | `if_match: "<sha256>"` | The attachment exists and its fingerprint is this one, that is, nobody changed it since it was read |
+| `If-Match: *` | | The attachment exists |
+| `If-None-Match: "<etag>"` | | The fingerprint of the attachment is not this one |
+
+The headers follow RFC 9110: each may list several entity tags separated by commas; `If-Match` compares strongly, so a weak `W/` tag never matches it, and `If-None-Match` weakly. A read with `If-None-Match` naming the ETag of the attachment answers `304` without a body.
 
 The *ETag* of an attachment is its `sha256` in double quotes. It comes in the `ETag` header of every read and write. A condition that does not hold answers `412 precondition_failed` and nothing is written; in a batch, that item is reported as `precondition_failed` and the others are written. The conditions are checked with the row of the file locked, and the lock is held until the content is at the provider and the sheet is saved: of two writers that both ask for `If-None-Match: *`, one writes and the other gets `412`. When the provider fails half way through a batch, the attachments it had just created are removed again, those it may have overwritten become `content_state: unknown`, and no other sheet changes.
 
@@ -73,6 +77,8 @@ A service on the bus can send the order `store_attachment` instead of calling th
 | `always` | Written | Written | Written |
 | `generated_only` | Written | Written, only if unchanged since it was checked | Refused: `manual_exists` |
 | `never` | Written | Refused: `exists` | Refused: `exists` |
+
+Whatever `replace` says, an order asked for (`fired_at`) before the write the attachment holds, by another order or through the API, is refused with `superseded`: orders may arrive in any order, and the newest wins.
 
 If someone changes the attachment between the check and the write, the check is made again on what is there now, up to three times. The order is answered once with `attachment_stored`, which then carries the `request` and `requester` of the order, or with `attachment_refused` and a `reason_code`. [Events and orders](page:guides/events-and-orders) shows the messages.
 

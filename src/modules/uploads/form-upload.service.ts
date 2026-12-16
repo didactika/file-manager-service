@@ -105,8 +105,9 @@ export class FormUploadService {
 
     /**
      * The file as the fields before it describe it. `name` defaults to the name
-     * of the file sent and `media_type` to the type declared for it;
-     * `metadata` comes as a JSON object.
+     * of the file sent and `media_type` to the type declared for it, both
+     * checked as if they had been sent as fields; `metadata` comes as a JSON
+     * object.
      *
      * @param fields - The fields read so far.
      * @param part - The file part.
@@ -114,14 +115,14 @@ export class FormUploadService {
      * @throws ZodError when a field is unknown or invalid; ProblemError 400 when `metadata` is not JSON.
      */
     private static describe(fields: ReadonlyMap<string, readonly string[]>, part: MultipartFile): NewFileFields {
-        const form = FileUploadFormSchema.parse(FormUploadService.values(fields));
+        const values = FormUploadService.values(fields);
+        const form = FileUploadFormSchema.parse({
+            ...values,
+            name: values.name ?? (part.filename || "file"),
+            media_type: values.media_type ?? (part.mediaType || "application/octet-stream"),
+        });
 
-        return {
-            name: form.name ?? (part.filename || "file"),
-            media_type: form.media_type ?? (part.mediaType || "application/octet-stream"),
-            folder: form.folder ?? null,
-            metadata: form.metadata,
-        };
+        return { name: form.name, media_type: form.media_type, folder: form.folder ?? null, metadata: form.metadata };
     }
 
     /**

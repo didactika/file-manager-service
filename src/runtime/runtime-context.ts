@@ -1,9 +1,8 @@
 import { Logger, type INestApplicationContext } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
-import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
-import qs from "qs";
+import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import LoggingConfig from "../config/logging.config";
-import SecurityHeaders from "../shared/http/security-headers";
+import HttpServer from "../shared/http/http-server";
 import type { RuntimeName } from "../types/config/runtime.types";
 
 /**
@@ -49,29 +48,12 @@ export default class RuntimeContext {
      */
     public static async createHttp(runtime: RuntimeName): Promise<NestFastifyApplication> {
         const { AppModule } = await RuntimeContext.prepare(runtime);
-        const adapter = new FastifyAdapter({
-            routerOptions: { querystringParser: (str: string) => qs.parse(str) },
-            bodyLimit: Number(process.env.BODY_LIMIT_BYTES ?? 16 * 1024 * 1024),
-            trustProxy: process.env.TRUST_PROXY === "true",
-        });
-        const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { bufferLogs: false, rawBody: true });
+        const app = await NestFactory.create<NestFastifyApplication>(AppModule, HttpServer.adapter(), { bufferLogs: false, rawBody: true });
 
-        RuntimeContext.acceptStreams(app);
-        SecurityHeaders.apply(app);
+        HttpServer.prepare(app);
         app.enableShutdownHooks();
 
         return app;
-    }
-
-    /**
-     * Lets a request whose body is not JSON reach its handler as a stream, so
-     * that content uploaded through the service is never held in memory. JSON
-     * keeps its own parser and its body limit.
-     *
-     * @param app - The HTTP application.
-     */
-    private static acceptStreams(app: NestFastifyApplication): void {
-        app.getHttpAdapter().getInstance().addContentTypeParser("*", (_request: unknown, payload: unknown, done: (error: null, body: unknown) => void) => done(null, payload));
     }
 
     /**

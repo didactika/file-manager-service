@@ -9,13 +9,14 @@ import { activeClient } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
 import HashUtils from "../../shared/utils/hash.utils";
 import { AuditService } from "../audit/audit.service";
+import LibraryAccess from "../auth/library-access";
 import { FilesService } from "../files/files.service";
 import { RenditionsCache } from "../files/renditions-cache";
 import { LibraryResolver } from "../libraries/library.resolver";
 import type { GrantCreateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
-import type { GrantIssue, GrantSheet, GrantStatus, IssuedGrant, Redemption } from "../../types/grants/grants.types";
+import type { GrantIssue, GrantRevocation, GrantSheet, GrantStatus, IssuedGrant, OwnedGrantRow, Redemption } from "../../types/grants/grants.types";
 import type { Rendition } from "../../types/providers/provider.types";
 import RenditionChoice from "./rendition-choice";
 
@@ -143,8 +144,8 @@ export class GrantsService {
         const uuid = request.uuid ?? randomUUID();
 
         await activeClient(this.prisma).$executeRaw`
-            INSERT INTO "file_manager"."access_grant" ("uuid", "file_id", "rendition", "token_hash", "expires_at", "max_uses", "created_by", "created_at")
-            VALUES (${uuid}::uuid, ${file.id}, ${request.rendition}, ${HashUtils.sha256(token)}, now() + make_interval(secs => ${seconds}::int), ${request.maxUses ?? null}::int, ${identity.subject}, now())`;
+            INSERT INTO "file_manager"."access_grant" ("uuid", "file_id", "rendition", "token_hash", "expires_at", "max_uses", "created_by", "requester", "created_at")
+            VALUES (${uuid}::uuid, ${file.id}, ${request.rendition}, ${HashUtils.sha256(token)}, now() + make_interval(secs => ${seconds}::int), ${request.maxUses ?? null}::int, ${identity.subject}, ${request.requester ?? null}, now())`;
 
         const grant = await this.sheet(Prisma.sql`"grant"."uuid" = ${uuid}::uuid`);
 
@@ -173,6 +174,46 @@ export class GrantsService {
         await this.prisma.$executeRaw`UPDATE "file_manager"."access_grant" SET "revoked_at" = now() WHERE "id" = ${grant.id} AND "revoked_at" IS NULL`;
 
         this.audit.record({ subject: identity.subject, action: "revoke_grant", target: "grant", targetUuid: uuid, result: "ok" });
+    }
+
+    /**
+     * Revokes grants an order of a requester issued, in the transaction open
+     * when there is one: only grants issued for that requester by an order
+     * signed alike (the same `created_by`), of files in libraries the identity
+     * reaches. Revoking a grant again keeps when it was first revoked, so the
+     * same order run twice answers the same. Auditing is the caller's, once
+     * the transaction is saved.
+     *
+     * Raw SQL for correctness: the revocation is timed by the database clock,
+     * and keeps the first instant in the statement that writes it.
+     *
+     * @param identity - The identity of the order, `order:<signer or requester>`.
+     * @param requester - The `EVENT_NAMESPACE` of the requester.
+     * @param uuids - The grants.
+     * @returns The grants revoked, with when, and those not found or not the requester's.
+     */
+    public async revokeOwned(identity: Identity, requester: string, uuids: readonly string[]): Promise<GrantRevocation> {
+        const client = activeClient(this.prisma);
+        const candidates = uuids.length === 0 ? [] : await client.$queryRaw<OwnedGrantRow[]>`
+            SELECT "grant"."id", "grant"."uuid"::text AS "uuid", "library"."provider", "library"."external_id" AS "externalId"
+            FROM "file_manager"."access_grant" AS "grant"
+            JOIN "file_manager"."file" AS "file" ON "file"."id" = "grant"."file_id"
+            JOIN "file_manager"."library" AS "library" ON "library"."id" = "file"."library_id"
+            WHERE "grant"."uuid" = ANY(${[...uuids]}::uuid[])
+              AND "grant"."requester" = ${requester}
+              AND "grant"."created_by" = ${identity.subject}`;
+        const owned = candidates.filter((grant) => LibraryAccess.allows(identity, { provider: grant.provider, externalId: grant.externalId }));
+        const revoked = owned.length === 0 ? [] : await client.$queryRaw<{ uuid: string; revokedAt: Date }[]>`
+            UPDATE "file_manager"."access_grant"
+            SET "revoked_at" = COALESCE("revoked_at", now())
+            WHERE "id" = ANY(${owned.map((grant) => grant.id)}::bigint[])
+            RETURNING "uuid"::text AS "uuid", "revoked_at" AS "revokedAt"`;
+        const found = new Set(revoked.map((grant) => grant.uuid));
+
+        return {
+            revoked: uuids.flatMap((uuid) => revoked.filter((grant) => grant.uuid === uuid)),
+            notFound: uuids.filter((uuid) => !found.has(uuid)),
+        };
     }
 
     /**

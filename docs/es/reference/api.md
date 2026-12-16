@@ -214,7 +214,7 @@ Cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`. `
 | `status` | `pending_upload`, `processing`, `available`, `failed` o `expired` |
 | `media_type` | Un tipo de medio; `type/*` abarca todos los subtipos |
 | `uuid` | Uno de estos uuid: el parámetro repetido o una lista separada por comas, hasta 200 |
-| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas (lo sirve un índice de trigramas), o el uuid o el id en el proveedor es este texto |
+| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas (lo sirve un índice de trigramas), o el uuid o el id en el proveedor es este texto. Donde no se pudo crear el índice de trigramas, el nombre empieza por este texto |
 | `updated_since` | Cambiado en esta hora ISO 8601 con zona horaria, o después |
 | `include` | `renditions`, `attachments`, separados por comas |
 | `page`, `limit`, `cursor` | Paginación, por cursor salvo que se dé `page`; no `page` junto con `cursor` |

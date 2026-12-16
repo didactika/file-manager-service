@@ -16,6 +16,7 @@ import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, StoredObject } from "../../../types/providers/object-store.types";
+import type { ProviderCall } from "../../../types/providers/provider-calls.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import type { Capability, LibraryContext, NewObject, ObjectContent, ProviderTerms, UploadGrant } from "../../../types/providers/provider.types";
 
@@ -30,7 +31,10 @@ const DELETE_BATCH = 1000;
  * when it is not Amazon.
  *
  * The client uploads straight to the store with a signed `PUT` and reads with a
- * signed `GET`: no byte goes through the service.
+ * signed `GET`: no byte goes through the service. When bytes do go through it
+ * (an upload through the service, a stream of a grant), the transfer is under
+ * an `IdleWatch`; every other call is given up after
+ * `PROVIDER_TIMEOUT_MS`.
  */
 @Injectable()
 export class S3Provider extends ObjectStoreProvider {
@@ -63,7 +67,7 @@ export class S3Provider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     public async verifyLibrary(library: LibraryContext): Promise<void> {
-        await this.call(library, "head_bucket", null, (client) => client.send(new HeadBucketCommand({ Bucket: library.externalId })));
+        await this.call(library, "head_bucket", null, (client, abortSignal) => client.send(new HeadBucketCommand({ Bucket: library.externalId }), { abortSignal }));
     }
 
     /** @inheritdoc */
@@ -89,25 +93,36 @@ export class S3Provider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async putObject(library: LibraryContext, key: string, body: Readable | Buffer, sizeBytes: number | null, mediaType: string): Promise<void> {
-        await this.call(library, "put_object", key, (client) => client.send(new PutObjectCommand({
-            Bucket: library.externalId,
-            Key: key,
-            Body: body,
-            ContentType: mediaType,
-            ...(sizeBytes !== null ? { ContentLength: sizeBytes } : {}),
-        })), false);
+        const watch = Buffer.isBuffer(body) ? null : this.calls.idleWatch({ provider: this.name, operation: "put_object" });
+
+        try {
+            await this.call(library, "put_object", key, (client, abortSignal) => client.send(new PutObjectCommand({
+                Bucket: library.externalId,
+                Key: key,
+                Body: watch && !Buffer.isBuffer(body) ? watch.watch(body, false) : body,
+                ContentType: mediaType,
+                ...(sizeBytes !== null ? { ContentLength: sizeBytes } : {}),
+            }), { abortSignal: watch ? watch.joined(abortSignal) : abortSignal }), { retry: false, timeoutMs: watch ? null : undefined });
+        } finally {
+            watch?.stop();
+        }
     }
 
     /** @inheritdoc */
     protected async getObject(library: LibraryContext, key: string): Promise<ObjectContent> {
-        const answer = await this.call(library, "get_object", key, (client) => client.send(new GetObjectCommand({ Bucket: library.externalId, Key: key })).catch((error: unknown) => {
+        const watch = this.calls.idleWatch({ provider: this.name, operation: "get_object" });
+        const answer = await this.call(library, "get_object", key, (client, abortSignal) => client.send(new GetObjectCommand({ Bucket: library.externalId, Key: key }), { abortSignal: watch.joined(abortSignal) }).catch((error: unknown) => {
             if (S3Provider.isMissing(error)) throw ProblemError.notFound("Content");
 
             throw error;
-        }));
+        }), { timeoutMs: null }).catch((error: unknown) => {
+            watch.stop();
+
+            throw error;
+        });
 
         return {
-            stream: answer.Body instanceof Readable ? answer.Body : Readable.from(answer.Body as AsyncIterable<Uint8Array>),
+            stream: watch.watch(answer.Body instanceof Readable ? answer.Body : Readable.from(answer.Body as AsyncIterable<Uint8Array>)),
             sizeBytes: answer.ContentLength ?? null,
             mediaType: answer.ContentType ?? "application/octet-stream",
         };
@@ -115,9 +130,9 @@ export class S3Provider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async headObject(library: LibraryContext, key: string): Promise<StoredObject | null> {
-        return await this.call(library, "head_object", key, async (client) => {
+        return await this.call(library, "head_object", key, async (client, abortSignal) => {
             try {
-                const head = await client.send(new HeadObjectCommand({ Bucket: library.externalId, Key: key }));
+                const head = await client.send(new HeadObjectCommand({ Bucket: library.externalId, Key: key }), { abortSignal });
 
                 return { sizeBytes: head.ContentLength ?? null, mediaType: head.ContentType ?? null };
             } catch (error) {
@@ -130,7 +145,7 @@ export class S3Provider extends ObjectStoreProvider {
 
     /** @inheritdoc */
     protected async deleteObject(library: LibraryContext, key: string): Promise<void> {
-        await this.call(library, "delete_object", key, (client) => client.send(new DeleteObjectCommand({ Bucket: library.externalId, Key: key })));
+        await this.call(library, "delete_object", key, (client, abortSignal) => client.send(new DeleteObjectCommand({ Bucket: library.externalId, Key: key }), { abortSignal }));
     }
 
     /** @inheritdoc */
@@ -138,21 +153,21 @@ export class S3Provider extends ObjectStoreProvider {
         for (let start = 0; start < keys.length; start += DELETE_BATCH) {
             const batch = keys.slice(start, start + DELETE_BATCH);
 
-            await this.call(library, "delete_objects", null, (client) => client.send(new DeleteObjectsCommand({
+            await this.call(library, "delete_objects", null, (client, abortSignal) => client.send(new DeleteObjectsCommand({
                 Bucket: library.externalId,
                 Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
-            })));
+            }), { abortSignal }));
         }
     }
 
     /** @inheritdoc */
     protected async listKeys(library: LibraryContext, prefix: string, cursor: string | null, limit: number): Promise<KeyPage> {
-        const page = await this.call(library, "list_objects", null, (client) => client.send(new ListObjectsV2Command({
+        const page = await this.call(library, "list_objects", null, (client, abortSignal) => client.send(new ListObjectsV2Command({
             Bucket: library.externalId,
             Prefix: prefix || undefined,
             MaxKeys: Math.min(limit, this.maxPageSize),
             ...(cursor ? { ContinuationToken: cursor } : {}),
-        })));
+        }), { abortSignal }));
 
         return {
             keys: (page.Contents ?? []).filter((one) => one.Key).map((one) => ({ key: one.Key!, sizeBytes: one.Size ?? null })),
@@ -166,14 +181,14 @@ export class S3Provider extends ObjectStoreProvider {
      * @param library - The library.
      * @param operation - What is asked.
      * @param subject - The key the call is about.
-     * @param task - The call.
-     * @param retry - Whether to try again on a passing failure.
+     * @param task - The call, given the client and the signal of the attempt.
+     * @param options - Whether to try again on a passing failure, and the time an attempt may take (null for a transfer under an idle watch).
      * @returns What the call returns.
      */
-    private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (client: S3Client) => Promise<T>, retry = true): Promise<T> {
+    private async call<T>(library: LibraryContext, operation: string, subject: string | null, task: (client: S3Client, abortSignal: AbortSignal | undefined) => Promise<T>, options: Pick<ProviderCall, "retry" | "timeoutMs"> = {}): Promise<T> {
         const client = this.clientOf(library);
 
-        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, retry }, () => task(client));
+        return await this.calls.run({ provider: this.name, operation, library: library.externalId, subject, ...options }, (signal) => task(client, signal));
     }
 
     /**

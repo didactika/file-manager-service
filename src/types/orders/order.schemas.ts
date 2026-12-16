@@ -17,12 +17,39 @@ export const OrderRequestSchema = z.object({
 /** The `EVENT_NAMESPACE` of the service that sends an order. */
 export const RequesterSchema = z.string().min(1).max(64).regex(/^[a-z0-9][a-z0-9._-]*$/, "must be the EVENT_NAMESPACE of the requester");
 
-/** What every order names: its envelope, its request, its requester and its file. */
-export const OrderAddressSchema = EnvelopeSchema.extend({
+/** What every order names: its envelope, its request and its requester. */
+export const OrderOriginSchema = EnvelopeSchema.extend({
     request: OrderRequestSchema,
     requester: RequesterSchema,
+});
+
+/** What every order about a file names: its envelope, its request, its requester and its file. */
+export const OrderAddressSchema = OrderOriginSchema.extend({
     file: z.object({ uuid: z.uuid() }),
 });
+
+/** A grant named by an order. */
+const OrderGrantSchema = z.object({ uuid: z.uuid() });
+
+/** How many grants one `revoke_read_grant` names at most. */
+export const REVOKE_MAX_GRANTS = 100;
+
+/**
+ * The order `revoke_read_grant`: one grant in `grant`, or several in
+ * `grants`, never both. The grants come out as one list of `uuid`s, each once.
+ */
+export const RevokeReadGrantOrderSchema = OrderOriginSchema.extend({
+    grant: OrderGrantSchema.optional(),
+    grants: z.array(OrderGrantSchema).min(1).max(REVOKE_MAX_GRANTS).optional(),
+})
+    .refine((order) => (order.grant === undefined) !== (order.grants === undefined), { message: "name the grants in grant or in grants, one of the two", path: ["grants"] })
+    .transform((order) => ({
+        uuid: order.uuid,
+        fired_at: order.fired_at,
+        request: order.request,
+        requester: order.requester,
+        grantUuids: [...new Set((order.grants ?? [order.grant!]).map((grant) => grant.uuid.toLowerCase()))],
+    }));
 
 /** The order `issue_read_grant`. */
 export const IssueReadGrantOrderSchema = OrderAddressSchema.extend({

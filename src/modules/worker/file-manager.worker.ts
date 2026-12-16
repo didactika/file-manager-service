@@ -6,6 +6,7 @@ import { ReadAttachmentRunner } from "../attachments/read-attachment.runner";
 import { StoreAttachmentRunner } from "../attachments/store-attachment.runner";
 import { EventOutbox } from "../events/event-outbox";
 import { IssueReadGrantRunner } from "../grants/issue-read-grant.runner";
+import { RevokeReadGrantRunner } from "../grants/revoke-read-grant.runner";
 import { OrderAnswers } from "../orders/order-answers";
 import { ProviderCallDeadline } from "../providers/core/provider-call-deadline";
 import { ProcessQueueService } from "../queue/process-queue.service";
@@ -16,11 +17,12 @@ import { LibrarySyncPageRunner } from "./runners/library-sync-page.runner";
 import { LibrarySyncScheduler } from "./library-sync.scheduler";
 import { LibrarySyncRunner } from "./runners/library-sync.runner";
 import { ProviderNotificationRunner } from "./runners/provider-notification.runner";
+import { ProviderObjectRemovalRunner } from "./runners/provider-object-removal.runner";
 import { RetentionRunner } from "./runners/retention.runner";
 import { UploadVerificationRunner } from "./runners/upload-verification.runner";
 import { UndeliverableAnswers } from "./undeliverable-answers";
 import type { FileManagerEvent } from "../../types/events/event.types";
-import type { OrderJobDetails, ReadAttachmentDetails, RetentionCleanupDetails, StoreAttachmentDetails } from "../../types/queue/process-details.types";
+import type { OrderJobDetails, ReadAttachmentDetails, RetentionCleanupDetails, RevokeReadGrantDetails, StoreAttachmentDetails } from "../../types/queue/process-details.types";
 import type { ProcessOutcome, ProcessRoutes, ProcessUpdate } from "../../types/queue/process-queue.types";
 
 const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
@@ -39,16 +41,17 @@ const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
 
 /**
  * The background worker: provider notices, upload checks, synchronisations,
- * batches, retention and the orders taken from the bus, each type with its
- * share of `WORKER_CONCURRENCY`.
+ * batches, retention, the removals at the providers of what no file owns and
+ * the orders taken from the bus, each type with its share of
+ * `WORKER_CONCURRENCY`.
  *
  * A job that ends in FAILED publishes `notification_generated` in the same
  * transaction that records the failure, and closes its task when it has one.
  *
- * Every job runs under a deadline of `JOB_MAX_RUNTIME_MS` for its calls to
- * the providers: a call still going when it passes is aborted and the job is
- * tried again, so that no job holds its slot on a provider that stopped
- * answering. Once a minute, whichever replica claims it, the worker starts the
+ * Every job may run `JOB_MAX_RUNTIME_MS`, whatever its kind: past it the
+ * queue gives the run up as a failed attempt and aborts its signal, and every
+ * call to a provider the job makes listens to that signal, so that no job
+ * holds its slot on a provider that stopped answering. Once a minute, whichever replica claims it, the worker starts the
  * synchronisations that are due; and it raises a notice for each answer to an
  * order that keeps coming back from the broker.
  */
@@ -89,6 +92,8 @@ export class FileManagerWorker extends RoutedWorker {
         grant: IssueReadGrantRunner,
         attachment: StoreAttachmentRunner,
         reading: ReadAttachmentRunner,
+        revocation: RevokeReadGrantRunner,
+        removal: ProviderObjectRemovalRunner,
     ) {
         super(queue);
 
@@ -110,6 +115,9 @@ export class FileManagerWorker extends RoutedWorker {
             [ProcessType.ISSUE_READ_GRANT]: { runner: grant, concurrency: share(0.2) },
             [ProcessType.STORE_ATTACHMENT]: { runner: attachment, concurrency: share(0.2) },
             [ProcessType.READ_ATTACHMENT]: { runner: reading, concurrency: share(0.2) },
+            [ProcessType.REVOKE_READ_GRANT]: { runner: revocation, concurrency: share(0.1) },
+            [ProcessType.PROVIDER_ORPHAN_CLEANUP]: { runner: removal.for(ProcessType.PROVIDER_ORPHAN_CLEANUP), concurrency: share(0.1) },
+            [ProcessType.PROVIDER_OBJECT_DELETION]: { runner: removal.for(ProcessType.PROVIDER_OBJECT_DELETION), concurrency: share(0.1) },
         };
     }
 
@@ -129,13 +137,28 @@ export class FileManagerWorker extends RoutedWorker {
     }
 
     /**
-     * Runs a job under the deadline of its provider calls.
+     * How long one run of a job may take: `JOB_MAX_RUNTIME_MS` for every kind.
+     * A single limit is enough: the jobs that wait (upload checks, orders for
+     * files still arriving) return between their looks instead of running, and
+     * the long work is split into pages and chunks that each fit in it.
+     *
+     * @param _type - The kind of work.
+     * @returns Milliseconds.
+     */
+    protected override maxRuntimeMsFor(_type: ProcessType): number {
+        return this.maxRuntimeMs;
+    }
+
+    /**
+     * Runs a job with its provider calls under its signal, which the queue
+     * aborts when the run passes its maximum runtime.
      *
      * @param process - The job.
+     * @param signal - The signal of the run.
      * @returns How it went.
      */
-    protected override async runOne(process: ProcessQueue): Promise<ProcessOutcome> {
-        return await ProviderCallDeadline.within(this.maxRuntimeMs, async () => await super.runOne(process));
+    protected override async runOne(process: ProcessQueue, signal: AbortSignal): Promise<ProcessOutcome> {
+        return await ProviderCallDeadline.under(signal, async () => await super.runOne(process, signal));
     }
 
     /**
@@ -181,9 +204,9 @@ export class FileManagerWorker extends RoutedWorker {
 
     /**
      * Answers an order whose job ran out of attempts, so that its requester
-     * does not wait for ever: `read_grant_refused`, `attachment_refused` or
-     * `attachment_read_refused` with `retries_exhausted`, which may be asked
-     * again later.
+     * does not wait for ever: `read_grant_refused`, `attachment_refused`,
+     * `attachment_read_refused` or `read_grant_revocation_refused` with
+     * `retries_exhausted`, which may be asked again later.
      *
      * @param process - The job that failed.
      */
@@ -219,6 +242,8 @@ export class FileManagerWorker extends RoutedWorker {
             }
             case ProcessType.READ_ATTACHMENT:
                 return { name: "attachment_read_refused", body: { ...OrderAnswers.originOf(details), file: { uuid: details.fileUuid }, attachment: (details as ReadAttachmentDetails).attachment, failure } };
+            case ProcessType.REVOKE_READ_GRANT:
+                return { name: "read_grant_revocation_refused", body: { ...OrderAnswers.originOf(details), grants: (details as unknown as RevokeReadGrantDetails).grantUuids.map((uuid) => ({ uuid })), failure } };
             default:
                 return undefined;
         }

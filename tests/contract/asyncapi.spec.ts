@@ -10,8 +10,9 @@ import { parse } from "yaml";
 import { PrismaService } from "../../src/database/prisma.service";
 import { FileStateService } from "../../src/modules/files/file-state.service";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
+import { OrderAnswers } from "../../src/modules/orders/order-answers";
 import { UndeliverableAnswers } from "../../src/modules/worker/undeliverable-answers";
-import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, RevokeReadGrantOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { drainQueue } from "../support/queue-drain";
 import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";
@@ -62,7 +63,7 @@ describe("the AsyncAPI contract", () => {
     });
 
     it("describes the orders as the subscriber reads them", () => {
-        const schemas = { issue_read_grant: IssueReadGrantOrderSchema, store_attachment: StoreAttachmentOrderSchema, read_attachment: ReadAttachmentOrderSchema };
+        const schemas = { issue_read_grant: IssueReadGrantOrderSchema, store_attachment: StoreAttachmentOrderSchema, read_attachment: ReadAttachmentOrderSchema, revoke_read_grant: RevokeReadGrantOrderSchema };
 
         for (const [name, schema] of Object.entries(schemas)) {
             const message = Object.values(messages).find((one) => one.name === name);
@@ -102,10 +103,22 @@ describe("the AsyncAPI contract", () => {
         const order = (fileUuid: string) => ({ orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: "captioning-100001" }, requester: "captioning", signer: null, fileUuid });
         const caption = { kind: "caption", key: "caption-es", label: "Español (automatic)", language: "es", origin: "generated" as const, media_type: "text/vtt", content: "WEBVTT\n", encoding: "utf-8" as const };
 
-        await queue.enqueue(ProcessType.ISSUE_READ_GRANT, { ...order(uuid), rendition: "audio", expiresInSeconds: 3600, maxUses: 20 });
+        const issued = order(uuid);
+
+        await queue.enqueue(ProcessType.ISSUE_READ_GRANT, { ...issued, rendition: "audio", expiresInSeconds: 3600, maxUses: 20 });
         await queue.enqueue(ProcessType.ISSUE_READ_GRANT, { ...order(randomUUID()), rendition: "original", expiresInSeconds: null, maxUses: null });
         await queue.enqueue(ProcessType.STORE_ATTACHMENT, { ...order(uuid), attachment: caption, replace: "never" });
         await drainQueue(app, [ProcessType.ISSUE_READ_GRANT, ProcessType.STORE_ATTACHMENT]);
+
+        const sender = () => {
+            const { fileUuid: _file, ...rest } = order(uuid);
+
+            return rest;
+        };
+
+        await queue.enqueue(ProcessType.REVOKE_READ_GRANT, { ...sender(), grantUuids: [OrderAnswers.uuidOf(issued.orderUuid, "grant"), randomUUID()] });
+        await queue.enqueue(ProcessType.REVOKE_READ_GRANT, { ...sender(), grantUuids: [randomUUID()] });
+        await drainQueue(app, [ProcessType.REVOKE_READ_GRANT]);
         await queue.enqueue(ProcessType.STORE_ATTACHMENT, { ...order(uuid), attachment: caption, replace: "never" });
         await drainQueue(app, [ProcessType.STORE_ATTACHMENT]);
         await queue.enqueue(ProcessType.READ_ATTACHMENT, { ...order(uuid), attachment: { kind: "caption", language: "es", origin: "generated" } });

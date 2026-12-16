@@ -6,6 +6,43 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ## [Unreleased]
 
+### Added
+
+- The order `revoke_read_grant` revokes one grant, or up to 100, that an `issue_read_grant` of
+  the same requester, signed by the same key, was issued, in the libraries
+  `ORDER_REQUESTER_LIBRARIES` gives it. It is answered once with `read_grant_revoked` (with
+  `revoked_at` per grant and `not_found`) or `read_grant_revocation_refused`
+  (`grant_not_found`, `invalid_order`, `retries_exhausted`), and keeps the instant of the first
+  revocation. Grants now keep the `requester` of the order that issued them; those issued
+  before keep none and are revoked through the API only.
+- Job `PROVIDER_ORPHAN_CLEANUP`: queued as soon as a provider reserves a new file, due ten
+  minutes later by the database clock and cancelled when the file is finished; it removes what
+  was reserved when the process stopped in between.
+- Job `PROVIDER_OBJECT_DELETION`: queued with every deletion of a file and cancelled when the
+  provider removes the content at once; otherwise it removes it later, trying again until the
+  provider confirms.
+- `GET /v1/operations/metrics` reports `dropped.audit_lines` and `dropped.provider_call_rows`:
+  what the process answering could not write and dropped since it started.
+
+### Changed
+
+- Deleting a file answers `204` once it is deleted here, even when the provider fails; a batch
+  deletion answers `deleted` instead of `rejected` for such files. The content is removed by
+  `PROVIDER_OBJECT_DELETION`.
+- Where the database user may not create `pg_trgm`, the migration skips the trigram index of the
+  names with a notice instead of failing, uses the extension where it already is, and `q`
+  then matches the start of a name.
+
+### Fixed
+
+- The transfers of the `s3`, `gcs` and `azure-blob` modules stop after
+  `PROVIDER_IDLE_TIMEOUT_MS` without a byte, and their other calls after `PROVIDER_TIMEOUT_MS`:
+  a stalled provider no longer holds a request, a connection and a job for ever.
+- `JOB_MAX_RUNTIME_MS` bounds the whole run of every job, not only its provider calls: past it the
+  queue counts a failed attempt and aborts the signal every provider call of the job listens to.
+- `fired_at` of every fact is stamped by the database clock (`clock_timestamp()`), not by the
+  clock of the replica that writes it.
+
 ### Fixed
 
 - Worker: a kind of work may have a maximum runtime (`maxRuntimeMsFor`); a run past it has its

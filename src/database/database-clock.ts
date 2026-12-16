@@ -22,6 +22,22 @@ export default class DatabaseClock {
     }
 
     /**
+     * The instant now, by the database, as it moves within a transaction
+     * (`clock_timestamp()`, not the start of the transaction): facts written one
+     * after the other in one transaction keep their order.
+     *
+     * Raw SQL for correctness: only the database can tell its own clock.
+     *
+     * @param client - The client to ask; the one of the transaction in progress when omitted.
+     * @returns The instant.
+     */
+    public static async instant(client: DatabaseClient = activeClient()): Promise<Date> {
+        const [row] = await client.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS "now"`;
+
+        return row!.now;
+    }
+
+    /**
      * A time some milliseconds after now, by the database.
      *
      * @param milliseconds - How long after now.

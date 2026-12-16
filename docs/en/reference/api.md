@@ -214,7 +214,7 @@ Any other field, `languages` among them, answers `400 invalid_request`. `201` wi
 | `status` | `pending_upload`, `processing`, `available`, `failed` or `expired` |
 | `media_type` | A media type; `type/*` takes every subtype |
 | `uuid` | One of these uuids: the parameter repeated or a list separated by commas, up to 200 |
-| `q` | The name contains this text, whatever the case (a trigram index serves it), or the uuid or the id at the provider is this text |
+| `q` | The name contains this text, whatever the case (a trigram index serves it), or the uuid or the id at the provider is this text. Where the trigram index could not be built, the name starts with this text |
 | `updated_since` | Changed at or after this ISO 8601 time with a time zone |
 | `include` | `renditions`, `attachments`, separated by commas |
 | `page`, `limit`, `cursor` | Paging, by cursor unless `page` is given; not `page` with `cursor` |

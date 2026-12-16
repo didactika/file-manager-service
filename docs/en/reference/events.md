@@ -42,6 +42,9 @@ This page lists every message of the service on the bus. The [AsyncAPI document]
 | `file-manager.issue_read_grant` | Order taken | |
 | `file-manager.read_grant_issued` | Event, answer | The grant was issued |
 | `file-manager.read_grant_refused` | Event, answer | It was not |
+| `file-manager.revoke_read_grant` | Order taken | |
+| `file-manager.read_grant_revoked` | Event, answer | The grants were revoked |
+| `file-manager.read_grant_revocation_refused` | Event, answer | None was |
 | `file-manager.store_attachment` | Order taken | |
 | `file-manager.attachment_refused` | Event, answer | The attachment was not stored |
 | `file-manager.read_attachment` | Order taken | |
@@ -304,9 +307,9 @@ Orders are read from `ORDER_QUEUE` (`file-manager.orders`). Each names:
 | `request.uuid` | Yes | Chosen by the requester; given back in the answer |
 | `request.reference` | No | Text of the requester, at most 200 characters, given back unchanged |
 | `requester` | Yes | The `EVENT_NAMESPACE` of the requester: lowercase letters, digits, `.`, `_` and `-`, at most 64 characters |
-| `file.uuid` | Yes | The file |
+| `file.uuid` | Yes, except in `revoke_read_grant` | The file |
 
-An order that does not follow its schema is acknowledged, logged and answered at once with its refusal and `invalid_order`, when it still names `uuid`, `request.uuid`, `requester` and `file.uuid`; a `store_attachment` whose only fault is its `attachment` is refused with `invalid_attachment`. An order that names none of them cannot be answered and is only logged. The orders of a requester reach only the libraries `ORDER_REQUESTER_LIBRARIES` gives it: a file of another library is `file_not_found`.
+An order that does not follow its schema is acknowledged, logged and answered at once with its refusal and `invalid_order`, when it still names `uuid`, `request.uuid`, `requester` and `file.uuid` (only the first three for `revoke_read_grant`); a `store_attachment` whose only fault is its `attachment` is refused with `invalid_attachment`. An order that names none of them cannot be answered and is only logged. The orders of a requester reach only the libraries `ORDER_REQUESTER_LIBRARIES` gives it: a file of another library is `file_not_found`.
 
 ### `file-manager.issue_read_grant`
 
@@ -330,6 +333,26 @@ Issue a read grant of the file for the requester.
 ```
 
 Answered by `read_grant_issued` or `read_grant_refused`.
+
+### `file-manager.revoke_read_grant`
+
+Revoke read grants the requester was issued, when it no longer needs them.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `grant.uuid` or `grants[].uuid` | One of the two | One grant, or 1 to 100 grants, as `read_grant_issued` gave them |
+
+```json
+{
+  "uuid": "1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f",
+  "fired_at": "2026-12-11T11:30:00.000Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f" }, { "uuid": "0603c21c-3f34-46c8-9f74-83acad2f4bf7" }]
+}
+```
+
+Only the grants an `issue_read_grant` of the same `requester` issued, signed by the same key (or unsigned when that one was), of files in the libraries `ORDER_REQUESTER_LIBRARIES` gives the requester, are revoked. Any other grant, a grant created through the API, or one that no longer exists, is not found. A grant revoked already keeps the instant of its first revocation. Answered by `read_grant_revoked` or `read_grant_revocation_refused`.
 
 ### `file-manager.store_attachment`
 
@@ -382,7 +405,7 @@ Answered by `attachment_read` or `attachment_read_refused`. The content travels 
 
 ## Answers
 
-Every answer carries `request` (`uuid` and `reference`, `null` when the order had none) and `requester` as the order gave them, and `file.uuid`. Its `uuid` is derived from the `uuid` of the order, so an order is answered once however often it is delivered or its job runs; the service keeps that it answered in `operations.order_answer`, beyond the life of the message. An answer carries the header `x-file-manager-answer: true`: the publisher keeps it while no queue takes it, retrying every `OUTBOX_ORDER_RETRY_MS`, and never settles it as a fact nobody listens to.
+Every answer carries `request` (`uuid` and `reference`, `null` when the order had none) and `requester` as the order gave them, and `file.uuid` (except the answers to `revoke_read_grant`, which name grants). Its `uuid` is derived from the `uuid` of the order, so an order is answered once however often it is delivered or its job runs; the service keeps that it answered in `operations.order_answer`, beyond the life of the message. An answer carries the header `x-file-manager-answer: true`: the publisher keeps it while no queue takes it, retrying every `OUTBOX_ORDER_RETRY_MS`, and never settles it as a fact nobody listens to.
 
 ### `file-manager.read_grant_issued`
 
@@ -431,6 +454,46 @@ Every answer carries `request` (`uuid` and `reference`, `null` when the order ha
   "requester": "captioning",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "failure": { "reason_code": "file_not_available", "message": "The content of the file has not arrived yet.", "retryable": true }
+}
+```
+
+### `file-manager.read_grant_revoked`
+
+| Field | Meaning |
+|---|---|
+| `grants[].uuid` | A grant revoked, by this order or before it |
+| `grants[].revoked_at` | When it was first revoked, by the clock of the database |
+| `not_found` | The grants named that were not revoked: not the requester's, or no longer there |
+
+```json
+{
+  "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",
+  "fired_at": "2026-12-11T11:30:00.400Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f", "revoked_at": "2026-12-11T11:30:00.350Z" }],
+  "not_found": ["0603c21c-3f34-46c8-9f74-83acad2f4bf7"]
+}
+```
+
+### `file-manager.read_grant_revocation_refused`
+
+`grants` lists the grants named, as far as they could be read; `failure` as above.
+
+| `reason_code` | Retryable | Meaning |
+|---|---|---|
+| `grant_not_found` | No | None of the grants named was issued to the requester, or they no longer exist |
+| `invalid_order` | No | The order does not follow its schema, for example it names `grant` and `grants` |
+| `retries_exhausted` | Yes | The order failed every attempt |
+
+```json
+{
+  "uuid": "4c9e5f1a-7b6d-4e8f-a01b-3d4e5f607182",
+  "fired_at": "2026-12-11T11:32:00.300Z",
+  "request": { "uuid": "9e4a1c6d-3f5b-4a7c-8d8e-1f2a3b4c5d6e", "reference": null },
+  "requester": "captioning",
+  "grants": [{ "uuid": "5d0f6a2b-8c7e-4f90-b12c-4e5f60718293" }],
+  "failure": { "reason_code": "grant_not_found", "message": "No grant named was issued to the requester.", "retryable": false }
 }
 ```
 

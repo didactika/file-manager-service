@@ -22,7 +22,9 @@ import { ProcessQueueService } from "../queue/process-queue.service";
 import { TasksService } from "../tasks/tasks.service";
 import FileMapper from "./file.mapper";
 import type { FileWithLibrary, Include, NewFileFields } from "../../types/files/files.types";
+import { FileNameSearch } from "./file-name-search";
 import { FileStateService } from "./file-state.service";
+import { ProviderCleanup } from "./provider-cleanup";
 import { RenditionsCache } from "./renditions-cache";
 import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
@@ -30,6 +32,7 @@ import type { NewObject, Rendition, ReservedObject, UploadGrant } from "../../ty
 import type { PageSlice } from "../../types/http/hal.types";
 import type { LibraryName } from "../../types/libraries/libraries.types";
 import type { CreatedForUpload } from "../../types/uploads/uploads.types";
+import type { ScheduledCleanup } from "../../types/files/provider-cleanup.types";
 
 /** Batches up to this size are done inside the call; larger ones become a task. */
 export const BATCH_SYNC_LIMIT = 100;
@@ -58,6 +61,8 @@ export class FilesService {
         private readonly queue: ProcessQueueService,
         private readonly tasks: TasksService,
         private readonly renditions: RenditionsCache,
+        private readonly cleanup: ProviderCleanup,
+        private readonly names: FileNameSearch,
     ) {
         this.guard = new AddressGuard(config.getOrThrow<string[]>("SOURCE_URL_ALLOWED_HOSTS"), config.getOrThrow<boolean>("ALLOW_PRIVATE_NETWORKS"));
     }
@@ -68,10 +73,13 @@ export class FilesService {
      *
      * The row of the file is written first, before anything exists at the
      * provider, with the check of its upload already queued; then the provider
-     * reserves the file; then the row is finished. A failure after the provider
-     * reserved removes what it reserved and the row, and says so in the log when
-     * that cleaning fails too; a process that stops half way leaves a row the
-     * check of its upload removes.
+     * reserves the file, and a job that removes what it reserved is queued at
+     * once, due after {@link ProviderCleanup.RESERVATION_MS}; then the row is
+     * finished and that job cancelled, in one transaction. A failure after the
+     * provider reserved removes what it reserved and the row, and leaves the
+     * removal to the job when it fails too; a process that stops half way
+     * leaves a row the check of its upload removes, and an object at the
+     * provider the job removes.
      *
      * @param identity - The caller.
      * @param libraryName - The library.
@@ -156,16 +164,18 @@ export class FilesService {
     private async reserveAndRecord(library: OpenLibrary, object: NewObject, fields: NewFileFields, prepare: (reserved: ReservedObject, expiresAt: Date) => Promise<{ protocol: string; proxyToken: string | null }>): Promise<FileWithLibrary> {
         const placeholder = await this.reserveRow(library, object.uuid, fields);
         let reserved: ReservedObject | null = null;
+        let cleanup: ScheduledCleanup | null = null;
 
         try {
             reserved = await library.provider.reserve(library.context, object);
+            cleanup = await this.cleanup.guardReservation(placeholder, reserved.providerRef);
 
             const expiresAt = await DatabaseClock.after(this.config.getOrThrow<number>("UPLOAD_GRANT_SECONDS") * 1000, this.prisma);
             const how = await prepare(reserved, expiresAt);
 
-            return await this.finishRow(library, placeholder, reserved, how.protocol, how.proxyToken, expiresAt);
+            return await this.finishRow(library, placeholder, reserved, how.protocol, how.proxyToken, expiresAt, cleanup);
         } catch (error) {
-            await this.undoReservation(library, placeholder, reserved);
+            await this.undoReservation(library, placeholder, reserved, cleanup);
 
             throw error;
         }
@@ -203,7 +213,7 @@ export class FilesService {
                 include: { library: true },
             });
 
-            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: now.toISOString() }, { availableAt: new Date(now.getTime() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS")) });
+            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: now.toISOString() }, { delayMs: this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS") });
 
             return created;
         });
@@ -219,9 +229,10 @@ export class FilesService {
      * @param protocol - How the content arrives.
      * @param proxyToken - The token of an upload through the service, if any.
      * @param expiresAt - When the upload expires.
+     * @param cleanup - The job that removes what the provider reserved if the row is never finished, cancelled with it.
      * @returns The file with its library.
      */
-    private async finishRow(library: OpenLibrary, file: FileWithLibrary, reserved: ReservedObject, protocol: string, proxyToken: string | null, expiresAt: Date): Promise<FileWithLibrary> {
+    private async finishRow(library: OpenLibrary, file: FileWithLibrary, reserved: ReservedObject, protocol: string, proxyToken: string | null, expiresAt: Date, cleanup: ScheduledCleanup): Promise<FileWithLibrary> {
         return await runTransaction(async (tx) => {
             const saved = await tx.file.update({
                 where: { id: file.id },
@@ -232,6 +243,7 @@ export class FilesService {
             await tx.upload.create({ data: { fileId: file.id, protocol, tokenHash: proxyToken ? HashUtils.sha256(proxyToken) : null, expiresAt } });
             await tx.deletedRecord.deleteMany({ where: { modelName: "file", key: FileStateService.markKey(library.row.id, reserved.providerRef) } });
             await this.outbox.record([{ name: "file_created", body: { file: FileMapper.sheet(saved) } }]);
+            await this.cleanup.cancel([cleanup], "the file was finished");
 
             return saved;
         });
@@ -240,18 +252,25 @@ export class FilesService {
     /**
      * Undoes a reservation that could not be finished: what the provider
      * reserved, then the row. Neither failure hides the one that caused the
-     * undoing; both are written to the log, and the check of the upload
+     * undoing; both are written to the log. What the provider reserved and
+     * could not be removed now is removed by its cleanup job, which is
+     * cancelled only when the removal here works; the check of the upload
      * removes a row left behind.
      *
      * @param library - The open library.
      * @param file - The row written before the provider.
      * @param reserved - What the provider reserved, when it did.
+     * @param cleanup - The job that removes it otherwise, when it was queued.
      */
-    private async undoReservation(library: OpenLibrary, file: FileWithLibrary, reserved: ReservedObject | null): Promise<void> {
+    private async undoReservation(library: OpenLibrary, file: FileWithLibrary, reserved: ReservedObject | null, cleanup: ScheduledCleanup | null): Promise<void> {
         if (reserved) {
-            await library.provider.remove(library.context, reserved.providerRef).catch((error: unknown) => {
-                this.logger.error(`Could not remove what ${library.provider.name} reserved for the file ${file.uuid} that could not be created: ${error instanceof Error ? error.message : String(error)}`);
-            });
+            try {
+                await library.provider.remove(library.context, reserved.providerRef);
+
+                if (cleanup) await this.cleanup.cancel([cleanup], "removed by the creation that failed");
+            } catch (error) {
+                this.logger.error(`Could not remove what ${library.provider.name} reserved for the file ${file.uuid} that could not be created${cleanup ? "; its cleanup job will" : ""}: ${error instanceof Error ? error.message : String(error)}`);
+            }
         }
 
         await this.prisma.file.deleteMany({ where: { id: file.id } }).catch((error: unknown) => {
@@ -283,8 +302,9 @@ export class FilesService {
      * One page of the files of a library, newest first. Filters: uuids (any of
      * them), folder (exact), status (exact), media type (exact or `type/*`),
      * `q` (the name contains it, whatever the case, which a trigram index
-     * serves, or it is the uuid of the file or its id at the provider) and the
-     * last change.
+     * serves; or starts with it, where the index could not be built, see
+     * {@link FileNameSearch}; or it is the uuid of the file or its id at the
+     * provider) and the last change.
      *
      * Read by key, newest first, unless a `page` is asked for: the first page
      * and each one after it continue from the last file of the one before, so
@@ -309,7 +329,7 @@ export class FilesService {
         if (query.uuid) where.uuid = { in: query.uuid };
         if (query.q) {
             where.OR = [
-                { name: { contains: query.q, mode: "insensitive" } },
+                await this.names.condition(query.q),
                 { providerRef: query.q },
                 ...(z.uuid().safeParse(query.q).success ? [{ uuid: query.q.toLowerCase() }] : []),
             ];
@@ -379,10 +399,12 @@ export class FilesService {
     }
 
     /**
-     * Deletes a file, at the provider first and then here. When the provider
-     * removed it and the row could not be removed, the call fails and can be
-     * repeated: removing what the provider no longer has is not an error, and a
-     * synchronisation that does not find it removes the row as well.
+     * Deletes a file: here first, with `file_deleted` and the job that removes
+     * its content at the provider, in one transaction; then at the provider,
+     * at once. When the provider removes it, the job is cancelled; when it
+     * fails, or the process stops before, the job removes it later and tries
+     * again until the provider confirms, so nothing is left at the provider
+     * and nothing waits for a synchronisation.
      *
      * @param identity - The caller.
      * @param uuid - The file.
@@ -390,12 +412,40 @@ export class FilesService {
     public async delete(identity: Identity, uuid: string): Promise<void> {
         const file = await this.find(identity, uuid);
         const library = await this.resolver.openRow(file.library);
+        const jobs = await runTransaction(async () => {
+            await this.state.forget(file);
 
-        if (!FilesService.isPlaceholder(file)) await library.provider.remove(library.context, file.providerRef);
-
-        await this.state.forget(file);
+            return FilesService.isPlaceholder(file) ? [] : await this.cleanup.scheduleDeletions([file]);
+        });
 
         this.audit.record({ subject: identity.subject, action: "delete_file", target: LibraryNames.path(file.library), targetUuid: uuid, result: "ok" });
+
+        await this.removeAtProvider(library, [file], jobs);
+    }
+
+    /**
+     * Removes at their provider files already deleted here, and cancels the
+     * jobs that would otherwise do it. A failure is left to those jobs, and
+     * written to the log.
+     *
+     * @param library - The open library.
+     * @param files - The files, deleted here.
+     * @param jobs - Their removal jobs.
+     */
+    private async removeAtProvider(library: OpenLibrary, files: readonly FileWithLibrary[], jobs: readonly ScheduledCleanup[]): Promise<void> {
+        if (jobs.length === 0) return;
+
+        try {
+            await library.provider.removeMany(library.context, jobs.map((job) => job.details.providerRef));
+        } catch (error) {
+            this.logger.warn(`${library.provider.name} could not remove ${files.length} deleted file(s) now; their removal jobs will: ${error instanceof Error ? error.message : String(error)}`);
+
+            return;
+        }
+
+        await this.cleanup.cancel(jobs, "removed at once").catch((error: unknown) => {
+            this.logger.warn(`Could not cancel ${jobs.length} removal job(s) of files already removed; they will find nothing to remove: ${error instanceof Error ? error.message : String(error)}`);
+        });
     }
 
     /**
@@ -541,18 +591,15 @@ export class FilesService {
 
         for (const files of byLibrary.values()) {
             const library = await this.resolver.openRow(files[0]!.library);
+            const jobs = await runTransaction(async () => {
+                await this.state.forgetMany(files);
 
-            try {
-                await library.provider.removeMany(library.context, files.filter((file) => !FilesService.isPlaceholder(file)).map((file) => file.providerRef));
-            } catch (error) {
-                for (const file of files) results.set(file.uuid, { uuid: file.uuid, status: "rejected", code: error instanceof ProblemError ? error.code : "provider_error" });
-
-                continue;
-            }
-
-            await this.state.forgetMany(files);
+                return await this.cleanup.scheduleDeletions(files.filter((file) => !FilesService.isPlaceholder(file)));
+            }, { timeout: 60_000 });
 
             for (const file of files) results.set(file.uuid, { uuid: file.uuid, status: "deleted" });
+
+            await this.removeAtProvider(library, files, jobs);
         }
 
         this.audit.record({ subject: identity.subject, action: "batch_delete_files", target: "files", result: "ok" });

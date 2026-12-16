@@ -7,6 +7,7 @@ const SCOPES: Record<OrderName, readonly string[]> = {
     issue_read_grant: ["files:read", "grants:create"],
     store_attachment: ["files:read", "attachments:write"],
     read_attachment: ["files:read"],
+    revoke_read_grant: ["files:read", "grants:create"],
 };
 
 /**

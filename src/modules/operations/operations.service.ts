@@ -1,6 +1,9 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma, ProcessStatus } from "@prisma/client";
+import DatabaseClock from "../../database/database-clock";
 import { PrismaService } from "../../database/prisma.service";
+import { AuditService } from "../audit/audit.service";
+import { ProviderCallsService } from "../providers/core/provider-calls.service";
 
 const WINDOW_SECONDS = 3600;
 
@@ -10,11 +13,17 @@ const REFUSED_REDEMPTIONS = ["grant_expired", "grant_revoked", "grant_exhausted"
 /**
  * What an operator needs to see without opening the database: the queue by type
  * and status, the figures of the messaging library, the calls to each provider
- * and the use of the read grants, over the last hour.
+ * and the use of the read grants, over the last hour; and the audit lines and
+ * provider call rows this process could not write and dropped, which are
+ * written in batches on a best-effort basis.
  */
 @Injectable()
 export class OperationsService {
-    public constructor(private readonly prisma: PrismaService) {}
+    public constructor(
+        private readonly prisma: PrismaService,
+        private readonly audit: AuditService,
+        private readonly calls: ProviderCallsService,
+    ) {}
 
     /**
      * The queue by type of job.
@@ -22,7 +31,10 @@ export class OperationsService {
      * @returns Counters per type, and how long the oldest pending job has waited.
      */
     public async queue(): Promise<{ types: Record<string, unknown>[] }> {
-        const rows = await this.prisma.processQueue.groupBy({ by: ["type", "status"], _count: { _all: true }, _min: { availableAt: true } });
+        const [rows, now] = await Promise.all([
+            this.prisma.processQueue.groupBy({ by: ["type", "status"], _count: { _all: true }, _min: { availableAt: true } }),
+            DatabaseClock.now(this.prisma),
+        ]);
         const types = new Map<string, { type: string; pending: number; processing: number; retrying: number; failed: number; oldest_pending_seconds: number }>();
 
         for (const row of rows) {
@@ -30,7 +42,7 @@ export class OperationsService {
 
             if (row.status === ProcessStatus.PENDING) {
                 entry.pending += row._count._all;
-                entry.oldest_pending_seconds = row._min.availableAt ? Math.max(0, Math.round((Date.now() - row._min.availableAt.getTime()) / 1000)) : 0;
+                entry.oldest_pending_seconds = row._min.availableAt ? Math.max(0, Math.round((now.getTime() - row._min.availableAt.getTime()) / 1000)) : 0;
             }
 
             if (row.status === ProcessStatus.PROCESSING) entry.processing += row._count._all;
@@ -52,7 +64,7 @@ export class OperationsService {
      * @returns Messaging, queue, provider calls and grants.
      */
     public async metrics(): Promise<Record<string, unknown>> {
-        const since = new Date(Date.now() - WINDOW_SECONDS * 1000);
+        const since = await DatabaseClock.after(-WINDOW_SECONDS * 1000, this.prisma);
         const [metricRows, queue, calls, grants, refused] = await Promise.all([
             this.prisma.resilientMqMetricEvent.groupBy({ by: ["name"], where: { timestamp: { gte: since } }, _count: { _all: true } }),
             this.queue(),
@@ -86,6 +98,7 @@ export class OperationsService {
             },
             provider_calls: calls.map((row) => ({ provider: row.provider, total: Number(row.total), failed: Number(row.failed), average_ms: Math.round(row.average_ms ?? 0) })),
             grants: { created: grants._count._all, redeemed: grants._sum.uses ?? 0, refused },
+            dropped: { audit_lines: this.audit.dropped, provider_call_rows: this.calls.dropped },
         };
     }
 
@@ -114,6 +127,11 @@ export class OperationsService {
         lines.push(`file_manager_grants_created_last_hour ${grants.created ?? 0}`);
         lines.push(`file_manager_grants_redeemed_last_hour ${grants.redeemed ?? 0}`);
         lines.push(`file_manager_grants_refused_last_hour ${grants.refused ?? 0}`);
+
+        const dropped = metrics.dropped as Record<string, number>;
+
+        lines.push(`file_manager_audit_lines_dropped_total ${dropped.audit_lines ?? 0}`);
+        lines.push(`file_manager_provider_call_rows_dropped_total ${dropped.provider_call_rows ?? 0}`);
 
         return `${lines.join("\n")}\n`;
     }

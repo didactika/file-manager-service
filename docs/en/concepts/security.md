@@ -194,7 +194,7 @@ The `subscriber` checks every order it takes:
 
 `verify` is meant for the time while the requesters start signing; switch to `require` once all of them do. When a signature is checked and holds, the order acts in the name of the key that signed it.
 
-A deployed subscriber (`SERVICE_ENVIRONMENT` or `NODE_ENV` `production`) refuses to start while `EVENT_SIGNATURE_CHECK` is `off`: anybody who can publish to the exchange could then order grants of any file. Turn the check on, or set `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` to take unsigned orders on purpose. Each order also acts with only the scopes it needs (`files:read` and `grants:create` for `issue_read_grant`, `files:read` and `attachments:write` for `store_attachment`, `files:read` for `read_attachment`) and reaches only the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester.
+A deployed subscriber (`SERVICE_ENVIRONMENT` or `NODE_ENV` `production`) refuses to start while `EVENT_SIGNATURE_CHECK` is `off`: anybody who can publish to the exchange could then order grants of any file. Turn the check on, or set `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` to take unsigned orders on purpose. Each order also acts with only the scopes it needs (`files:read` and `grants:create` for `issue_read_grant` and `revoke_read_grant`, `files:read` and `attachments:write` for `store_attachment`, `files:read` for `read_attachment`) and reaches only the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester.
 
 ### Sealed fields
 
@@ -243,4 +243,4 @@ rabbitmqctl set_permissions -p <vhost> file-manager '^(events|file-manager\.orde
 rabbitmqctl set_topic_permissions -p <vhost> file-manager events '^file-manager\.' '^file-manager\.'
 ```
 
-A requester needs, in turn, the right to publish the routing keys of the orders it sends, `file-manager.issue_read_grant` and `file-manager.store_attachment`. Permissions on the broker limit who may publish; signatures prove who did, even when a user has more rights than it should.
+A requester needs, in turn, the right to publish the routing keys of the orders it sends, such as `file-manager.issue_read_grant`, `file-manager.revoke_read_grant`, `file-manager.store_attachment` and `file-manager.read_attachment`. Permissions on the broker limit who may publish; signatures prove who did, even when a user has more rights than it should.

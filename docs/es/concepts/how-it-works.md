@@ -93,6 +93,9 @@ Un archivo no tiene un estado «borrado»: un archivo borrado no tiene registro,
 | `LIBRARY_SYNC_PAGE` | `LIBRARY_SYNC`, y cada página para la siguiente | Adopta, actualiza y, al final, elimina archivos, una página del proveedor cada vez |
 | `BATCH_UPDATE`, `BATCH_DELETE` | Un lote de más de 100 archivos | Cambia o borra los archivos en bloques de 100 y va moviendo los contadores de la tarea |
 | `ISSUE_READ_GRANT` | La orden `issue_read_grant` | Emite el permiso y publica la respuesta |
+| `REVOKE_READ_GRANT` | La orden `revoke_read_grant` | Revoca los permisos del solicitante que nombra y publica la respuesta |
+| `PROVIDER_ORPHAN_CLEANUP` | Un proveedor reservó un archivo nuevo | Elimina lo reservado si el archivo no se termina en diez minutos; se cancela cuando se termina |
+| `PROVIDER_OBJECT_DELETION` | Se borró un archivo | Elimina su contenido en el proveedor cuando la llamada no pudo; se cancela cuando pudo |
 | `STORE_ATTACHMENT` | La orden `store_attachment` | Guarda el adjunto según indica `replace` y publica la respuesta |
 | `RETENTION_CLEANUP` | El `worker`, una vez cada `RETENTION_INTERVAL_MS` | Borra un tipo de registro antiguo |
 

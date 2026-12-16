@@ -52,7 +52,8 @@ curl -H "authorization: Bearer fmk_ops.…" https://files.example.org/v1/operati
   "messaging": { "window_seconds": 3600, "published": 1840, "consumed": 1795, "retried": 3, "dead_lettered": 0, "reconnections": 0 },
   "queue": { "pending": 5, "processing": 3, "failed": 0 },
   "provider_calls": [{ "provider": "bunny-stream", "total": 2310, "failed": 4, "average_ms": 182 }],
-  "grants": { "created": 312, "redeemed": 498, "refused": 2 }
+  "grants": { "created": 312, "redeemed": 498, "refused": 2 },
+  "dropped": { "audit_lines": 0, "provider_call_rows": 0 }
 }
 ```
 
@@ -62,6 +63,7 @@ curl -H "authorization: Bearer fmk_ops.…" https://files.example.org/v1/operati
 | `queue` | Jobs pending, processing and failed now, across every type |
 | `provider_calls` | Calls to each provider module, failed ones and their average duration in milliseconds, from the log of provider calls |
 | `grants` | Read grants created in the last hour and the uses of those grants, and the redemptions refused in the last hour because a grant had expired, was revoked or had no uses left, counted from the audit log |
+| `dropped` | Not over the last hour: the audit lines and rows of the log of provider calls that the process answering could not write and dropped since it started. Both are written in batches on a best-effort basis, and a failed write never fails the call it records; a number above zero means the database refused writes |
 
 With `Accept: text/plain` the same figures come in the text format of Prometheus, a monitoring system:
 
@@ -80,6 +82,8 @@ file_manager_provider_call_average_ms{provider="bunny-stream"} 182
 file_manager_grants_created_last_hour 312
 file_manager_grants_redeemed_last_hour 498
 file_manager_grants_refused_last_hour 2
+file_manager_audit_lines_dropped_total 0
+file_manager_provider_call_rows_dropped_total 0
 ```
 
 The route needs a credential with `operations:read`; configure your scraper to send it.

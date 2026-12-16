@@ -15,6 +15,7 @@ import { MessageKeys } from "../../src/modules/events/security/message-keys";
 import { MessageSigner } from "../../src/modules/events/security/message-signer";
 import { GrantsService } from "../../src/modules/grants/grants.service";
 import { IssueReadGrantRunner } from "../../src/modules/grants/issue-read-grant.runner";
+import { RevokeReadGrantRunner } from "../../src/modules/grants/revoke-read-grant.runner";
 import { OrderAnswers } from "../../src/modules/orders/order-answers";
 import { OrderSubscriberService } from "../../src/modules/orders/order-subscriber.service";
 import { ObjectStoreProvider } from "../../src/modules/providers/core/object-store.provider";
@@ -534,5 +535,95 @@ describe("the orders", () => {
         expect((await answers("attachment_read_refused")).map((one) => (one.failure as { reason_code: string }).reason_code)).toEqual(["invalid_order", "invalid_order", "invalid_order", "invalid_order", "invalid_order"]);
         expect((await answers("attachment_read_refused")).find((one) => !(one.attachment as { kind: string }).kind)).toMatchObject({ attachment: { kind: "", key: "es" }, file: { uuid } });
         expect((await channel.checkQueue(`${queue}-dead-letter-queue`)).messageCount).toBe(0);
+    });
+    it("revokes with revoke_read_grant only the grants an order of the same requester, signed alike, was issued, once, and keeps when each was first revoked", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const prisma = app.get(PrismaService);
+        const issue = (requester: string) => ({ ...envelope(uuid, requester), rendition: "original" });
+        const ours = issue("captioning");
+        const signed = issue("captioning");
+        const theirs = issue("reports");
+
+        send("issue_read_grant", ours);
+        send("issue_read_grant", signed, true);
+        send("issue_read_grant", theirs);
+        await done(3);
+        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+
+        const grantOf = async (order: { request: { uuid: string } }): Promise<string> => ((await answerTo("read_grant_issued", order)).grant as { uuid: string }).uuid;
+        const [mine, mineSigned, others] = [await grantOf(ours), await grantOf(signed), await grantOf(theirs)];
+        const api = ((await request("POST", `/v1/files/${uuid}/grants`, { rendition: "original" })) as { uuid: string }).uuid;
+        const missing = randomUUID();
+        const revoke = (grants: string[], requester = "captioning") => ({ uuid: randomUUID(), fired_at: new Date().toISOString(), request: { uuid: randomUUID(), reference: "captioning-100001" }, requester, grants: grants.map((one) => ({ uuid: one })) });
+        const first = revoke([mine, mineSigned, others, api, missing]);
+        const again = { ...revoke([]), grant: { uuid: mine } };
+
+        delete (again as { grants?: unknown }).grants;
+
+        send("revoke_read_grant", first);
+        send("revoke_read_grant", first);
+        await done(4);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+
+        expect(await prisma.processQueue.count({ where: { type: ProcessType.REVOKE_READ_GRANT } })).toBe(1);
+        expect(await drainQueue(app, [ProcessType.REVOKE_READ_GRANT])).toEqual([expect.objectContaining({ result: "succeeded", reason: "revoked 1, not found 4" })]);
+
+        const revoked = await answerTo("read_grant_revoked", first);
+        const instant = (revoked.grants as { revoked_at: string }[])[0]!.revoked_at;
+
+        expect(revoked).toEqual({
+            uuid: OrderAnswers.uuidOf(first.uuid, "answer"),
+            fired_at: expect.any(String),
+            request: first.request,
+            requester: "captioning",
+            grants: [{ uuid: mine, revoked_at: instant }],
+            not_found: [mineSigned, others, api, missing],
+        });
+
+        const statusOf = async (grant: string) => ((await app.inject({ method: "GET", url: `/v1/grants/${grant}`, headers: admin.header })).json() as { status: string }).status;
+
+        expect(await statusOf(mine)).toBe("revoked");
+        expect(await Promise.all([mineSigned, others, api].map(statusOf))).toEqual(["active", "active", "active"]);
+
+        const job = await prisma.processQueue.findFirstOrThrow({ where: { type: ProcessType.REVOKE_READ_GRANT } });
+
+        expect(await app.get(RevokeReadGrantRunner).run(job)).toMatchObject({ result: "succeeded", reason: "already answered" });
+
+        send("revoke_read_grant", again);
+        send("revoke_read_grant", { ...revoke([mineSigned]) }, true);
+        await done(6);
+        await drainQueue(app, [ProcessType.REVOKE_READ_GRANT]);
+
+        expect(await answerTo("read_grant_revoked", again)).toMatchObject({ grants: [{ uuid: mine, revoked_at: instant }], not_found: [] });
+        expect(await statusOf(mineSigned)).toBe("revoked");
+        expect(await answers("read_grant_revoked")).toHaveLength(3);
+    });
+
+    it("refuses a revoke_read_grant that names nothing it may revoke with grant_not_found, and one that does not follow its schema with invalid_order", async () => {
+        const uuid = await file("lesson.mp4", "video/mp4", "the lesson");
+        const order = { ...envelope(uuid, "reports"), rendition: "original" };
+
+        send("issue_read_grant", order);
+        await done(1);
+        await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+
+        const grant = ((await answerTo("read_grant_issued", order)).grant as { uuid: string }).uuid;
+        const origin = () => ({ uuid: randomUUID(), fired_at: new Date().toISOString(), request: { uuid: randomUUID(), reference: null }, requester: "captioning" });
+        const foreign = { ...origin(), grant: { uuid: grant } };
+        const both = { ...origin(), grant: { uuid: grant }, grants: [{ uuid: grant }] };
+        const none = { ...origin(), grants: [] };
+
+        send("revoke_read_grant", foreign);
+        send("revoke_read_grant", both);
+        send("revoke_read_grant", none);
+        send("revoke_read_grant", { uuid: randomUUID(), fired_at: new Date().toISOString(), grant: { uuid: grant } });
+        await done(5);
+        await drainQueue(app, [ProcessType.REVOKE_READ_GRANT]);
+
+        expect(await answerTo("read_grant_revocation_refused", foreign)).toMatchObject({ requester: "captioning", grants: [{ uuid: grant }], failure: { reason_code: "grant_not_found", retryable: false } });
+        expect(await answerTo("read_grant_revocation_refused", both)).toMatchObject({ grants: [{ uuid: grant }], failure: { reason_code: "invalid_order", retryable: false } });
+        expect(await answerTo("read_grant_revocation_refused", none)).toMatchObject({ grants: [], failure: { reason_code: "invalid_order" } });
+        expect(await answers("read_grant_revocation_refused")).toHaveLength(3);
+        expect(await app.get(PrismaService).accessGrant.count({ where: { revokedAt: { not: null } } })).toBe(0);
     });
 });

@@ -4,10 +4,11 @@ import { PrismaService } from "../../database/prisma.service";
 import { activeClient, runTransaction } from "../../database/transaction-context";
 import { EventOutbox } from "../events/event-outbox";
 import type { FileManagerEvent, OrderOriginBody } from "../../types/events/event.types";
-import type { OrderJobDetails } from "../../types/queue/process-details.types";
+import type { OrderOriginDetails } from "../../types/queue/process-details.types";
 
 /**
  * The answer to an order: one event, `read_grant_issued`, `read_grant_refused`,
+ * `read_grant_revoked`, `read_grant_revocation_refused`,
  * `attachment_stored`, `attachment_refused`, `attachment_read` or
  * `attachment_read_refused`, written once per order however often its job runs.
  *
@@ -53,7 +54,7 @@ export class OrderAnswers {
      * @param details - The job of the order.
      * @returns The request and the requester.
      */
-    public static originOf(details: OrderJobDetails): OrderOriginBody {
+    public static originOf(details: OrderOriginDetails): OrderOriginBody {
         return { request: { uuid: details.request.uuid, reference: details.request.reference }, requester: details.requester };
     }
 

@@ -4,9 +4,9 @@ info:
   version: 1.0.0
   description: |
     Message contract of file manager. It publishes facts about its libraries, files and
-    attachments, and takes three orders, `issue_read_grant`, `store_attachment` and
-    `read_attachment`, so that a service can read a file, store an attachment and read one
-    through the bus alone. Everything else is asked of it through its API, and it asks nothing
+    attachments, and takes four orders, `issue_read_grant`, `revoke_read_grant`,
+    `store_attachment` and `read_attachment`, so that a service can read a file, give up the
+    grants it was issued, store an attachment and read one through the bus alone. Everything else is asked of it through its API, and it asks nothing
     of anybody.
 
     **Two kinds of message.** An *order* asks the service to do something: the service defines
@@ -20,11 +20,14 @@ info:
     order names its `request` (`uuid` chosen by the requester, and an optional opaque
     `reference` of at most 200 characters given back unchanged) and its `requester` (the
     `EVENT_NAMESPACE` of the service that sends it). Each order is answered with one event that
-    carries both: `read_grant_issued` or `read_grant_refused`, `attachment_stored` or
+    carries both: `read_grant_issued` or `read_grant_refused`, `read_grant_revoked` or
+    `read_grant_revocation_refused`, `attachment_stored` or
     `attachment_refused`, `attachment_read` or `attachment_read_refused`. An order is run once
-    however often it is delivered, and answered once. An order that does not follow its schema is acknowledged and logged, never retried
-    and never answered; a `store_attachment` whose only fault is its attachment is answered
-    with `attachment_refused` (`invalid_attachment`).
+    however often it is delivered, and answered once. An order that does not follow its schema is
+    acknowledged and logged, never retried; when it still names its request and its requester
+    (and its file, for the orders about a file) it is answered with its refusal and
+    `invalid_order`, and otherwise it is not answered. A `store_attachment` whose only fault is its
+    attachment is answered with `attachment_refused` (`invalid_attachment`).
 
     **Naming.** The type of a message is its routing key on a topic exchange:
     `<EVENT_NAMESPACE>.<name>`, where the namespace is the one of the service that owns the
@@ -78,6 +81,11 @@ channels:
     description: Order to issue a read grant of a file, sent by the service that will read it.
     messages: { IssueReadGrant: {$ref: '#/components/messages/IssueReadGrant'} }
     bindings: { $ref: '#/components/channelBindings/Topic' }
+  revokeReadGrant:
+    address: file-manager.revoke_read_grant
+    description: Order to revoke read grants the requester was issued, sent when it no longer needs them.
+    messages: { RevokeReadGrant: {$ref: '#/components/messages/RevokeReadGrant'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
   storeAttachment:
     address: file-manager.store_attachment
     description: Order to store an attachment of a file, sent by the service that produced it.
@@ -95,6 +103,14 @@ channels:
   readGrantRefused:
     address: file-manager.read_grant_refused
     messages: { ReadGrantRefused: {$ref: '#/components/messages/ReadGrantRefused'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  readGrantRevoked:
+    address: file-manager.read_grant_revoked
+    messages: { ReadGrantRevoked: {$ref: '#/components/messages/ReadGrantRevoked'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  readGrantRevocationRefused:
+    address: file-manager.read_grant_revocation_refused
+    messages: { ReadGrantRevocationRefused: {$ref: '#/components/messages/ReadGrantRevocationRefused'} }
     bindings: { $ref: '#/components/channelBindings/Topic' }
   attachmentRefused:
     address: file-manager.attachment_refused
@@ -175,6 +191,19 @@ operations:
       tell now are retried; when the attempts run out the job ends in FAILED and raises
       `notification_generated`.
     messages: [{$ref: '#/channels/issueReadGrant/messages/IssueReadGrant'}]
+  receiveRevokeReadGrant:
+    action: receive
+    channel: { $ref: '#/channels/revokeReadGrant' }
+    summary: Revoke the grants the order names that the requester was issued, and answer with read_grant_revoked or read_grant_revocation_refused.
+    description: >-
+      Queued as one job per order message; the worker revokes, in one transaction with the
+      answer, only the grants an order of the same requester issued, signed by the same key (or
+      unsigned when that one was), of files in the libraries `ORDER_REQUESTER_LIBRARIES` gives
+      the requester. A grant revoked already keeps the instant of its first revocation, so the
+      order is idempotent. When the attempts run out the job ends in FAILED, raises
+      `notification_generated` and the order is answered with `read_grant_revocation_refused`
+      (`retries_exhausted`).
+    messages: [{$ref: '#/channels/revokeReadGrant/messages/RevokeReadGrant'}]
   receiveStoreAttachment:
     action: receive
     channel: { $ref: '#/channels/storeAttachment' }
@@ -205,6 +234,16 @@ operations:
     channel: { $ref: '#/channels/readGrantRefused' }
     summary: 'Answer to issue_read_grant when no grant can be issued, and why.'
     messages: [{$ref: '#/channels/readGrantRefused/messages/ReadGrantRefused'}]
+  sendReadGrantRevoked:
+    action: send
+    channel: { $ref: '#/channels/readGrantRevoked' }
+    summary: 'Answer to revoke_read_grant: the grants revoked, and those it could not revoke.'
+    messages: [{$ref: '#/channels/readGrantRevoked/messages/ReadGrantRevoked'}]
+  sendReadGrantRevocationRefused:
+    action: send
+    channel: { $ref: '#/channels/readGrantRevocationRefused' }
+    summary: 'Answer to revoke_read_grant when no grant was revoked, and why.'
+    messages: [{$ref: '#/channels/readGrantRevocationRefused/messages/ReadGrantRevocationRefused'}]
   sendAttachmentRefused:
     action: send
     channel: { $ref: '#/channels/attachmentRefused' }
@@ -371,6 +410,126 @@ components:
             requester: reports
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             rendition: original
+    RevokeReadGrant:
+      name: revoke_read_grant
+      title: Revoke read grant
+      summary: Order - revoke read grants the requester was issued.
+      description: >-
+        Names one grant in `grant` or up to 100 in `grants`, never both. Only the grants an
+        `issue_read_grant` of the same `requester` issued, signed by the same key, are revoked;
+        any other one (somebody else's, one created through the API, one that does not exist or
+        that retention already removed) is not found, so nobody learns which grants there are.
+        A revoked grant stops working at once, and a stream under it is cut at its next check.
+      tags: [{$ref: '#/components/tags/command'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester]
+            properties:
+              request: { $ref: '#/components/schemas/OrderRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              grant: { $ref: '#/components/schemas/OrderGrant' }
+              grants: { type: array, minItems: 1, maxItems: 100, items: { $ref: '#/components/schemas/OrderGrant' } }
+            oneOf:
+              - { required: [grant], not: { required: [grants] } }
+              - { required: [grants], not: { required: [grant] } }
+      examples:
+        - name: one
+          summary: The grant of a transcription that finished
+          payload:
+            uuid: 1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f
+            fired_at: '2026-12-11T11:30:00.000Z'
+            request: { uuid: 7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c, reference: captioning-100001 }
+            requester: captioning
+            grant: { uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f }
+        - name: several
+          summary: Every grant of a job that was cancelled
+          payload:
+            uuid: 2a7c3d9e-5f4b-4c6d-8e8f-1b2c3d4e5f60
+            fired_at: '2026-12-11T11:31:00.000Z'
+            request: { uuid: 8d3f0b5c-2e4a-4f6b-9c7d-0e1f2a3b4c5d }
+            requester: captioning
+            grants: [{uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f}, {uuid: 0603c21c-3f34-46c8-9f74-83acad2f4bf7}]
+    ReadGrantRevoked:
+      name: read_grant_revoked
+      title: Read grant revoked
+      summary: 'Answer to revoke_read_grant: the grants revoked, with when each was first revoked.'
+      description: >-
+        `grants` lists every grant revoked by this order or before it, with the instant of its
+        first revocation, which a second order does not move. `not_found` lists the grants named
+        that the requester was not issued, or that no longer exist.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, grants, not_found]
+            properties:
+              request: { $ref: '#/components/schemas/AnsweredRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              grants:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [uuid, revoked_at]
+                  properties:
+                    uuid: { type: string, format: uuid }
+                    revoked_at: { type: string, format: date-time, description: When the grant was first revoked, by the clock of the database. }
+              not_found: { type: array, items: { type: string, format: uuid }, description: 'The grants named that were not revoked: not the requester''s, or not there.' }
+      examples:
+        - name: revoked
+          payload:
+            uuid: 3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071
+            fired_at: '2026-12-11T11:30:00.400Z'
+            request: { uuid: 8d3f0b5c-2e4a-4f6b-9c7d-0e1f2a3b4c5d, reference: null }
+            requester: captioning
+            grants: [{uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f, revoked_at: '2026-12-11T11:30:00.350Z'}]
+            not_found: [0603c21c-3f34-46c8-9f74-83acad2f4bf7]
+    ReadGrantRevocationRefused:
+      name: read_grant_revocation_refused
+      title: Read grant revocation refused
+      summary: 'Answer to revoke_read_grant: no grant was revoked, and why.'
+      description: >-
+        `grant_not_found`: none of the grants named was issued to the requester by an order
+        signed alike, or they no longer exist. `invalid_order`: the order does not follow its
+        schema; `grants` then lists the grants it named, as far as they could be read. Neither is
+        retryable. `retries_exhausted` (retryable): the order failed every attempt.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [request, requester, grants, failure]
+            properties:
+              request: { $ref: '#/components/schemas/AnsweredRequest' }
+              requester: { $ref: '#/components/schemas/Requester' }
+              grants: { type: array, items: { $ref: '#/components/schemas/OrderGrant' } }
+              failure:
+                allOf:
+                  - { $ref: '#/components/schemas/Failure' }
+                  - { type: object, properties: {reason_code: {enum: [grant_not_found, invalid_order, retries_exhausted]}} }
+      examples:
+        - name: notFound
+          payload:
+            uuid: 4c9e5f1a-7b6d-4e8f-a01b-3d4e5f607182
+            fired_at: '2026-12-11T11:32:00.300Z'
+            request: { uuid: 9e4a1c6d-3f5b-4a7c-8d8e-1f2a3b4c5d6e, reference: captioning-100002 }
+            requester: captioning
+            grants: [{uuid: 5d0f6a2b-8c7e-4f90-b12c-4e5f60718293}]
+            failure: { reason_code: grant_not_found, message: No grant named was issued to the requester., retryable: false }
+        - name: invalidOrder
+          payload:
+            uuid: 5e0a6b2c-9d8f-4a01-b23d-5f6071829304
+            fired_at: '2026-12-11T11:33:00.100Z'
+            request: { uuid: 0f5b2d7e-4a6c-4b8d-9e9f-2a3b4c5d6e7f, reference: null }
+            requester: captioning
+            grants: [{uuid: 16f551b8-fd40-4468-b1b8-5e6febafb31f}]
+            failure: { reason_code: invalid_order, message: 'The order is not valid: grants: name the grants in grant or in grants, one of the two', retryable: false }
     StoreAttachment:
       name: store_attachment
       title: Store attachment
@@ -1296,6 +1455,10 @@ components:
       type: object
       required: [uuid]
       properties: { uuid: {type: string, format: uuid} }
+    OrderGrant:
+      type: object
+      required: [uuid]
+      properties: { uuid: {type: string, format: uuid, description: 'The `uuid` of a read grant, as `read_grant_issued` gave it.'} }
     AttachmentWrite:
       type: object
       required: [kind, key, media_type, content]

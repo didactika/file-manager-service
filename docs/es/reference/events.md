@@ -41,6 +41,9 @@ Esta página enumera todos los mensajes del servicio en el bus. El [documento As
 | `file-manager.notification_generated` | Evento | Un trabajo terminó en `FAILED`, una sincronización retuvo sus eliminaciones, o una respuesta no se puede entregar |
 | `file-manager.issue_read_grant` | Orden que toma | |
 | `file-manager.read_grant_issued` | Evento, respuesta | Se emitió el permiso |
+| `file-manager.revoke_read_grant` | Orden que toma | |
+| `file-manager.read_grant_revoked` | Evento, respuesta | Se revocaron los permisos |
+| `file-manager.read_grant_revocation_refused` | Evento, respuesta | No se revocó ninguno |
 | `file-manager.read_grant_refused` | Evento, respuesta | No se emitió |
 | `file-manager.store_attachment` | Orden que toma | |
 | `file-manager.attachment_refused` | Evento, respuesta | No se guardó el adjunto |
@@ -304,9 +307,9 @@ Las órdenes se leen de `ORDER_QUEUE` (`file-manager.orders`). Cada una indica:
 | `request.uuid` | Sí | Lo elige el solicitante; se devuelve en la respuesta |
 | `request.reference` | No | Texto del solicitante, como máximo 200 caracteres, que se devuelve sin cambios |
 | `requester` | Sí | El `EVENT_NAMESPACE` del solicitante: letras minúsculas, dígitos, `.`, `_` y `-`, como máximo 64 caracteres |
-| `file.uuid` | Sí | El archivo |
+| `file.uuid` | Sí, salvo en `revoke_read_grant` | El archivo |
 
-Una orden que no sigue su esquema se confirma, se registra y se responde en el acto con su rechazo e `invalid_order`, cuando todavía nombra `uuid`, `request.uuid`, `requester` y `file.uuid`; un `store_attachment` cuyo único fallo está en su `attachment` se rechaza con `invalid_attachment`. Una orden que no nombra nada de eso no se puede responder y solo se registra. Las órdenes de un solicitante solo alcanzan las bibliotecas que le da `ORDER_REQUESTER_LIBRARIES`: un archivo de otra biblioteca es `file_not_found`.
+Una orden que no sigue su esquema se confirma, se registra y se responde en el acto con su rechazo e `invalid_order`, cuando todavía nombra `uuid`, `request.uuid`, `requester` y `file.uuid` (solo los tres primeros en `revoke_read_grant`); un `store_attachment` cuyo único fallo está en su `attachment` se rechaza con `invalid_attachment`. Una orden que no nombra nada de eso no se puede responder y solo se registra. Las órdenes de un solicitante solo alcanzan las bibliotecas que le da `ORDER_REQUESTER_LIBRARIES`: un archivo de otra biblioteca es `file_not_found`.
 
 ### `file-manager.issue_read_grant`
 
@@ -330,6 +333,26 @@ Emitir un permiso de lectura del archivo para el solicitante.
 ```
 
 Se responde con `read_grant_issued` o `read_grant_refused`.
+
+### `file-manager.revoke_read_grant`
+
+Revoca permisos de lectura que se emitieron al solicitante, cuando ya no los necesita.
+
+| Campo | Obligatorio | Significado |
+|---|---|---|
+| `grant.uuid` o `grants[].uuid` | Uno de los dos | Un permiso, o de 1 a 100, tal como los dio `read_grant_issued` |
+
+```json
+{
+  "uuid": "1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f",
+  "fired_at": "2026-12-11T11:30:00.000Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f" }, { "uuid": "0603c21c-3f34-46c8-9f74-83acad2f4bf7" }]
+}
+```
+
+Solo se revocan los permisos que emitió un `issue_read_grant` del mismo `requester`, firmado con la misma clave (o sin firmar cuando aquel lo estaba), de archivos de las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da al solicitante. Cualquier otro permiso, uno creado por la API o uno que ya no existe, no se encuentra. Un permiso ya revocado conserva el instante de su primera revocación. Se responde con `read_grant_revoked` o `read_grant_revocation_refused`.
 
 ### `file-manager.store_attachment`
 
@@ -382,7 +405,7 @@ Se responde con `attachment_read` o `attachment_read_refused`. El contenido viaj
 
 ## Respuestas
 
-Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no lo tenía) y `requester` tal como los dio la orden, y `file.uuid`. Su `uuid` se deriva del `uuid` de la orden, así que una orden se responde una vez por muchas veces que se entregue o se ejecute su trabajo; el servicio guarda que la respondió en `operations.order_answer`, más allá de la vida del mensaje. Una respuesta lleva la cabecera `x-file-manager-answer: true`: el publicador la conserva mientras ninguna cola la recoge, reintentando cada `OUTBOX_ORDER_RETRY_MS`, y nunca la da por publicada como un hecho que nadie escucha.
+Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no lo tenía) y `requester` tal como los dio la orden, y `file.uuid` (salvo las respuestas a `revoke_read_grant`, que nombran permisos). Su `uuid` se deriva del `uuid` de la orden, así que una orden se responde una vez por muchas veces que se entregue o se ejecute su trabajo; el servicio guarda que la respondió en `operations.order_answer`, más allá de la vida del mensaje. Una respuesta lleva la cabecera `x-file-manager-answer: true`: el publicador la conserva mientras ninguna cola la recoge, reintentando cada `OUTBOX_ORDER_RETRY_MS`, y nunca la da por publicada como un hecho que nadie escucha.
 
 ### `file-manager.read_grant_issued`
 
@@ -431,6 +454,46 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "requester": "captioning",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
   "failure": { "reason_code": "file_not_available", "message": "The content of the file has not arrived yet.", "retryable": true }
+}
+```
+
+### `file-manager.read_grant_revoked`
+
+| Campo | Significado |
+|---|---|
+| `grants[].uuid` | Un permiso revocado, por esta orden o antes |
+| `grants[].revoked_at` | Cuándo se revocó por primera vez, según el reloj de la base de datos |
+| `not_found` | Los permisos nombrados que no se revocaron: no son del solicitante, o ya no existen |
+
+```json
+{
+  "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",
+  "fired_at": "2026-12-11T11:30:00.400Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f", "revoked_at": "2026-12-11T11:30:00.350Z" }],
+  "not_found": ["0603c21c-3f34-46c8-9f74-83acad2f4bf7"]
+}
+```
+
+### `file-manager.read_grant_revocation_refused`
+
+`grants` lista los permisos nombrados, en la medida en que se pudieron leer; `failure` como arriba.
+
+| `reason_code` | Reintentable | Significado |
+|---|---|---|
+| `grant_not_found` | No | Ninguno de los permisos nombrados se emitió al solicitante, o ya no existen |
+| `invalid_order` | No | La orden no sigue su esquema, por ejemplo nombra `grant` y `grants` |
+| `retries_exhausted` | Sí | La orden falló en todos los intentos |
+
+```json
+{
+  "uuid": "4c9e5f1a-7b6d-4e8f-a01b-3d4e5f607182",
+  "fired_at": "2026-12-11T11:32:00.300Z",
+  "request": { "uuid": "9e4a1c6d-3f5b-4a7c-8d8e-1f2a3b4c5d6e", "reference": null },
+  "requester": "captioning",
+  "grants": [{ "uuid": "5d0f6a2b-8c7e-4f90-b12c-4e5f60718293" }],
+  "failure": { "reason_code": "grant_not_found", "message": "No grant named was issued to the requester.", "retryable": false }
 }
 ```
 

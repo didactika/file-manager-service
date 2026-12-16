@@ -20,6 +20,8 @@ export class AuditService implements OnApplicationShutdown {
 
     private readonly pending: Prisma.AuditLogCreateManyInput[] = [];
 
+    private droppedLines = 0;
+
     private timer: NodeJS.Timeout | null = null;
 
     public constructor(private readonly prisma: PrismaService) {}
@@ -61,8 +63,18 @@ export class AuditService implements OnApplicationShutdown {
         if (rows.length === 0) return;
 
         await this.prisma.auditLog.createMany({ data: rows }).catch((error: unknown) => {
+            this.droppedLines += rows.length;
             this.logger.warn(`Could not write ${rows.length} audit lines: ${error instanceof Error ? error.message : String(error)}`);
         });
+    }
+
+    /**
+     * How many lines this process could not write and dropped since it started.
+     *
+     * @returns The count.
+     */
+    public get dropped(): number {
+        return this.droppedLines;
     }
 
     /** Writes what is left before the process ends. */

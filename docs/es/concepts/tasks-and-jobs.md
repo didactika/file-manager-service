@@ -56,6 +56,10 @@ Una tarea la puede leer la identidad que la inició, o cualquier identidad que v
 | `BATCH_UPDATE`, `BATCH_DELETE` | Un lote grande, en bloques de 100 | 1 cada uno |
 | `ISSUE_READ_GRANT` | Responde a la orden `issue_read_grant` | 20%: 2 |
 | `STORE_ATTACHMENT` | Responde a la orden `store_attachment` | 20%: 2 |
+| `READ_ATTACHMENT` | Responde a la orden `read_attachment` | 20%: 2 |
+| `REVOKE_READ_GRANT` | Responde a la orden `revoke_read_grant` | 10%: 1 |
+| `PROVIDER_ORPHAN_CLEANUP` | Elimina lo que un proveedor reservó para un archivo cuya creación no terminó; se pone en cola en cuanto el proveedor reserva, vence diez minutos después y se cancela cuando el archivo queda terminado | 10%: 1 |
+| `PROVIDER_OBJECT_DELETION` | Elimina en su proveedor el contenido de un archivo borrado aquí cuando el proveedor no pudo eliminarlo en el acto; vence cinco minutos después del borrado, se cancela si la eliminación en la llamada funciona y se reintenta hasta que el proveedor la confirma | 10%: 1 |
 | `RETENTION_CLEANUP` | Borra un tipo de registro antiguo, en lotes de 5,000 filas | 1 |
 
 Cada parte se redondea y es como mínimo 1. Un `worker` llena cada tipo hasta su propio número y lo completa en cuanto termina uno, de modo que el trabajo pesado de un tipo nunca frena el trabajo ligero de otro.
@@ -86,14 +90,15 @@ Cuando un trabajo termina en `FAILED`, en la misma transacción:
 
 - se publica `notification_generated`, con el tipo del trabajo, el `uuid` de su archivo o su tarea cuando lo tiene, `reason_code: retries_exhausted` y el número de intentos;
 - su tarea, si la tiene, se cierra como `failed` con `failure_reason: retries_exhausted`;
-- el trabajo de una orden publica la respuesta `read_grant_refused` o `attachment_refused` con `retries_exhausted` (reintentable), salvo que la orden ya se hubiera respondido, para que su solicitante no espere para siempre.
+- el trabajo de una orden publica la respuesta `read_grant_refused`, `attachment_refused`, `attachment_read_refused` o `read_grant_revocation_refused` con `retries_exhausted` (reintentable), salvo que la orden ya se hubiera respondido, para que su solicitante no espere para siempre.
 
 ## Llamadas a los proveedores
 
 Toda llamada a un proveedor, desde la `api` o desde el `worker`, pasa por un único punto que:
 
 - deja que se ejecuten a la vez como máximo `PROVIDER_MAX_CONCURRENCY` llamadas (8) por módulo de proveedor en cada proceso; las demás esperan su turno;
-- detiene una llamada HTTP de los módulos `webdav`, `bunny-storage` y `bunny-stream` tras `PROVIDER_TIMEOUT_MS` (30 segundos), salvo las transferencias de contenido, que se detienen en cambio cuando no se mueve ningún byte en ningún sentido durante `PROVIDER_IDLE_TIMEOUT_MS` (dos minutos); los módulos `s3`, `gcs` y `azure-blob` llaman a través de las bibliotecas cliente de sus proveedores, con los reintentos de esas bibliotecas desactivados;
+- abandona una llamada sobre algo (un estado, un listado, un borrado) tras `PROVIDER_TIMEOUT_MS` (30 segundos), en todos los módulos; las transferencias de contenido se detienen en cambio cuando no se mueve ningún byte en ningún sentido durante `PROVIDER_IDLE_TIMEOUT_MS` (dos minutos), mientras envían y mientras se lee su respuesta. Los módulos `s3`, `gcs` y `azure-blob` llaman a través de las bibliotecas cliente de sus proveedores, con los reintentos de esas bibliotecas desactivados; el servicio vigila sus transferencias byte a byte, destruye un flujo que deja de moverse y aborta su petición;
+- detiene toda llamada que hace un trabajo del `worker` cuando el trabajo lleva `JOB_MAX_RUNTIME_MS` (15 minutos) en marcha, sea cual sea su tipo: la ejecución cuenta como un intento fallido y el trabajo se reintenta;
 - repite una llamada que falló con un error pasajero, hasta `PROVIDER_MAX_ATTEMPTS` (4) intentos en total, con una espera aleatoria de alrededor de 0.25, 0.5, 1 … segundos, y de al menos un segundo tras un `429`;
 - nunca repite una escritura de contenido, porque su flujo no se puede enviar dos veces;
 - escribe cada intento en `operations.provider_call`: el módulo y la operación, la biblioteca, sobre qué era, el resultado, la duración y, en caso de fallo, una descripción breve y el estado del proveedor.
@@ -115,4 +120,6 @@ Una llamada que sigue fallando se convierte, en la API, en `503 provider_unavail
 | El proveedor rechaza las credenciales | Cada llamada responde `502 provider_error`; el registro de llamadas a los proveedores muestra el estado. Vuelva a fijar las credenciales |
 | El proveedor perdió un archivo que estaba disponible | La siguiente actualización, aviso o sincronización lo elimina y publica `file_deleted` |
 | Bunny Stream no consigue codificar un vídeo | El archivo pasa a `failed` (`provider_processing_failed`) y se publica `file_failed`; nada vuelve a intentarlo |
-| Una transferencia de contenido se atasca | Se aborta tras `PROVIDER_IDLE_TIMEOUT_MS` sin ningún byte; una subida a través del servicio se puede volver a enviar |
+| Una transferencia de contenido se atasca | Se aborta tras `PROVIDER_IDLE_TIMEOUT_MS` sin ningún byte, sea cual sea el módulo; una subida a través del servicio se puede volver a enviar |
+| El proveedor falla mientras se borra un archivo | El archivo se borra aquí igualmente; un trabajo `PROVIDER_OBJECT_DELETION` elimina su contenido después y lanza `notification_generated` si el proveedor nunca lo hace |
+| Un proceso se detiene entre la reserva en el proveedor y el archivo terminado | Un trabajo `PROVIDER_ORPHAN_CLEANUP` elimina lo que reservó el proveedor diez minutos después; la comprobación de la subida elimina el registro sin terminar |

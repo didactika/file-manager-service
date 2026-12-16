@@ -59,7 +59,7 @@ A grant is created only for an `available` file, for a rendition the file has: `
 |---|---|---|---|
 | Expiry | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` (one day) | At least 60 seconds; anything above `READ_GRANT_MAX_SECONDS` is cut to it |
 | Uses | `max_uses` | No limit (`null`) | From 1 to 1,000,000 |
-| Revocation | `DELETE /v1/grants/{uuid}` with `grants:create`, by whoever may see the file | | Takes effect at once; revoking again keeps the first time |
+| Revocation | `DELETE /v1/grants/{uuid}` with `grants:create`, by whoever may see the file; or the order `revoke_read_grant`, only for the grants an order of the same requester, signed alike, was issued | | Takes effect at once; revoking again keeps the first time |
 
 The token is 256 random bits. The service keeps only its SHA-256, so the `url` is shown once, in the answer that creates it, and cannot be read again. A grant is listed nowhere; keep its `uuid` to read it with `GET /v1/grants/{uuid}` or revoke it. Its `status` (`active`, `revoked`, `expired`, `exhausted`) and its `expires_at` are computed by the clock of the database, never of the host that answers.
 

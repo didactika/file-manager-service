@@ -179,6 +179,35 @@ Cuando no se puede emitir ningún permiso:
 | `rendition_not_found` | No | El archivo no tiene ninguna variante con esa clave |
 | `retries_exhausted` | Sí | La orden falló en todos sus intentos, por ejemplo porque el proveedor no respondió |
 
+## Devolver permisos de lectura
+
+Cuando termina un trabajo que leyó un archivo, sea cual sea su final, revoque los permisos que se le emitieron, para que una dirección que se haya filtrado deje de funcionar antes de caducar. Publique `file-manager.revoke_read_grant` como arriba, nombrando un permiso en `grant` o hasta 100 en `grants`:
+
+```json
+{
+  "uuid": "1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f",
+  "fired_at": "2026-12-11T11:30:00.000Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grant": { "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f" }
+}
+```
+
+El servicio revoca solo los permisos que emitió un `issue_read_grant` del mismo `requester`, firmado con la misma clave (o sin firmar cuando aquel lo estaba), de archivos de las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da al solicitante. Un permiso ya revocado conserva el instante de su primera revocación, así que enviar de nuevo la orden, u otra que nombre los mismos permisos, no hace daño. La respuesta lista lo revocado, y en `not_found` lo que no:
+
+```json
+{
+  "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",
+  "fired_at": "2026-12-11T11:30:00.400Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f", "revoked_at": "2026-12-11T11:30:00.350Z" }],
+  "not_found": []
+}
+```
+
+Cuando no se pudo revocar ninguno de los permisos nombrados, la respuesta es `read_grant_revocation_refused` con `grant_not_found`; una orden que nombra `grant` y `grants` a la vez, o ninguno, se rechaza con `invalid_order`. Los permisos emitidos antes de que existiera esta orden no llevan solicitante y solo se revocan por la API, o se dejan caducar.
+
 ## Pedir que se guarde un adjunto
 
 Publique `file-manager.store_attachment`:
@@ -253,7 +282,7 @@ Cuando no se guarda:
 |---|---|
 | La orden es válida | El `subscriber` la guarda a través de la bandeja de entrada y pone en cola un trabajo para ella; el `worker` lo ejecuta y publica la respuesta en la misma transacción que el trabajo |
 | El mismo mensaje se entrega dos veces | La bandeja de entrada reconoce su `message_id`, y el trabajo y la respuesta se nombran según el `uuid` de la orden: se ejecuta y se responde una sola vez |
-| El mensaje no sigue su esquema | Se confirma, nunca se reintenta, y se responde en el acto con su rechazo e `invalid_order` cuando nombra `uuid`, `request.uuid`, `requester` y `file.uuid`; si no, solo se registra como `Ignored the order <type> <id>: <problem>` |
+| El mensaje no sigue su esquema | Se confirma, nunca se reintenta, y se responde en el acto con su rechazo e `invalid_order` cuando nombra `uuid`, `request.uuid`, `requester` y `file.uuid` (solo los tres primeros en `revoke_read_grant`); si no, solo se registra como `Ignored the order <type> <id>: <problem>` |
 | Un `store_attachment` cuyo único fallo está en su `attachment` | Se responde en el acto con `attachment_refused` e `invalid_attachment`, para que usted sepa por qué |
 | Su firma o un campo sellado no pasan las comprobaciones | Se confirma y se registra como rechazado; nunca se reintenta y nada lo responde |
 | No se puede guardar, por ejemplo porque la base de datos no responde | Va a `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` por defecto) y vuelve tras `ORDER_RETRY_DELAY_MS` (10 segundos). Tras `ORDER_MAX_ATTEMPTS` (5), va a `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto) |
@@ -261,7 +290,7 @@ Cuando no se guarda:
 
 El `subscriber` lee de `ORDER_QUEUE` (`file-manager.orders` por defecto), vinculada al exchange con una clave de enrutamiento exacta por orden, y toma hasta `ORDER_PREFETCH` mensajes a la vez (16). Los mensajes de cualquier otro tipo en esa cola se ignoran. Los trabajos de las órdenes van antes que el resto del trabajo en segundo plano del `worker`.
 
-Una orden actúa en nombre de `order:<requester>`, o de la clave que la firmó cuando se comprueban las firmas, solo con los ámbitos que necesita (`files:read`, más `grants:create` en `issue_read_grant` o `attachments:write` en `store_attachment`), sobre las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante; sin esa variable, sobre todas las bibliotecas. Se escribe en el registro de auditoría como una llamada a la API. Un `subscriber` desplegado no arranca con `EVENT_SIGNATURE_CHECK=off` salvo con `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
+Una orden actúa en nombre de `order:<requester>`, o de la clave que la firmó cuando se comprueban las firmas, solo con los ámbitos que necesita (`files:read`, más `grants:create` en `issue_read_grant` y `revoke_read_grant`, o `attachments:write` en `store_attachment`), sobre las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante; sin esa variable, sobre todas las bibliotecas. Se escribe en el registro de auditoría como una llamada a la API. Un `subscriber` desplegado no arranca con `EVENT_SIGNATURE_CHECK=off` salvo con `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
 
 La respuesta se conserva en el outbox, marcada como respuesta, hasta que una cola del solicitante la recoge: nunca se da por publicada como un hecho que nadie escucha. Tras `OUTBOX_ANSWER_ALERT_ATTEMPTS` devoluciones del broker, `notification_generated` (`order_answer_undeliverable`) lo indica.
 

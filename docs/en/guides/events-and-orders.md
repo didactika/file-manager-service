@@ -179,6 +179,35 @@ When no grant can be issued:
 | `rendition_not_found` | No | The file has no rendition with that key |
 | `retries_exhausted` | Yes | The order failed every attempt, for example because the provider did not answer |
 
+## Give back read grants
+
+When a job that read a file ends, whatever its end, revoke the grants it was issued, so that an address that leaked stops working before it expires. Publish `file-manager.revoke_read_grant` as above, naming one grant in `grant` or up to 100 in `grants`:
+
+```json
+{
+  "uuid": "1f6b2c8d-4e3a-4b5c-9d7e-0a1b2c3d4e5f",
+  "fired_at": "2026-12-11T11:30:00.000Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grant": { "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f" }
+}
+```
+
+The service revokes only the grants an `issue_read_grant` of the same `requester` issued, signed by the same key (or unsigned when that one was), of files in the libraries `ORDER_REQUESTER_LIBRARIES` gives the requester. A grant revoked already keeps the instant of its first revocation, so sending the order again, or another one naming the same grants, is harmless. The answer lists what was revoked, and in `not_found` what was not:
+
+```json
+{
+  "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",
+  "fired_at": "2026-12-11T11:30:00.400Z",
+  "request": { "uuid": "7c2e9a4b-1d3f-4e5a-8b6c-9d0e1f2a3b4c", "reference": "unit-01" },
+  "requester": "captioning",
+  "grants": [{ "uuid": "16f551b8-fd40-4468-b1b8-5e6febafb31f", "revoked_at": "2026-12-11T11:30:00.350Z" }],
+  "not_found": []
+}
+```
+
+When none of the grants named could be revoked, the answer is `read_grant_revocation_refused` with `grant_not_found`; an order that names both `grant` and `grants`, or neither, is refused with `invalid_order`. Grants issued before this order existed carry no requester and can only be revoked through the API, or left to expire.
+
 ## Ask for an attachment to be stored
 
 Publish `file-manager.store_attachment`:
@@ -253,7 +282,7 @@ When it is not:
 |---|---|
 | The order is valid | The subscriber stores it through the inbox and queues one job for it; the worker runs it and publishes the answer in the same transaction as the work |
 | The same message is delivered twice | The inbox recognises its `message_id`, and the job and the answer are named after the `uuid` of the order: it is run and answered once |
-| The message does not follow its schema | It is acknowledged, never retried, and answered at once with its refusal and `invalid_order` when it names `uuid`, `request.uuid`, `requester` and `file.uuid`; otherwise it is only logged as `Ignored the order <type> <id>: <problem>` |
+| The message does not follow its schema | It is acknowledged, never retried, and answered at once with its refusal and `invalid_order` when it names `uuid`, `request.uuid`, `requester` and `file.uuid` (only the first three for `revoke_read_grant`); otherwise it is only logged as `Ignored the order <type> <id>: <problem>` |
 | A `store_attachment` whose only fault is its `attachment` | It is answered at once with `attachment_refused` and `invalid_attachment`, so you learn why |
 | Its signature or a sealed field does not pass the checks | It is acknowledged and logged as rejected, never retried, and nothing answers it |
 | It cannot be stored, for example because the database does not answer | It goes to `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` by default) and comes back after `ORDER_RETRY_DELAY_MS` (10 seconds). After `ORDER_MAX_ATTEMPTS` (5) it goes to `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default) |
@@ -261,7 +290,7 @@ When it is not:
 
 The subscriber reads from `ORDER_QUEUE` (`file-manager.orders` by default), bound to the exchange with one exact routing key per order, taking up to `ORDER_PREFETCH` messages at once (16). Messages of any other type on that queue are ignored. The jobs of orders go before the other background work of the worker.
 
-An order acts in the name of `order:<requester>`, or of the key that signed it when signatures are checked, with only the scopes it needs (`files:read`, plus `grants:create` for `issue_read_grant` or `attachments:write` for `store_attachment`), on the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester; without that variable, on every library. It is written to the audit log like a call to the API. A deployed subscriber does not start with `EVENT_SIGNATURE_CHECK=off` unless `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
+An order acts in the name of `order:<requester>`, or of the key that signed it when signatures are checked, with only the scopes it needs (`files:read`, plus `grants:create` for `issue_read_grant` and `revoke_read_grant`, or `attachments:write` for `store_attachment`), on the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester; without that variable, on every library. It is written to the audit log like a call to the API. A deployed subscriber does not start with `EVENT_SIGNATURE_CHECK=off` unless `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
 
 The answer is kept in the outbox, marked as an answer, until a queue of the requester takes it: it is never settled as a fact nobody listens to. After `OUTBOX_ANSWER_ALERT_ATTEMPTS` returns of the broker, `notification_generated` (`order_answer_undeliverable`) says so.
 

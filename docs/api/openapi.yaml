@@ -921,7 +921,7 @@ paths:
           example: video/*
         - name: q
           in: query
-          description: Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text.
+          description: 'Only the files whose name contains this text, whatever the case, or whose uuid or id at the provider (such as the video id of Bunny Stream) is this text. Where the trigram index of the names could not be built (the database user may not create `pg_trgm`), only the names that start with this text match.'
           schema: { type: string, minLength: 1, maxLength: 1024 }
           example: Lesson
         - name: updated_since
@@ -1217,9 +1217,11 @@ paths:
       operationId: deleteFile
       summary: Delete a file
       description: >-
-        Deletes the file at the provider and here, with its attachments and its read grants,
-        and leaves a mark so that a late notice or synchronisation does not bring it back.
-        `file_deleted` is published.
+        Deletes the file here, with its attachments and its read grants, leaves a mark so that a
+        late notice or synchronisation does not bring it back, and publishes `file_deleted`; then
+        removes its content at the provider. When the provider fails, the call still answers
+        `204`: a `PROVIDER_OBJECT_DELETION` job removes the content later and tries again until
+        the provider confirms, and raises `notification_generated` if it never does.
       security: [{bearer: ['files:delete']}]
       responses:
         '204': { description: Deleted. }
@@ -1413,7 +1415,8 @@ paths:
       description: >-
         A batch within the synchronous limit of the deployment is done inside the call; a
         larger one answers `202` with a task to follow. Each file deleted publishes
-        `file_deleted`.
+        `file_deleted`. A file is `deleted` once it is deleted here; its content at the provider
+        is removed in the same call, or by a `PROVIDER_OBJECT_DELETION` job when the provider fails.
       security: [{bearer: ['files:delete']}]
       requestBody:
         required: true
@@ -2394,6 +2397,7 @@ paths:
                     queue: { pending: 5, processing: 3, failed: 0 }
                     provider_calls: [{provider: bunny-stream, total: 2310, failed: 4, average_ms: 182}]
                     grants: { created: 312, redeemed: 498, refused: 2 }
+                    dropped: { audit_lines: 0, provider_call_rows: 0 }
             text/plain:
               schema: { type: string }
               examples:
@@ -2413,6 +2417,8 @@ paths:
                     file_manager_grants_created_last_hour 312
                     file_manager_grants_redeemed_last_hour 498
                     file_manager_grants_refused_last_hour 2
+                    file_manager_audit_lines_dropped_total 0
+                    file_manager_provider_call_rows_dropped_total 0
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -3376,3 +3382,7 @@ components:
           type: object
           description: 'Read grants of the period: created, uses counted and redemptions refused because the grant had expired, was revoked or had no uses left.'
           properties: { created: {type: integer}, redeemed: {type: integer}, refused: {type: integer} }
+        dropped:
+          type: object
+          description: 'Audit lines and rows of `operations.provider_call` that the process answering could not write and dropped since it started. Both are written in batches on a best-effort basis: a write that fails is logged and counted here, and never fails the call it records.'
+          properties: { audit_lines: {type: integer, minimum: 0}, provider_call_rows: {type: integer, minimum: 0} }

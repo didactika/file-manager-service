@@ -45,7 +45,7 @@ The file manager service puts that in one place. Applications speak one API that
   <Feature icon="link-rounded" title="Read grants">Addresses that expire, count their uses, can be revoked and redirect to an address the provider signed for a few minutes.</Feature>
   <Feature icon="subtitles-rounded" title="Attachments">Captions, thumbnails and other small files kept next to a file, written with conditions so that nobody overwrites the work of a person by mistake.</Feature>
   <Feature icon="key-rounded" title="Write-only credentials">Provider credentials encrypted with a master key kept outside the database, or read from a directory of secrets, and never returned.</Feature>
-  <Feature icon="hub-rounded" title="Events and orders">Every change published on RabbitMQ from an outbox, and two orders, `issue_read_grant` and `store_attachment`, for services that work through the bus alone.</Feature>
+  <Feature icon="hub-rounded" title="Events and orders">Every change published on RabbitMQ from an outbox, and four orders, `issue_read_grant`, `revoke_read_grant`, `store_attachment` and `read_attachment`, for services that work through the bus alone.</Feature>
   <Feature icon="sync-rounded" title="Synchronisation on demand">Files created at the provider outside the service are adopted when asked for, and a file deleted through the service is never brought back.</Feature>
   <Feature icon="speed-rounded" title="Background work that survives restarts">Upload checks, provider notices, large batches and retention on a PostgreSQL queue, with retries and alerts.</Feature>
 </FeatureGrid>

@@ -24,7 +24,7 @@ There are three ways to work with it:
 
 - the HTTP API v1, with a service key or a token of an identity provider you trust;
 - the events it publishes on a RabbitMQ message bus, to react to what happens to files;
-- two *orders* it takes from the bus, `issue_read_grant` and `store_attachment`, so that another service can read a file and store an attachment without calling the API.
+- four *orders* it takes from the bus, `issue_read_grant`, `revoke_read_grant`, `store_attachment` and `read_attachment`, so that another service can read a file, give its grants back, store an attachment and read one without calling the API.
 
 ## The providers
 
@@ -61,7 +61,7 @@ The service is written in TypeScript with NestJS. It is one container image that
 | `api` | Answers the HTTP API v1: libraries, files, folders, attachments, read grants, uploads through the service, provider notices, tasks, queue, metrics and health. It keeps no state of its own, so several copies can run side by side |
 | `worker` | Takes work from the queue: upload checks, provider notices, synchronisations, large batches, the orders taken from the bus and the deletion of old records. Several copies can run together |
 | `publisher` | Sends the events written to the outbox to RabbitMQ. Not needed with `EVENTS_ENABLED=false` |
-| `subscriber` | Takes the orders `issue_read_grant` and `store_attachment` from RabbitMQ and queues one job per order for the worker. Not needed when no service sends orders |
+| `subscriber` | Takes the orders `issue_read_grant`, `revoke_read_grant`, `store_attachment` and `read_attachment` from RabbitMQ and queues one job per order for the worker. Not needed when no service sends orders |
 | `keys` | A command of the same image that creates service keys and the keys of the messages, prints them and exits |
 | PostgreSQL | Holds the libraries, files, attachments, grants, tasks, the queue of work and the messages, in three schemas |
 | RabbitMQ | The message bus. Needed only for events and orders |
@@ -101,7 +101,7 @@ The service is written in TypeScript with NestJS. It is one container image that
 | Attempt | One run of a job that ended in an error. A job has `WORKER_MAX_ATTEMPTS` attempts |
 | Lease | The reservation a worker holds on a job while it runs it; it expires if the worker dies |
 | Event | A message the service publishes to tell that something happened, such as `file_available` |
-| Order | A message that asks the service to do something: `issue_read_grant` or `store_attachment` |
+| Order | A message that asks the service to do something: `issue_read_grant`, `revoke_read_grant`, `store_attachment` or `read_attachment` |
 | Message bus | The RabbitMQ broker through which events and orders travel |
 | Exchange | The place on RabbitMQ where messages are published; queues receive copies of the messages whose routing key they asked for |
 | Routing key | The label of a message on the bus, `<namespace>.<name>`, such as `file-manager.file_available` |

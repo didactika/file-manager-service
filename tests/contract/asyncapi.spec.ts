@@ -12,7 +12,7 @@ import { FileStateService } from "../../src/modules/files/file-state.service";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
 import { OrderAnswers } from "../../src/modules/orders/order-answers";
 import { UndeliverableAnswers } from "../../src/modules/worker/undeliverable-answers";
-import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, RevokeReadGrantOrderSchema, StoreAttachmentOrderSchema } from "../../src/types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, RevokeReadGrantOrderSchema, StoreAttachmentOrderSchema } from "../../src/modules/orders/order.schemas";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { drainQueue } from "../support/queue-drain";
 import { createTestApplication, outboxEvents, resetDatabase, writeKeys } from "../support/test-application";

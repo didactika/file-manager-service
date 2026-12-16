@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
 import { HalPages } from "../../shared/http/hal-pages";
-import { AttachmentBatchSchema, AttachmentListQuerySchema, AttachmentName, AttachmentWriteSchema } from "../../types/api/api.schemas";
+import { AttachmentBatchSchema, AttachmentListQuerySchema, AttachmentName, AttachmentWriteSchema } from "../../shared/http/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import FileMapper from "../files/file.mapper";
 import { AttachmentsService } from "./attachments.service";

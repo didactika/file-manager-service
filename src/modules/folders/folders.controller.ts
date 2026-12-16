@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Query, Req } from "@nestjs/common";
 import { HalPages } from "../../shared/http/hal-pages";
-import { FolderCreateSchema, FolderDeleteQuerySchema, FolderListQuerySchema } from "../../types/api/api.schemas";
+import { FolderCreateSchema, FolderDeleteQuerySchema, FolderListQuerySchema } from "../../shared/http/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import LibraryNames from "../libraries/library-names";
 import { RouteLibrary } from "../libraries/library.decorators";

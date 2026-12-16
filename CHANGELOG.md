@@ -26,6 +26,12 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- Code layout: every `interface` and `type` lives in a declaration file
+  (`src/types/<feature>/<name>.types.d.ts`, tests: `tests/support/types/<name>.types.d.ts`); zod schemas
+  and constants that types derive from stay in their module (`src/shared/http/api.schemas.ts`,
+  `src/modules/orders/order.schemas.ts`, `src/modules/auth/scopes.ts`); the unused `CAPABILITIES`
+  list is gone. `npm run typecheck` also checks the declaration files without `skipLibCheck`.
+  Nothing changes for callers.
 - Deleting a file answers `204` once it is deleted here, even when the provider fails; a batch
   deletion answers `deleted` instead of `rejected` for such files. The content is removed by
   `PROVIDER_OBJECT_DELETION`.

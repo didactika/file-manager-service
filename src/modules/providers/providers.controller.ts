@@ -1,6 +1,6 @@
 import { Controller, Get, Param, Query, Req } from "@nestjs/common";
 import { HalPages } from "../../shared/http/hal-pages";
-import { ProviderListQuerySchema } from "../../types/api/api.schemas";
+import { ProviderListQuerySchema } from "../../shared/http/api.schemas";
 import { RequireScope } from "../auth/auth.decorators";
 import { ProviderCatalogue } from "./core/provider-catalogue";
 import type { HalPage } from "../../types/http/hal.types";

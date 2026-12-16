@@ -31,7 +31,7 @@ Analysis: [README](../../../analysis/use-cases/registerLibrary/README.md)
 | `SecretStore.encrypt`, `resolve` | service | `src/modules/secrets/secret-store.service.ts` |
 | `LibraryResolver.find`, `openRow` | service | `src/modules/libraries/library.resolver.ts` |
 | `EventOutbox.record` | outbox | `src/modules/events/event-outbox.ts` |
-| `LibraryRegistrationSchema`, `LibraryUpdateSchema`, `CredentialsWriteSchema` | schema | `src/types/api/api.schemas.ts` |
+| `LibraryRegistrationSchema`, `LibraryUpdateSchema`, `CredentialsWriteSchema` | schema | `src/shared/http/api.schemas.ts` |
 
 ## Sequence
 

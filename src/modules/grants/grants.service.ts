@@ -13,7 +13,7 @@ import LibraryAccess from "../auth/library-access";
 import { FilesService } from "../files/files.service";
 import { RenditionsCache } from "../files/renditions-cache";
 import { LibraryResolver } from "../libraries/library.resolver";
-import type { GrantCreateSchema } from "../../types/api/api.schemas";
+import type { GrantCreateSchema } from "../../shared/http/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
 import type { GrantIssue, GrantRevocation, GrantSheet, GrantStatus, IssuedGrant, OwnedGrantRow, Redemption } from "../../types/grants/grants.types";

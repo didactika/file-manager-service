@@ -12,19 +12,6 @@ export type Capability =
     | "copy_from_url"
     | "listing";
 
-/** Every capability, in the order the contract lists them. */
-export const CAPABILITIES: readonly Capability[] = [
-    "direct_upload",
-    "resumable_upload",
-    "signed_urls",
-    "renditions",
-    "attachments",
-    "webhooks",
-    "batch_delete",
-    "copy_from_url",
-    "listing",
-];
-
 /**
  * The words of a provider: how it calls what the service keeps of it. What is
  * the provider's own leaves the service under these names, never under generic ones.

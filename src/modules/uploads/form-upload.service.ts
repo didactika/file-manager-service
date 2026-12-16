@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { MultipartError } from "../../shared/http/multipart-error";
 import { MultipartReader } from "../../shared/http/multipart-reader";
 import { ProblemError } from "../../shared/http/problem.error";
-import { FileUpdateSchema, FileUploadFormSchema } from "../../types/api/api.schemas";
+import { FileUpdateSchema, FileUploadFormSchema } from "../../shared/http/api.schemas";
 import { FilesService } from "../files/files.service";
 import { UploadsService } from "./uploads.service";
 import type { Identity } from "../../types/auth/identity.types";

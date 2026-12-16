@@ -31,6 +31,8 @@ The code is organised by feature, one folder per module under `src/modules/`:
 - **Background work**: `queue` (the PostgreSQL job queue) and `worker` (the runners of each job type).
 - **Operations**: `operations` (queue, metrics and health), `secrets` (encryption of credentials) and `extensions` (API modules added by configuration).
 
+Every `interface` and `type` lives in a declaration file `src/types/<feature>/<name>.types.d.ts` (tests: `tests/support/types/`); runtime values such as zod schemas and constants stay in their module, and the types refer to them with `import type`.
+
 Three choices shape the design. First, **every change writes its event in its own transaction**, through the outbox, so an event is published if and only if its change was saved, and a broker that is down delays events without losing them. Second, **background work lives in a table of the same database**, claimed with `FOR UPDATE SKIP LOCKED`, so a job is queued in the transaction of the change that needs it and no other store is required. Third, **the provider is the source of truth for content**: the service keeps records and reads the state from the provider whenever a notice, an upload or a synchronisation says something changed.
 
 ## Design classes

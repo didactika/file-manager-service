@@ -61,6 +61,7 @@ This page lists every endpoint of the API. The [OpenAPI document](asset:api/open
 | `DELETE /v1/files/{uuid}/attachments/{kind}/{key}` | `attachments:write` | Remove an attachment |
 | `POST /v1/files/{uuid}/attachments/batch` | `attachments:write` | Store several attachments of a file |
 | `POST /v1/files/{uuid}/grants` | `grants:create` | Create a read grant |
+| `GET /v1/grants/{uuid}` | `grants:create` | Read a read grant and its status |
 | `DELETE /v1/grants/{uuid}` | `grants:create` | Revoke a read grant |
 | `GET /v1/content/{token}` | None: the token | Read the content a grant gives access to |
 | `POST /v1/providers/{provider}/webhooks/{external_id}` | None: the signature | Receive a notice of a provider |
@@ -187,7 +188,7 @@ Any other field, `languages` among them, answers `400 invalid_request`. `201` wi
 
 ### `POST /v1/libraries/{provider}/{external_id}/files/upload`
 
-`multipart/form-data` with `name`, `media_type`, `folder` and `metadata` (a JSON object), all optional and in any order around `file`, the content; only `media_type` has to come before it. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `pending` while the provider processes it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
+`multipart/form-data` with `name`, `media_type`, `folder` and `metadata` (a JSON object), all optional and in any order around `file`, the content; only `media_type` has to come before it. `name` and `media_type` default to those of the file sent. `201` with `{ "file": … }` once the content is at the provider (`available`, or `processing` while the provider prepares it). Errors: `400 invalid_request` (not a form, no `file`, a field after it, a wrong field), `413 payload_too_large` (over `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; the file is deleted when the upload fails. Publishes `file_created`, and `file_available` when the content can be read. See [Upload a file](page:guides/upload-a-file).
 
 ### The file
 
@@ -197,7 +198,7 @@ Any other field, `languages` among them, answers `400 invalid_request`. `201` wi
 | `folder`, `name`, `media_type` | Where it is, its name, its media type |
 | `size_bytes` | When known |
 | `metadata` | As set |
-| `status` | `pending` or `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` or `expired`; `failure_reason` while `failed`, `expires_at` while `pending_upload` |
 | `sha256` | When the provider gives it |
 | `media` | Only for audio or video, once the provider has told it: `duration_seconds` |
 | The block of the provider, such as `bunny_stream` | Where the file is at the provider, under the name the module gives it (`key`, `object`, `blob`, `path`, `video_id`), and what the module shows, such as Bunny's `status`, `available_resolutions` and `mp4_fallback` |
@@ -210,19 +211,19 @@ Any other field, `languages` among them, answers `400 invalid_request`. `201` wi
 | Parameter | Meaning |
 |---|---|
 | `folder` | Only the files directly in this folder |
-| `status` | `pending` or `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` or `expired` |
 | `media_type` | A media type; `type/*` takes every subtype |
 | `uuid` | One of these uuids: the parameter repeated or a list separated by commas, up to 200 |
-| `q` | The name contains this text, whatever the case, or the uuid or the id at the provider is this text |
+| `q` | The name contains this text, whatever the case (a trigram index serves it), or the uuid or the id at the provider is this text |
 | `updated_since` | Changed at or after this ISO 8601 time with a time zone |
 | `include` | `renditions`, `attachments`, separated by commas |
-| `page`, `limit`, `cursor` | Paging, by page or by cursor; not `page` with `cursor` |
+| `page`, `limit`, `cursor` | Paging, by cursor unless `page` is given; not `page` with `cursor` |
 
-`200` with a HAL page, newest first. Filters combine.
+`200` with a HAL page, newest first, read by cursor by default, so a long list costs the same at its end as at its start. Filters combine. Renditions come from what each file keeps, asked again of the provider only past `RENDITIONS_CACHE_SECONDS`.
 
 ### `GET /v1/files/{uuid}`
 
-Takes `include`. `200` with the file. With `renditions`, the provider is asked at that moment.
+Takes `include`. `200` with the file. With `renditions`, the provider is asked when what the file keeps is older than `RENDITIONS_CACHE_SECONDS`. `410 file_deleted` while the mark of a deleted file lasts.
 
 ### `PATCH /v1/files/{uuid}`
 
@@ -230,7 +231,7 @@ At least one of `name`, `folder` (or `null`), `metadata` (replaced whole); any o
 
 ### `DELETE /v1/files/{uuid}`
 
-`204`. Deletes the content and attachments at the provider, the record, its attachments, uploads and grants; leaves a deletion mark. Publishes `file_deleted`.
+`204`. Deletes the content and attachments at the provider, the record, its attachments, uploads and grants; leaves deletion marks, during which the file answers `410 file_deleted`. Publishes `file_deleted`.
 
 ### `POST /v1/files/{uuid}/refresh`
 
@@ -302,15 +303,19 @@ Body `{ "items": [...] }`, 1 to 64 items, each the body of a `PUT` plus `kind`, 
 | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | At least 60; cut to `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | `null` | 1 to 1,000,000, or `null` for no limit |
 
-`201` with `uuid`, `file_uuid`, `rendition`, `url` (shown only here), `expires_at`, `max_uses`, `uses`. Errors: `409 file_not_available`, `404` for a rendition the file does not have, `422 no_audio` when `audio` is asked for and no rendition has audio. A rendition is named by its key, such as `play_720p`, or by the keyword `audio`, the lightest rendition with audio; the answer gives the key of the rendition read.
+`201` with `uuid`, `file_uuid`, `rendition`, `status`, `url` (shown only here), `expires_at` (by the database clock), `max_uses`, `uses`, `revoked_at`, `created_at`. Errors: `409 file_not_available`, `404` for a rendition the file does not have, `422 no_audio` when `audio` is asked for and no rendition has audio. A rendition is named by its key, such as `play_720p`, or by the keyword `audio`, the lightest rendition with audio; the answer gives the key of the rendition read.
+
+### `GET /v1/grants/{uuid}`
+
+`200` with the grant and its `status` (`active`, `revoked`, `expired`, `exhausted`), computed by the database; never its address. `404 grant_not_found` when the grant does not exist or its file is not visible.
 
 ### `DELETE /v1/grants/{uuid}`
 
-`204`; the address stops working at once. `404` when the grant does not exist or its file is not visible.
+`204`; the address stops working at once, and a stream under it is cut at its next check. Revoking again keeps the first revocation. `404 grant_not_found` when the grant does not exist or its file is not visible.
 
 ### `GET /v1/content/{token}`
 
-No credential: the token. Counts one use, then `302` with `Location`, an address of the provider signed for `READ_URL_SECONDS`, or `200` with the content streamed when the module cannot sign. Errors: `404` (unknown token), `410 grant_expired`, `grant_revoked`, `grant_exhausted`, `422 library_setting_missing`, `502 provider_error`.
+No credential: the token. Prepares the answer, then counts one use: `302` with `Location`, an address of the provider signed for `READ_URL_SECONDS` and never beyond the expiry of the grant, or `200` with the content streamed when the library cannot sign, cut when the client leaves and when the grant expires or is revoked. Errors: `404 grant_not_found`, `410 grant_gone` with `reason` (`expired`, `revoked`, `exhausted`, `file_unavailable`), `422 library_setting_missing`, `502 provider_error`, `503 provider_unavailable` with `Retry-After`; a failure of the provider spends no use.
 
 ## Provider notices
 

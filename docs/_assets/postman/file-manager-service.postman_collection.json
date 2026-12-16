@@ -1568,6 +1568,56 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/file-already-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of this file has already arrived.\",\n  \"code\": \"file_already_available\"\n}"
             },
             {
+              "name": "409 uploadInProgress",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:provider",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":provider"
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "bunny-stream",
+                      "description": "The provider of the library: the name of a provider module, as `GET /v1/providers` lists them."
+                    }
+                  ]
+                },
+                "description": "Registers a library that exists at the provider named in the address. The body carries its `name` and one block named after the provider, which says where the library is there and its settings; `GET /v1/providers/{provider}` gives the JSON Schema of that block. What identifies the library at the provider becomes its `external_id`, the second piece of its address. Its credentials are set afterwards with `PUT .../credentials`; no response ever returns them. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Example library\",\n  \"bunny_stream\": {\n    \"library_id\": \"100001\",\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/upload-in-progress\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"Another request is sending the content of this upload.\",\n  \"code\": \"upload_in_progress\"\n}"
+            },
+            {
               "name": "422 providerNotAvailable",
               "originalRequest": {
                 "method": "POST",
@@ -4357,6 +4407,59 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/file-already-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of this file has already arrived.\",\n  \"code\": \"file_already_available\"\n}"
             },
             {
+              "name": "409 uploadInProgress",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/providers/bunny-stream/video-libraries/:id/registration",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "providers",
+                    "bunny-stream",
+                    "video-libraries",
+                    ":id",
+                    "registration"
+                  ],
+                  "variable": [
+                    {
+                      "key": "id",
+                      "value": "100002",
+                      "description": "The id Bunny gives the video library."
+                    }
+                  ]
+                },
+                "description": "Reads the video library from the account and registers it with its name, its own API key, and `cdn_hostname` taken from its pull zone unless `bunny_stream` gives one. Its address is `/v1/libraries/bunny-stream/{id}`. Unless `webhook` is `false`, its webhook is set at Bunny to the address of this service. `library_registered` is published.\n\nScope: libraries:admin.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"bunny_stream\": {\n    \"cdn_hostname\": \"media.example.org\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/upload-in-progress\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"Another request is sending the content of this upload.\",\n  \"code\": \"upload_in_progress\"\n}"
+            },
+            {
               "name": "422 notConfigured",
               "originalRequest": {
                 "method": "POST",
@@ -5192,7 +5295,7 @@
                 }
               ]
             },
-            "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+            "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5239,7 +5342,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5259,7 +5362,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"file\": {\n    \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 01\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 734003200,\n    \"status\": \"pending\",\n    \"metadata\": {\n      \"unit\": \"01\"\n    },\n    \"sha256\": null,\n    \"bunny_stream\": {\n      \"video_id\": \"6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e\",\n      \"status\": 0\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:58:00.000Z\"\n  },\n  \"upload\": {\n    \"protocol\": \"tus\",\n    \"url\": \"https://video.bunnycdn.com/tusupload\",\n    \"headers\": {\n      \"AuthorizationSignature\": \"9c1d6f0e3b8a47d2a5e4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2\",\n      \"AuthorizationExpire\": \"1797001080\",\n      \"VideoId\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n      \"LibraryId\": \"100001\"\n    },\n    \"expires_at\": \"2026-12-11T14:58:00.000Z\"\n  }\n}"
+              "body": "{\n  \"file\": {\n    \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 01\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 734003200,\n    \"status\": \"pending_upload\",\n    \"expires_at\": \"2026-12-13T08:58:00.000Z\",\n    \"metadata\": {\n      \"unit\": \"01\"\n    },\n    \"sha256\": null,\n    \"bunny_stream\": {\n      \"video_id\": \"6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e\",\n      \"status\": 0\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:58:00.000Z\"\n  },\n  \"upload\": {\n    \"protocol\": \"tus\",\n    \"url\": \"https://video.bunnycdn.com/tusupload\",\n    \"headers\": {\n      \"AuthorizationSignature\": \"9c1d6f0e3b8a47d2a5e4c3b2a1f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3f2\",\n      \"AuthorizationExpire\": \"1797001080\",\n      \"VideoId\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n      \"LibraryId\": \"100001\"\n    },\n    \"expires_at\": \"2026-12-11T14:58:00.000Z\"\n  }\n}"
             },
             {
               "name": "201 copyFromUrl",
@@ -5296,7 +5399,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5316,7 +5419,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"file\": {\n    \"uuid\": \"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 02\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": null,\n    \"status\": \"pending\",\n    \"metadata\": {},\n    \"sha256\": null,\n    \"bunny_stream\": {\n      \"video_id\": \"5a4b3c2d-9b8a-4c7d-8e6f-3f2e1d0c1e0f\",\n      \"status\": 0\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:58:00.000Z\"\n  },\n  \"upload\": null\n}"
+              "body": "{\n  \"file\": {\n    \"uuid\": \"3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 02\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": null,\n    \"status\": \"pending_upload\",\n    \"expires_at\": \"2026-12-13T08:58:00.000Z\",\n    \"metadata\": {},\n    \"sha256\": null,\n    \"bunny_stream\": {\n      \"video_id\": \"5a4b3c2d-9b8a-4c7d-8e6f-3f2e1d0c1e0f\",\n      \"status\": 0\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T08:58:00.000Z\"\n  },\n  \"upload\": null\n}"
             },
             {
               "name": "400 invalid",
@@ -5353,7 +5456,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5410,7 +5513,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5467,7 +5570,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5524,7 +5627,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5581,7 +5684,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5638,7 +5741,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+                "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"name\": \"Lesson 01\",\n  \"media_type\": \"video/mp4\",\n  \"size_bytes\": 734003200,\n  \"folder\": \"courses/2026\",\n  \"metadata\": {\n    \"unit\": \"01\"\n  }\n}",
@@ -5697,7 +5800,7 @@
                 }
               ]
             },
-            "description": "Creates the file at the provider, notes it as pending and returns the grant to upload the content straight to the provider. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
+            "description": "Notes the file as `pending_upload` before anything exists at the provider, has the provider reserve it and returns the grant to upload the content straight to the provider; when the provider fails, nothing is left behind. The content is waited for until `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`), after which the file is `expired` and `file_expired` is published. With `source_url` the provider copies the content itself. `file_created` is published now and `file_available` once the content is there.\n\nScope: files:write.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Lesson 02\",\n  \"media_type\": \"video/mp4\",\n  \"folder\": \"courses/2026\",\n  \"source_url\": \"https://archive.example.org/media/lesson-02.mp4\"\n}",
@@ -6468,7 +6571,7 @@
                 }
               ]
             },
-            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -6527,7 +6630,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -6563,7 +6666,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"file\": {\n    \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 01\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 734003200,\n    \"status\": \"pending\",\n    \"metadata\": {\n      \"unit\": \"01\"\n    },\n    \"sha256\": null,\n    \"bunny_stream\": {\n      \"video_id\": \"6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e\",\n      \"status\": 1\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T09:04:00.000Z\"\n  }\n}"
+              "body": "{\n  \"file\": {\n    \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n    \"library\": {\n      \"provider\": \"bunny-stream\",\n      \"external_id\": \"100001\"\n    },\n    \"folder\": \"courses/2026\",\n    \"name\": \"Lesson 01\",\n    \"media_type\": \"video/mp4\",\n    \"size_bytes\": 734003200,\n    \"status\": \"processing\",\n    \"metadata\": {\n      \"unit\": \"01\"\n    },\n    \"sha256\": null,\n    \"bunny_stream\": {\n      \"video_id\": \"6f6a1b2c-3c55-4a43-9d57-0d0f4a8e3d4e\",\n      \"status\": 1\n    },\n    \"created_at\": \"2026-12-11T08:58:00.000Z\",\n    \"updated_at\": \"2026-12-11T09:04:00.000Z\"\n  }\n}"
             },
             {
               "name": "201 available",
@@ -6596,7 +6699,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -6665,7 +6768,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -6734,7 +6837,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -6803,7 +6906,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -6872,7 +6975,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -6941,7 +7044,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -7010,7 +7113,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -7079,7 +7182,7 @@
                     }
                   ]
                 },
-                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+                "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -7150,7 +7253,7 @@
                 }
               ]
             },
-            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `pending` while the provider still processes it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
+            "description": "Creates the file and receives its content in the same `multipart/form-data` request, with any provider: the content goes through the service, which passes it on as it arrives and never stores it. The fields that describe the file go in any order, before or after `file`: the file is created with those read before the content and the rest are applied once the content is in. Only `media_type` has to come before `file`, because it says how the content that follows is stored; without it, the type declared for the file is used. A form that is refused leaves nothing behind. The answer comes once the content is at the provider: `available`, or `processing` while the provider still prepares it (`file_available` follows then). `file_created` is published when the file is created.\n\nScope: files:write.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -7417,6 +7520,50 @@
                 }
               ],
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid"
+                  ],
+                  "query": [
+                    {
+                      "key": "include",
+                      "value": "renditions,attachments",
+                      "description": "Comma-separated extras to return with each file.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "Scope: files:read."
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -7755,6 +7902,56 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
             },
             {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "`file_updated` is published, carrying only the fields that changed.\n\nScope: files:write.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"metadata\": {\n    \"unit\": \"02\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
+            },
+            {
               "name": "429 rateLimited",
               "originalRequest": {
                 "method": "PATCH",
@@ -7982,6 +8179,42 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
             },
             {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "Deletes the file at the provider and here, with its attachments and its read grants, and leaves a mark so that a late notice or synchronisation does not bring it back. `file_deleted` is published.\n\nScope: files:delete."
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
+            },
+            {
               "name": "429 rateLimited",
               "originalRequest": {
                 "method": "DELETE",
@@ -8193,6 +8426,43 @@
                 }
               ],
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/refresh",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "refresh"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "One call to the provider, without going through the library. The record is brought up to date and `file_updated`, `file_available` or `file_deleted` is published only when something changed.\n\nScope: files:write."
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -9112,7 +9382,7 @@
                 }
               ]
             },
-            "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+            "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
             "auth": {
               "type": "noauth"
             }
@@ -9141,7 +9411,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9156,6 +9426,45 @@
                 }
               ],
               "body": "{\n  \"uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n  \"status\": \"available\"\n}"
+            },
+            {
+              "name": "200 processing",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/uploads/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "uploads",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "KzU8htGI_tTSL3YE1imnHNKgU9bHLbSBzjVEonoPPV4",
+                      "description": "The token of the upload grant."
+                    }
+                  ]
+                },
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"5a4b3c2d-9b8a-4c7d-8e6f-3f2e1d0c1e0f\",\n  \"status\": \"processing\"\n}"
             },
             {
               "name": "404 unknown",
@@ -9180,7 +9489,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9219,7 +9528,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9258,7 +9567,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9297,7 +9606,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9336,7 +9645,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9351,6 +9660,45 @@
                 }
               ],
               "body": "{\n  \"type\": \"https://files.example.org/problems/file-already-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of this file has already arrived.\",\n  \"code\": \"file_already_available\"\n}"
+            },
+            {
+              "name": "409 uploadInProgress",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/uploads/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "uploads",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "KzU8htGI_tTSL3YE1imnHNKgU9bHLbSBzjVEonoPPV4",
+                      "description": "The token of the upload grant."
+                    }
+                  ]
+                },
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/upload-in-progress\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"Another request is sending the content of this upload.\",\n  \"code\": \"upload_in_progress\"\n}"
             },
             {
               "name": "413 tooLarge",
@@ -9375,7 +9723,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -9414,7 +9762,7 @@
                     }
                   ]
                 },
-                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once.",
+                "description": "The upload grant of a provider that cannot sign one points here: local disk, WebDAV and Bunny Storage. The body is the content, sent raw with its media type, and is passed on to the provider as it arrives, never stored on the service. The token of the grant is the credential, and it works once: one request at a time sends it, and a request that fails hands it back until it expires, unless the provider refused the content for good, which fails the file.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -10661,6 +11009,57 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/file-already-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of this file has already arrived.\",\n  \"code\": \"file_already_available\"\n}"
             },
             {
+              "name": "409 uploadInProgress",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/libraries/:provider/:external_id/folders?path=courses/2026",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "libraries",
+                    ":provider",
+                    ":external_id",
+                    "folders"
+                  ],
+                  "query": [
+                    {
+                      "key": "path",
+                      "value": "courses/2026",
+                      "description": "Path of the folder.",
+                      "disabled": false
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "provider",
+                      "value": "bunny-stream",
+                      "description": "The provider of the library: the name of a provider module, as `GET /v1/providers` lists them."
+                    },
+                    {
+                      "key": "external_id",
+                      "value": "100001",
+                      "description": "What identifies the library at its provider: `bunny_stream.library_id`, `s3.bucket`, `azure_blob.container`… It has no spaces or slashes; any other character an address does not take as it is goes percent-encoded."
+                    }
+                  ]
+                },
+                "description": "Scope: files:delete."
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/upload-in-progress\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"Another request is sending the content of this upload.\",\n  \"code\": \"upload_in_progress\"\n}"
+            },
+            {
               "name": "429 rateLimited",
               "originalRequest": {
                 "method": "DELETE",
@@ -11052,6 +11451,63 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
             },
             {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/attachments",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "attachments"
+                  ],
+                  "query": [
+                    {
+                      "key": "kind",
+                      "value": "caption",
+                      "description": "Only the attachments of this kind.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "The page, from 1.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "50",
+                      "description": "Size of the page.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "One page in HAL, as @didactika/prisma-autoread writes it: `data`, `pagination` and `_links`; ask for a page with `page` and `limit`.\n\nScope: files:read."
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
+            },
+            {
               "name": "429 rateLimited",
               "originalRequest": {
                 "method": "GET",
@@ -11393,6 +11849,55 @@
                 }
               ],
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/attachments/:kind/:key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "attachments",
+                    ":kind",
+                    ":key"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    },
+                    {
+                      "key": "kind",
+                      "value": "caption",
+                      "description": "Class of the attachment."
+                    },
+                    {
+                      "key": "key",
+                      "value": "es-auto",
+                      "description": "Key of the attachment inside the file and the class."
+                    }
+                  ]
+                },
+                "description": "`application/json` gives its record; any other accepted type gives its content, as stored.\n\nScope: files:read."
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -11877,6 +12382,69 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
             },
             {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/attachments/:kind/:key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "attachments",
+                    ":kind",
+                    ":key"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    },
+                    {
+                      "key": "kind",
+                      "value": "caption",
+                      "description": "Class of the attachment."
+                    },
+                    {
+                      "key": "key",
+                      "value": "es-auto",
+                      "description": "Key of the attachment inside the file and the class."
+                    }
+                  ]
+                },
+                "description": "Stores the content at the provider and its record here. With `If-None-Match: *` it is stored only if it does not exist; with `If-Match` only if the one stored has not changed. That is how a generated caption never replaces one a person put there. `attachment_stored` is published.\n\nScope: attachments:write.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"label\": \"Español (auto)\",\n  \"language\": \"es\",\n  \"origin\": \"generated\",\n  \"media_type\": \"text/vtt\",\n  \"content\": \"WEBVTT\\n\\n00:00:01.200 --> 00:00:04.380\\nBienvenidos a la primera sesión del curso.\\n\\n00:00:04.600 --> 00:00:08.120\\nHoy veremos cómo se organiza el material.\\n\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
+            },
+            {
               "name": "412 preconditionFailed",
               "originalRequest": {
                 "method": "PUT",
@@ -12252,6 +12820,55 @@
                 }
               ],
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+            },
+            {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/attachments/:kind/:key",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "attachments",
+                    ":kind",
+                    ":key"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    },
+                    {
+                      "key": "kind",
+                      "value": "caption",
+                      "description": "Class of the attachment."
+                    },
+                    {
+                      "key": "key",
+                      "value": "es-auto",
+                      "description": "Key of the attachment inside the file and the class."
+                    }
+                  ]
+                },
+                "description": "With `If-Match` it is removed only if the one stored has not changed since it was read (`412` otherwise). `attachment_removed` is published.\n\nScope: attachments:write."
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
             },
             {
               "name": "412 preconditionFailed",
@@ -12656,6 +13273,58 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
             },
             {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/attachments/batch",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "attachments",
+                    "batch"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "Each item carries its own condition and is stored or refused on its own. Each one stored publishes `attachment_stored`.\n\nScope: attachments:write.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    {\n      \"kind\": \"caption\",\n      \"key\": \"en-auto\",\n      \"label\": \"English (auto)\",\n      \"language\": \"en\",\n      \"origin\": \"generated\",\n      \"media_type\": \"text/vtt\",\n      \"content\": \"WEBVTT\\n\\n00:00:01.200 --> 00:00:04.380\\nWelcome to the first session of the course.\\n\\n00:00:04.600 --> 00:00:08.120\\nToday we will see how the material is organised.\\n\",\n      \"if_none_match\": \"*\"\n    },\n    {\n      \"kind\": \"caption\",\n      \"key\": \"es-auto\",\n      \"label\": \"Español (auto)\",\n      \"language\": \"es\",\n      \"origin\": \"generated\",\n      \"media_type\": \"text/vtt\",\n      \"content\": \"WEBVTT\\n\\n00:00:01.200 --> 00:00:04.380\\nBienvenidos a la primera sesión del curso.\\n\\n00:00:04.600 --> 00:00:08.120\\nHoy veremos cómo se organiza el material.\\n\",\n      \"if_match\": \"d84773edb94ff901a04f96429e72e2d398806fa01eaa33333a03c6ae69c0fd9e\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
+            },
+            {
               "name": "429 rateLimited",
               "originalRequest": {
                 "method": "POST",
@@ -12857,7 +13526,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"uuid\": \"b1411949-95d0-42b9-a668-f39d675b0a9e\",\n  \"file_uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n  \"rendition\": \"play_360p\",\n  \"url\": \"https://files.example.org/v1/content/l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8\",\n  \"expires_at\": \"2026-12-11T15:00:01.000Z\",\n  \"max_uses\": null,\n  \"uses\": 0\n}"
+              "body": "{\n  \"uuid\": \"b1411949-95d0-42b9-a668-f39d675b0a9e\",\n  \"file_uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n  \"rendition\": \"play_360p\",\n  \"url\": \"https://files.example.org/v1/content/l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8\",\n  \"expires_at\": \"2026-12-11T15:00:01.000Z\",\n  \"max_uses\": null,\n  \"uses\": 0,\n  \"status\": \"active\",\n  \"revoked_at\": null,\n  \"created_at\": \"2026-12-11T14:00:01.000Z\"\n}"
             },
             {
               "name": "400 invalid",
@@ -13268,6 +13937,108 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/file-already-available\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"The content of this file has already arrived.\",\n  \"code\": \"file_already_available\"\n}"
             },
             {
+              "name": "409 uploadInProgress",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/grants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "grants"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/upload-in-progress\",\n  \"title\": \"Conflict\",\n  \"status\": 409,\n  \"detail\": \"Another request is sending the content of this upload.\",\n  \"code\": \"upload_in_progress\"\n}"
+            },
+            {
+              "name": "410 fileDeleted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/files/:uuid/grants",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "files",
+                    ":uuid",
+                    "grants"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e",
+                      "description": "The `uuid` of the file."
+                    }
+                  ]
+                },
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Gone",
+              "code": 410,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/file-deleted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The file was deleted.\",\n  \"code\": \"file_deleted\",\n  \"reason\": \"deleted\"\n}"
+            },
+            {
               "name": "429 rateLimited",
               "originalRequest": {
                 "method": "POST",
@@ -13372,6 +14143,214 @@
           ]
         },
         {
+          "name": "Read a read grant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/grants/:uuid",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "grants",
+                ":uuid"
+              ],
+              "variable": [
+                {
+                  "key": "uuid",
+                  "value": "b1411949-95d0-42b9-a668-f39d675b0a9e",
+                  "description": "The `uuid` of the read grant."
+                }
+              ]
+            },
+            "description": "Its status and its uses, computed by the database clock; never its address.\n\nScope: grants:create."
+          },
+          "response": [
+            {
+              "name": "200 revoked",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/grants/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "grants",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "b1411949-95d0-42b9-a668-f39d675b0a9e",
+                      "description": "The `uuid` of the read grant."
+                    }
+                  ]
+                },
+                "description": "Its status and its uses, computed by the database clock; never its address.\n\nScope: grants:create."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"b1411949-95d0-42b9-a668-f39d675b0a9e\",\n  \"file_uuid\": \"0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e\",\n  \"rendition\": \"play_360p\",\n  \"status\": \"revoked\",\n  \"expires_at\": \"2026-12-11T15:00:01.000Z\",\n  \"max_uses\": null,\n  \"uses\": 2,\n  \"revoked_at\": \"2026-12-11T14:20:00.000Z\",\n  \"created_at\": \"2026-12-11T14:00:01.000Z\"\n}"
+            },
+            {
+              "name": "401 unauthorized",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/grants/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "grants",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "b1411949-95d0-42b9-a668-f39d675b0a9e",
+                      "description": "The `uuid` of the read grant."
+                    }
+                  ]
+                },
+                "description": "Its status and its uses, computed by the database clock; never its address.\n\nScope: grants:create."
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/unauthorized\",\n  \"title\": \"Unauthorized\",\n  \"status\": 401,\n  \"detail\": \"A valid service key or token is required.\",\n  \"code\": \"unauthorized\"\n}"
+            },
+            {
+              "name": "403 forbidden",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/grants/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "grants",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "b1411949-95d0-42b9-a668-f39d675b0a9e",
+                      "description": "The `uuid` of the read grant."
+                    }
+                  ]
+                },
+                "description": "Its status and its uses, computed by the database clock; never its address.\n\nScope: grants:create."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
+            },
+            {
+              "name": "404 unknown",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/grants/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "grants",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "b1411949-95d0-42b9-a668-f39d675b0a9e",
+                      "description": "The `uuid` of the read grant."
+                    }
+                  ]
+                },
+                "description": "Its status and its uses, computed by the database clock; never its address.\n\nScope: grants:create."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"Grant not found.\",\n  \"code\": \"grant_not_found\"\n}"
+            },
+            {
+              "name": "429 rateLimited",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/grants/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "grants",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "b1411949-95d0-42b9-a668-f39d675b0a9e",
+                      "description": "The `uuid` of the read grant."
+                    }
+                  ]
+                },
+                "description": "Its status and its uses, computed by the database clock; never its address.\n\nScope: grants:create."
+              },
+              "status": "Too Many Requests",
+              "code": 429,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            }
+          ]
+        },
+        {
           "name": "Revoke a read grant",
           "request": {
             "method": "DELETE",
@@ -13394,7 +14373,7 @@
                 }
               ]
             },
-            "description": "Scope: grants:create."
+            "description": "Whoever may see the file and holds `grants:create` may revoke a grant of it. A second revocation changes nothing and keeps when it was first revoked. A read streamed under it is cut at its next check, every `GRANT_STREAM_CHECK_SECONDS`.\n\nScope: grants:create."
           },
           "response": [
             {
@@ -13420,7 +14399,7 @@
                     }
                   ]
                 },
-                "description": "Scope: grants:create."
+                "description": "Whoever may see the file and holds `grants:create` may revoke a grant of it. A second revocation changes nothing and keeps when it was first revoked. A read streamed under it is cut at its next check, every `GRANT_STREAM_CHECK_SECONDS`.\n\nScope: grants:create."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -13456,7 +14435,7 @@
                     }
                   ]
                 },
-                "description": "Scope: grants:create."
+                "description": "Whoever may see the file and holds `grants:create` may revoke a grant of it. A second revocation changes nothing and keeps when it was first revoked. A read streamed under it is cut at its next check, every `GRANT_STREAM_CHECK_SECONDS`.\n\nScope: grants:create."
               },
               "status": "Forbidden",
               "code": 403,
@@ -13470,7 +14449,7 @@
               "body": "{\n  \"type\": \"https://files.example.org/problems/insufficient-scope\",\n  \"title\": \"Forbidden\",\n  \"status\": 403,\n  \"detail\": \"This operation needs the scope files:write.\",\n  \"code\": \"insufficient_scope\"\n}"
             },
             {
-              "name": "404 notFound",
+              "name": "404 unknown",
               "originalRequest": {
                 "method": "DELETE",
                 "header": [],
@@ -13492,7 +14471,7 @@
                     }
                   ]
                 },
-                "description": "Scope: grants:create."
+                "description": "Whoever may see the file and holds `grants:create` may revoke a grant of it. A second revocation changes nothing and keeps when it was first revoked. A read streamed under it is cut at its next check, every `GRANT_STREAM_CHECK_SECONDS`.\n\nScope: grants:create."
               },
               "status": "Not Found",
               "code": 404,
@@ -13503,7 +14482,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"File not found.\",\n  \"code\": \"not_found\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"Grant not found.\",\n  \"code\": \"grant_not_found\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -13528,7 +14507,7 @@
                     }
                   ]
                 },
-                "description": "Scope: grants:create."
+                "description": "Whoever may see the file and holds `grants:create` may revoke a grant of it. A second revocation changes nothing and keeps when it was first revoked. A read streamed under it is cut at its next check, every `GRANT_STREAM_CHECK_SECONDS`.\n\nScope: grants:create."
               },
               "status": "Too Many Requests",
               "code": 429,
@@ -13566,7 +14545,7 @@
                 }
               ]
             },
-            "description": "The only route without a bearer credential: the token is the credential. It checks the grant, notes the use and redirects to an address of the provider signed for a few minutes, and ranges are asked of the address it redirects to. When the provider cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token authentication), the content is streamed from the provider instead.",
+            "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
             "auth": {
               "type": "noauth"
             }
@@ -13595,7 +14574,7 @@
                     }
                   ]
                 },
-                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, notes the use and redirects to an address of the provider signed for a few minutes, and ranges are asked of the address it redirects to. When the provider cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token authentication), the content is streamed from the provider instead.",
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -13609,7 +14588,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"Grant not found.\",\n  \"code\": \"not_found\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-not-found\",\n  \"title\": \"Not found\",\n  \"status\": 404,\n  \"detail\": \"Grant not found.\",\n  \"code\": \"grant_not_found\"\n}"
             },
             {
               "name": "410 expired",
@@ -13634,7 +14613,7 @@
                     }
                   ]
                 },
-                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, notes the use and redirects to an address of the provider signed for a few minutes, and ranges are asked of the address it redirects to. When the provider cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token authentication), the content is streamed from the provider instead.",
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -13648,7 +14627,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-expired\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant expired at 2026-12-11T15:00:01.000Z.\",\n  \"code\": \"grant_expired\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-gone\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant expired.\",\n  \"code\": \"grant_gone\",\n  \"reason\": \"expired\"\n}"
             },
             {
               "name": "410 revoked",
@@ -13673,7 +14652,7 @@
                     }
                   ]
                 },
-                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, notes the use and redirects to an address of the provider signed for a few minutes, and ranges are asked of the address it redirects to. When the provider cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token authentication), the content is streamed from the provider instead.",
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -13687,7 +14666,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-revoked\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant was revoked.\",\n  \"code\": \"grant_revoked\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-gone\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant was revoked.\",\n  \"code\": \"grant_gone\",\n  \"reason\": \"revoked\"\n}"
             },
             {
               "name": "410 exhausted",
@@ -13712,7 +14691,7 @@
                     }
                   ]
                 },
-                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, notes the use and redirects to an address of the provider signed for a few minutes, and ranges are asked of the address it redirects to. When the provider cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token authentication), the content is streamed from the provider instead.",
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -13726,7 +14705,7 @@
                   "value": "application/problem+json"
                 }
               ],
-              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-exhausted\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant has no uses left.\",\n  \"code\": \"grant_exhausted\"\n}"
+              "body": "{\n  \"type\": \"https://files.example.org/problems/grant-gone\",\n  \"title\": \"Gone\",\n  \"status\": 410,\n  \"detail\": \"The read grant has no uses left.\",\n  \"code\": \"grant_gone\",\n  \"reason\": \"exhausted\"\n}"
             },
             {
               "name": "429 rateLimited",
@@ -13751,7 +14730,7 @@
                     }
                   ]
                 },
-                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, notes the use and redirects to an address of the provider signed for a few minutes, and ranges are asked of the address it redirects to. When the provider cannot sign an address (local disk, WebDAV, a Bunny Storage zone without token authentication), the content is streamed from the provider instead.",
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
                 "auth": {
                   "type": "noauth"
                 }
@@ -13766,6 +14745,84 @@
                 }
               ],
               "body": "{\n  \"type\": \"https://files.example.org/problems/rate-limited\",\n  \"title\": \"Too many requests\",\n  \"status\": 429,\n  \"detail\": \"Too many requests; try again later.\",\n  \"code\": \"rate_limited\"\n}"
+            },
+            {
+              "name": "502 providerError",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/content/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "content",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8",
+                      "description": "The token of the read grant."
+                    }
+                  ]
+                },
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "",
+              "code": 502,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/provider-error\",\n  \"title\": \"Provider error\",\n  \"status\": 502,\n  \"detail\": \"The provider bunny-stream could not read video.\",\n  \"code\": \"provider_error\"\n}"
+            },
+            {
+              "name": "503 providerUnavailable",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/content/:token",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "content",
+                    ":token"
+                  ],
+                  "variable": [
+                    {
+                      "key": "token",
+                      "value": "l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8",
+                      "description": "The token of the read grant."
+                    }
+                  ]
+                },
+                "description": "The only route without a bearer credential: the token is the credential. It checks the grant, prepares the answer and only then counts the use: a redirect to an address of the provider signed for `READ_URL_SECONDS`, never beyond the expiry of the grant, counts one use, and ranges are asked of the address it redirects to. When the provider cannot sign an address for the library (local disk, WebDAV, a Bunny library without its `token_key`), the content is streamed from the provider instead, which also counts one use; the stream is cut when the client leaves and when the grant expires or is revoked. A provider is never answered as a missing file: a lasting refusal is `502`, a passing failure `503` with `Retry-After`.",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/problem+json"
+                }
+              ],
+              "body": "{\n  \"type\": \"https://files.example.org/problems/provider-unavailable\",\n  \"title\": \"Unavailable\",\n  \"status\": 503,\n  \"detail\": \"The provider bunny-stream could not read video.\",\n  \"code\": \"provider_unavailable\"\n}"
             }
           ]
         }
@@ -13810,7 +14867,7 @@
                 }
               ]
             },
-            "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`).",
+            "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`). One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library; notices refused for their signature are counted per library, address and hour.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"VideoLibraryId\": 100001,\n  \"VideoGuid\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n  \"Status\": 3\n}",
@@ -13857,7 +14914,7 @@
                     }
                   ]
                 },
-                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`).",
+                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`). One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library; notices refused for their signature are counted per library, address and hour.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"VideoLibraryId\": 100001,\n  \"VideoGuid\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n  \"Status\": 3\n}",
@@ -13914,7 +14971,7 @@
                     }
                   ]
                 },
-                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`).",
+                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`). One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library; notices refused for their signature are counted per library, address and hour.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"VideoLibraryId\": 100001,\n  \"VideoGuid\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n  \"Status\": 3\n}",
@@ -13971,7 +15028,7 @@
                     }
                   ]
                 },
-                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`).",
+                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`). One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library; notices refused for their signature are counted per library, address and hour.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"VideoLibraryId\": 100001,\n  \"VideoGuid\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n  \"Status\": 3\n}",
@@ -14028,7 +15085,7 @@
                     }
                   ]
                 },
-                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`).",
+                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`). One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library; notices refused for their signature are counted per library, address and hour.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"VideoLibraryId\": 100001,\n  \"VideoGuid\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n  \"Status\": 3\n}",
@@ -14085,7 +15142,7 @@
                     }
                   ]
                 },
-                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`).",
+                "description": "A notice is a hint. Its signature is checked and a job is queued to read the state of the file from the provider before anything is published; a notice about a file whose job has not run yet joins that job. The body is whatever the provider sends (Bunny Stream: `VideoLibraryId`, `VideoGuid`, `Status`). One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library; notices refused for their signature are counted per library, address and hour.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"VideoLibraryId\": 100001,\n  \"VideoGuid\": \"e0297f5d-82c3-480c-93fd-2ef0e290799b\",\n  \"Status\": 3\n}",
@@ -14175,7 +15232,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"uuid\": \"84655405-73b4-40cc-8774-c8105ffd94ce\",\n  \"kind\": \"library_sync\",\n  \"status\": \"running\",\n  \"progress\": {\n    \"total\": null,\n    \"done\": 1000,\n    \"failed\": 0\n  },\n  \"result\": null,\n  \"created_at\": \"2026-12-11T08:30:00.000Z\",\n  \"finished_at\": null\n}"
+              "body": "{\n  \"uuid\": \"84655405-73b4-40cc-8774-c8105ffd94ce\",\n  \"kind\": \"library_sync\",\n  \"status\": \"running\",\n  \"progress\": {\n    \"total\": null,\n    \"done\": 1000,\n    \"failed\": 0\n  },\n  \"result\": {\n    \"created\": 12,\n    \"updated\": 3\n  },\n  \"created_at\": \"2026-12-11T08:30:00.000Z\",\n  \"started_at\": \"2026-12-11T08:30:00.500Z\",\n  \"finished_at\": null\n}"
             },
             {
               "name": "200 completed",
@@ -14211,7 +15268,79 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"uuid\": \"84655405-73b4-40cc-8774-c8105ffd94ce\",\n  \"kind\": \"library_sync\",\n  \"status\": \"completed\",\n  \"progress\": {\n    \"total\": 1016,\n    \"done\": 1016,\n    \"failed\": 0\n  },\n  \"result\": {\n    \"created\": 12,\n    \"updated\": 3,\n    \"deleted\": 1\n  },\n  \"created_at\": \"2026-12-11T08:30:00.000Z\",\n  \"finished_at\": \"2026-12-11T08:30:12.000Z\"\n}"
+              "body": "{\n  \"uuid\": \"84655405-73b4-40cc-8774-c8105ffd94ce\",\n  \"kind\": \"library_sync\",\n  \"status\": \"completed\",\n  \"outcome\": \"clean\",\n  \"progress\": {\n    \"total\": 1016,\n    \"done\": 1016,\n    \"failed\": 0\n  },\n  \"result\": {\n    \"created\": 12,\n    \"updated\": 3,\n    \"deleted\": 1\n  },\n  \"created_at\": \"2026-12-11T08:30:00.000Z\",\n  \"started_at\": \"2026-12-11T08:30:00.500Z\",\n  \"finished_at\": \"2026-12-11T08:30:12.000Z\"\n}"
+            },
+            {
+              "name": "200 withheld",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tasks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tasks",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "84655405-73b4-40cc-8774-c8105ffd94ce",
+                      "description": "The `uuid` of the task."
+                    }
+                  ]
+                },
+                "description": "Scope: files:read."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f\",\n  \"kind\": \"library_sync\",\n  \"status\": \"completed\",\n  \"outcome\": \"withheld\",\n  \"progress\": {\n    \"total\": null,\n    \"done\": 0,\n    \"failed\": 0\n  },\n  \"result\": {\n    \"created\": 0,\n    \"updated\": 0,\n    \"deleted\": 0,\n    \"deletions_withheld\": 1016,\n    \"withheld_reason\": \"empty_listing\"\n  },\n  \"created_at\": \"2026-12-11T09:30:00.000Z\",\n  \"started_at\": \"2026-12-11T09:30:00.400Z\",\n  \"finished_at\": \"2026-12-11T09:30:01.000Z\"\n}"
+            },
+            {
+              "name": "200 failed",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/tasks/:uuid",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "tasks",
+                    ":uuid"
+                  ],
+                  "variable": [
+                    {
+                      "key": "uuid",
+                      "value": "84655405-73b4-40cc-8774-c8105ffd94ce",
+                      "description": "The `uuid` of the task."
+                    }
+                  ]
+                },
+                "description": "Scope: files:read."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"uuid\": \"7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a\",\n  \"kind\": \"batch_delete\",\n  \"status\": \"failed\",\n  \"failure_reason\": \"requester_revoked\",\n  \"progress\": {\n    \"total\": 500,\n    \"done\": 0,\n    \"failed\": 0\n  },\n  \"result\": null,\n  \"created_at\": \"2026-12-11T10:00:00.000Z\",\n  \"started_at\": null,\n  \"finished_at\": \"2026-12-11T10:00:05.000Z\"\n}"
             },
             {
               "name": "401 unauthorized",

@@ -33,10 +33,12 @@ Esta página enumera todos los mensajes del servicio en el bus. El [documento As
 | `file-manager.file_available` | Evento | Su contenido se puede leer |
 | `file-manager.file_updated` | Evento | Cambió su ficha |
 | `file-manager.file_deleted` | Evento | Se borró |
+| `file-manager.file_failed` | Evento | Su proveedor rechazó su contenido o desistió de él |
+| `file-manager.file_expired` | Evento | Su contenido no llegó a tiempo |
 | `file-manager.attachment_stored` | Evento | Se guardó un adjunto, o se completó un `store_attachment` |
 | `file-manager.attachment_removed` | Evento | Se eliminó un adjunto |
 | `file-manager.library_synchronised` | Evento | Terminó una sincronización |
-| `file-manager.notification_generated` | Evento | Un trabajo terminó en `FAILED` |
+| `file-manager.notification_generated` | Evento | Un trabajo terminó en `FAILED`, una sincronización retuvo sus eliminaciones, o una respuesta no se puede entregar |
 | `file-manager.issue_read_grant` | Orden que toma | |
 | `file-manager.read_grant_issued` | Evento, respuesta | Se emitió el permiso |
 | `file-manager.read_grant_refused` | Evento, respuesta | No se emitió |
@@ -112,12 +114,12 @@ Un archivo existe y su contenido no ha llegado: se creó a través de la API. `f
 
 ### `file-manager.file_imported`
 
-Una sincronización encontró un archivo que ya estaba en el proveedor, y el servicio ahora lo conoce. Se publica en lugar de `file_created` y `file_available`, para que quien actúa sobre archivos nuevos no tome por nuevo un catálogo entero. Un archivo importado como `pending` publica `file_available` más adelante, cuando su contenido está listo.
+Una sincronización encontró un archivo que ya estaba en el proveedor, y el servicio ahora lo conoce. Se publica en lugar de `file_created` y `file_available`, para que quien actúa sobre archivos nuevos no tome por nuevo un catálogo entero. Un archivo importado como `pending_upload` o `processing` publica `file_available` más adelante, cuando su contenido está listo, o `file_failed` o `file_expired`.
 
 | Campo | Significado |
 |---|---|
-| `file` | La ficha, con `status`: `pending` o `available` |
-| `renditions` | Hasta 16, tal como las listó el proveedor; vacío mientras el archivo está `pending` |
+| `file` | La ficha, con `status`: `pending_upload`, `processing`, `available` o `failed` |
+| `renditions` | Hasta 16, tal como las listó el proveedor; vacío salvo que el archivo esté `available` |
 | `attachments` | Las referencias de los adjuntos del archivo |
 
 ```json
@@ -196,6 +198,32 @@ Se borró el archivo, también en el proveedor: a través de la API, en un lote 
 }
 ```
 
+### `file-manager.file_failed`
+
+El proveedor rechazó el contenido del archivo o desistió de prepararlo. Se publica una vez; el archivo queda `failed` para siempre y nada vuelve a intentarlo. `failure.reason_code` es `provider_processing_failed` o `upload_rejected`.
+
+```json
+{
+  "uuid": "2f4a6c8e-0b1d-4e3f-a5b7-c9d1e3f5a7b9",
+  "fired_at": "2026-12-11T09:20:00.000Z",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" }, "folder": "courses/2026", "name": "Lesson 01", "media_type": "video/mp4", "size_bytes": 734003200, "metadata": { "unit": "01" } },
+  "failure": { "reason_code": "provider_processing_failed", "message": "The provider could not prepare the content." }
+}
+```
+
+### `file-manager.file_expired`
+
+El contenido del archivo no llegó antes de su `expires_at`, `UPLOAD_VERIFICATION_MAX_HOURS` después de su creación. Se publica una vez; se eliminó lo que el proveedor había reservado.
+
+```json
+{
+  "uuid": "8b0d2f4a-6c8e-4a1b-9d3f-5a7c9e1b3d5f",
+  "fired_at": "2026-12-13T09:00:05.000Z",
+  "file": { "uuid": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "expired_at": "2026-12-13T08:58:00.000Z"
+}
+```
+
 ### `file-manager.attachment_stored`
 
 Se guardó o se sustituyó un adjunto. A través de la API, solo se publica cuando cambiaron su huella, su origen o su idioma. Como respuesta a `store_attachment` se publica siempre, lleva `request` y `requester`, y su `uuid` se deriva del `uuid` de la orden.
@@ -230,21 +258,21 @@ Se eliminó un adjunto. `attachment` es la referencia.
 
 ### `file-manager.library_synchronised`
 
-Terminó una sincronización pedida a través de la API. Los eventos de cada archivo que realmente era distinto se publican por separado.
+Terminó una sincronización, pedida a través de la API o iniciada por el programador. Los eventos de cada archivo que realmente era distinto se publican por separado. `task.outcome` es `clean`, `partial` o `withheld`, como dice la tarea.
 
 ```json
 {
   "uuid": "75eabd12-3279-43ee-86c8-91d2220be298",
   "fired_at": "2026-12-11T08:30:12.000Z",
   "library": { "provider": "bunny-stream", "external_id": "100001" },
-  "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce" },
+  "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce", "outcome": "clean" },
   "counts": { "created": 12, "updated": 3, "deleted": 1 }
 }
 ```
 
 ### `file-manager.notification_generated`
 
-Un trabajo en segundo plano terminó en `FAILED` tras su último intento. Pensado para los operadores.
+Algo que un operador tiene que revisar. Tres tipos: `file_manager_job_failed`, un trabajo en segundo plano terminó en `FAILED` tras su último intento; `library_sync_deletions_withheld` (`details_version` 2), una sincronización retuvo la eliminación de los archivos no listados, con `reason` `empty_listing`, `over_percent` o `confirmations_exhausted`, `files_not_listed`, `files`, `max_delete_percent` y `max_confirmations`; `order_answer_undeliverable`, el broker devolvió una respuesta a una orden `OUTBOX_ANSWER_ALERT_ATTEMPTS` veces porque ninguna cola la recoge, con `answer_uuid`, `answer_type`, `attempts` y `error`. Los campos de abajo son los del primer tipo.
 
 | Campo | Significado |
 |---|---|
@@ -278,7 +306,7 @@ Las órdenes se leen de `ORDER_QUEUE` (`file-manager.orders`). Cada una indica:
 | `requester` | Sí | El `EVENT_NAMESPACE` del solicitante: letras minúsculas, dígitos, `.`, `_` y `-`, como máximo 64 caracteres |
 | `file.uuid` | Sí | El archivo |
 
-Una orden que no sigue su esquema se confirma, se registra y nunca se responde, salvo un `store_attachment` cuyo único fallo está en su `attachment`.
+Una orden que no sigue su esquema se confirma, se registra y se responde en el acto con su rechazo e `invalid_order`, cuando todavía nombra `uuid`, `request.uuid`, `requester` y `file.uuid`; un `store_attachment` cuyo único fallo está en su `attachment` se rechaza con `invalid_attachment`. Una orden que no nombra nada de eso no se puede responder y solo se registra. Las órdenes de un solicitante solo alcanzan las bibliotecas que le da `ORDER_REQUESTER_LIBRARIES`: un archivo de otra biblioteca es `file_not_found`.
 
 ### `file-manager.issue_read_grant`
 
@@ -354,7 +382,7 @@ Se responde con `attachment_read` o `attachment_read_refused`. El contenido viaj
 
 ## Respuestas
 
-Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no lo tenía) y `requester` tal como los dio la orden, y `file.uuid`. Su `uuid` se deriva del `uuid` de la orden, así que una orden se responde una vez por muchas veces que se entregue o se ejecute su trabajo.
+Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no lo tenía) y `requester` tal como los dio la orden, y `file.uuid`. Su `uuid` se deriva del `uuid` de la orden, así que una orden se responde una vez por muchas veces que se entregue o se ejecute su trabajo; el servicio guarda que la respondió en `operations.order_answer`, más allá de la vida del mensaje. Una respuesta lleva la cabecera `x-file-manager-answer: true`: el publicador la conserva mientras ninguna cola la recoge, reintentando cada `OUTBOX_ORDER_RETRY_MS`, y nunca la da por publicada como un hecho que nadie escucha.
 
 ### `file-manager.read_grant_issued`
 
@@ -443,7 +471,7 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
   "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
   "requester": "captioning",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
-  "attachment": { "kind": "caption", "key": "es", "label": "Español", "language": "es", "origin": "manual", "sha256": null, "media_type": "text/vtt", "size_bytes": 64 },
+  "attachment": { "kind": "caption", "key": "es", "label": "Español", "language": "es", "origin": "manual", "content_state": "known", "sha256": "5f2b8c1d9e4a7f3b6c0d2e8a1f4b7c9d3e6a0f2b5c8d1e4a7f0b3c6d9e2a5f8b", "media_type": "text/vtt", "size_bytes": 64 },
   "content": "WEBVTT\n\n00:00.000 --> 00:02.500\nBienvenidos al curso.\n"
 }
 ```

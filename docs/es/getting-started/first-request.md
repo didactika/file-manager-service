@@ -100,7 +100,8 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/loc
     "name": "lesson-01.mp4",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "status": "pending",
+    "status": "pending_upload",
+    "expires_at": "2026-12-13T08:58:00.000Z",
     "metadata": { "unit": "01" },
     "sha256": null,
     "local": { "path": "files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content" },
@@ -119,7 +120,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/loc
 | Campo | Significado |
 |---|---|
 | `file.uuid` | El identificador del archivo en todas las demás llamadas |
-| `file.status` | `pending`: el registro existe, pero el contenido no ha llegado |
+| `file.status` | `pending_upload`: el registro existe, pero el contenido no ha llegado; se espera hasta `expires_at` |
 | `upload` | El permiso de subida: envíe el contenido con un solo `PUT` a `url`, con las `headers` indicadas, antes de `expires_at` (`UPLOAD_GRANT_SECONDS`, una hora por defecto) |
 
 Como el módulo local no puede firmar una dirección, `url` apunta al propio servicio. Con S3, Google Cloud Storage o Azure sería una dirección firmada del almacén, y con Bunny Stream una dirección TUS; véase [Subir un archivo](page:guides/upload-a-file). Con los eventos activados, en este momento se publica `file-manager.file_created`.
@@ -190,7 +191,7 @@ La `url` solo se muestra en esta respuesta; el servicio guarda únicamente la hu
 curl -o copy.mp4 "http://localhost:3000/v1/content/l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8"
 ```
 
-El módulo local no puede firmar una dirección, así que el propio servicio transmite el contenido, como `application/octet-stream`. Con un proveedor que firma, la misma dirección responde `302` y envía al lector al proveedor; use `curl -L` para seguirla. El cuarto uso responde `410` con el código `grant_exhausted`.
+El módulo local no puede firmar una dirección, así que el propio servicio transmite el contenido, como `application/octet-stream`. Con un proveedor que firma, la misma dirección responde `302` y envía al lector al proveedor; use `curl -L` para seguirla. El cuarto uso responde `410` con el código `grant_gone` y `reason: exhausted`.
 
 ## Qué puede fallar
 

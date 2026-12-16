@@ -3,21 +3,23 @@
 skinparam linetype polyline
 hide empty description
 
-[*] --> Valid : issued for an available file
-Valid --> Valid : redeemed, one use counted
-Valid --> Exhausted : last use counted
-Valid --> Expired : expires_at reached
-Valid --> Revoked : revoked
+[*] --> Active : issued for an available file; expires_at by the database clock
+Active --> Active : redeemed, one use counted once the answer is ready
+Active --> Exhausted : last use counted
+Active --> Expired : expires_at reached
+Active --> Revoked : revoked (the first revocation is kept)
 Exhausted --> [*]
 Expired --> [*]
 Revoked --> [*]
 
-note right of Valid
+note right of Active
+  The status is computed by the database.
   The use is counted by one conditional
   UPDATE, so two readers cannot both take
-  the last use. Retention removes the row
-  RETENTION_GRANT_DAYS after its revocation
-  or expiry.
+  the last use. A stream is cut when the
+  grant expires or is revoked. Retention
+  removes the row RETENTION_GRANT_DAYS
+  after its revocation or expiry.
 end note
 
 @enduml

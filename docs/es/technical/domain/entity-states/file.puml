@@ -3,25 +3,36 @@
 skinparam linetype polyline
 hide empty description
 
-[*] --> Pending : created with an upload grant, or adopted while not ready
+[*] --> PendingUpload : row written, then reserved at the provider
 [*] --> Available : adopted by a synchronisation, already ready
-Pending --> Available : the provider says the content is ready
-Pending --> Pending : no content yet; checked again later
+[*] --> Processing : adopted while the provider prepares it
+PendingUpload --> Processing : the content arrived; the provider prepares it
+PendingUpload --> Available : the content arrived ready (object stores)
+Processing --> Available : ready; renditions read first (file_available)
+PendingUpload --> Failed : the provider refused the content (file_failed)
+Processing --> Failed : the provider gave up (file_failed)
+PendingUpload --> Expired : expires_at passed (file_expired)
 Available --> Available : size, duration or type changed (file_updated)
-Pending --> Deleted : deleted through the API
-Available --> Deleted : deleted through the API, or gone at the provider
+PendingUpload --> Deleted : deleted through the API
+Processing --> Deleted : deleted, or gone at the provider
+Available --> Deleted : deleted, or gone at the provider
+Failed --> Deleted : deleted, or gone at the provider
+Expired --> Deleted : deleted, or gone at the provider
 Deleted --> [*]
 
-note right of Pending
-  A pending file the provider does not have
-  is still arriving: it is never deleted
-  for that reason.
+note right of PendingUpload
+  A file pending its upload that the provider
+  does not have is still arriving: it is never
+  deleted for that reason. Every move of status
+  is a conditional update on the status it
+  moves from.
 end note
 
 note right of Deleted
-  The record is removed and a deletion mark
-  keeps a late notice or page from bringing
-  the file back.
+  The record is removed and deletion marks
+  keep a late notice or page from bringing
+  the file back, and answer 410, until they
+  expire.
 end note
 
 @enduml

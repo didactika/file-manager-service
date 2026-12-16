@@ -4,12 +4,20 @@ skinparam linetype polyline
 hide empty description
 
 [*] --> Queued : synchronisation or batch over 100 asked for
-Queued --> Running : the worker starts its first job
-Running --> Running : counters moved by each page or chunk
+Queued --> Running : the worker starts its first job (started_at)
+Running --> Running : counters of each page or chunk, counted once
 Running --> Completed : last page or chunk done
-Queued --> Failed : the library was removed
-Running --> Failed : a job ran out of attempts, or the library was removed
+Queued --> Failed : library_removed, requester_revoked, scope_missing
+Running --> Failed : retries_exhausted, or the library was removed
+Queued --> Cancelled : a later decision
 Completed --> [*]
 Failed --> [*]
+Cancelled --> [*]
+
+note right of Completed
+  outcome: clean, partial (some items not done)
+  or withheld (a synchronisation held its
+  removals back)
+end note
 
 @enduml

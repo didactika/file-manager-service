@@ -22,11 +22,12 @@ other system ──(7) GET /v1/content/{token} ──► api ──302──► 
 
 A client with `files:write` sends `POST /v1/libraries/{provider}/{external_id}/files` with the name and media type of the file, and optionally its size, folder and metadata. The `api`:
 
-1. opens the library: reads its row, picks its provider module and decrypts its credentials, for this call only;
-2. asks the provider to *reserve* the file: an object store computes the key `files/<uuid>/content` under the prefix of the library; Bunny Stream creates an empty video;
-3. prepares the upload grant: a signed address of the provider when the module has `direct_upload`, or an address of the service, `PUT /v1/uploads/{token}`, when it has not;
-4. in one database transaction, creates the folder if it is new, writes the file as `pending`, writes the pending upload, removes any old deletion mark of the same provider reference, queues an `UPLOAD_VERIFICATION` job due in `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds) and writes `file_created` to the outbox;
-5. answers `201` with the file and the upload grant.
+1. opens the library: reads its row, picks its provider module and decrypts its credentials, which the process keeps for `LIBRARY_CACHE_SECONDS` while the library does not change;
+2. in one database transaction, creates the folder if it is new, writes the file as `pending_upload` with its `expires_at`, under a placeholder of where the provider will keep it, and queues an `UPLOAD_VERIFICATION` job due in `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds), which also removes the row if nothing finishes it;
+3. asks the provider to *reserve* the file: an object store computes the key `files/<uuid>/content` under the prefix of the library; Bunny Stream creates an empty video;
+4. prepares the upload grant: a signed address of the provider when the module has `direct_upload`, or an address of the service, `PUT /v1/uploads/{token}`, when it has not;
+5. in one database transaction, writes where the provider keeps the file, writes the pending upload, removes any old deletion mark of the same provider reference and writes `file_created` to the outbox; when the provider failed, removes what it reserved and the row instead;
+6. answers `201` with the file and the upload grant.
 
 With `source_url` instead, the provider is asked to fetch the content itself from that address, and the answer carries no upload grant. Only Bunny Stream can do it.
 
@@ -44,7 +45,7 @@ The client sends the content as the grant says, before it expires:
 
 When the content is at the provider and complete, the file becomes `available`. Whoever learns it, the `api` after an upload through the service or the `worker` after a notice or a check, reads the state of the file from the provider, writes the new state and writes `file_available` to the outbox in one transaction. The event carries the sheet of the file, a summary of its renditions and its attachments. A provider notice is only a hint: the state is always read from the provider before anything is published.
 
-The `UPLOAD_VERIFICATION` job checks the provider with random waits that grow from up to 2 seconds to up to 15 minutes. It gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hours): the file then stays `pending`. Bunny Stream encodes every video; a video it fails to encode makes the job retry, and after `WORKER_MAX_ATTEMPTS` the job ends `FAILED` and `notification_generated` is published, while the file stays `pending`.
+The `UPLOAD_VERIFICATION` job checks the provider with random waits that grow from up to 2 seconds to up to 15 minutes. When the content arrived and the provider still prepares it, the file becomes `processing`. When `expires_at` passes (`UPLOAD_VERIFICATION_MAX_HOURS`, 48 hours) without the content, the job removes what the provider reserved, the file becomes `expired` and `file_expired` is published. Bunny Stream encodes every video; a video it fails to encode makes the file `failed`, publishes `file_failed`, and nothing tries it again.
 
 ### 4. Reading
 
@@ -65,10 +66,13 @@ A client with `grants:create` asks for a read grant of the file, or a service se
 
 | State | Meaning |
 |---|---|
-| `pending` | The record exists; the content has not arrived at the provider, or the provider has not finished processing it |
+| `pending_upload` | The record exists; the content has not arrived at the provider; it is waited for until `expires_at` |
+| `processing` | The content arrived and the provider is preparing it |
 | `available` | The content is at the provider and can be read |
+| `failed` | The provider refused the content or gave up preparing it; `failure_reason` says which |
+| `expired` | The content did not arrive before `expires_at` |
 
-A file has no state for "deleted": a deleted file has no record, only its mark. A `pending` file whose content never arrives stays `pending`; it is not deleted on its own.
+A file has no state for "deleted": a deleted file has no record, only its mark. A `pending_upload` file whose content never arrives becomes `expired`; its record stays, so that whoever created it can tell what happened.
 
 ## Processes and what they do
 
@@ -114,9 +118,10 @@ Every event is written to the outbox in the same transaction as its change, so a
 
 | What fails | What happens |
 |---|---|
-| A call to a provider fails with a passing error (timeout, connection refused, `408`, `425`, `429`, `5xx`) | The call is tried again up to `PROVIDER_MAX_ATTEMPTS` times (4) with growing waits; a write of content is never tried again. If every attempt fails, the API answers `502 provider_error` and a job spends an attempt |
+| A call to a provider fails with a passing error (timeout, connection refused, `408`, `425`, `429`, `5xx`) | The call is tried again up to `PROVIDER_MAX_ATTEMPTS` times (4) with growing waits; a write of content is never tried again. If every attempt fails, the API answers `503 provider_unavailable` with `Retry-After` and a job spends an attempt |
 | A provider refuses a call for good (another `4xx`) | The API answers `502 provider_error` at once; a job spends an attempt |
-| The content never arrives | The file stays `pending`; its check gives up after `UPLOAD_VERIFICATION_MAX_HOURS` |
+| The content never arrives | The file becomes `expired` after `UPLOAD_VERIFICATION_MAX_HOURS`, and `file_expired` is published |
+| A transfer of content stalls | It is aborted after `PROVIDER_IDLE_TIMEOUT_MS` without a byte; a job's provider calls stop after `JOB_MAX_RUNTIME_MS` |
 | A provider notice is forged or repeated | A forged one answers `401 invalid_signature` and is audited; a repeated one finds its job already queued and adds nothing. Either way, the state is read from the provider before anything is published |
 | A job runs out of attempts | It ends `FAILED`, `notification_generated` is published in the same transaction, its task closes `failed`, and an order gets its answer with `retries_exhausted` |
 | A worker dies | Its jobs stay reserved until their *lease* (the reservation, five minutes with the default settings) expires; another worker then takes them, and the lost run counts as an attempt, so a job that keeps stopping its worker fails at `WORKER_MAX_ATTEMPTS`. A late result of the dead worker is discarded: only the worker that holds the lease can write it |

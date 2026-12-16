@@ -29,7 +29,7 @@ curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream/100001/files/upload \
 | `folder` | No | Una ruta de carpeta como `courses/2026` |
 | `metadata` | No | Un objeto JSON de hasta 64 pares de texto, 4 KiB en total |
 
-La respuesta es `201` con `{ "file": … }` cuando el contenido ya está en el proveedor: `available`, o `pending` mientras el proveedor aún lo procesa, como hace Bunny Stream mientras codifica (véase el paso 3). No hay que calcular nada antes, ni siquiera el tamaño.
+La respuesta es `201` con `{ "file": … }` cuando el contenido ya está en el proveedor: `available`, o `processing` mientras el proveedor aún lo prepara, como hace Bunny Stream mientras codifica (véase el paso 3). No hay que calcular nada antes, ni siquiera el tamaño.
 
 | Regla | Respuesta si no se cumple |
 |---|---|
@@ -58,11 +58,11 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3/
 | `metadata` | No | Hasta 64 pares de texto, 4 KiB en total |
 | `source_url` | No | Copiar el contenido desde esta dirección en lugar de subirlo (la cuarta forma, más abajo) |
 
-La respuesta es `201` con el archivo, `pending`, y el permiso de subida en `upload`. Se publica `file_created`.
+La respuesta es `201` con el archivo, `pending_upload`, y el permiso de subida en `upload`. Se publica `file_created`.
 
 ```json
 {
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "status": "pending", "…": "…" },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "status": "pending_upload", "expires_at": "2026-12-13T08:58:00.000Z", "…": "…" },
   "upload": {
     "protocol": "put",
     "url": "https://media-example.s3.example.org/videos/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content?X-Amz-…",
@@ -72,7 +72,7 @@ La respuesta es `201` con el archivo, `pending`, y el permiso de subida en `uplo
 }
 ```
 
-Guarde `file.uuid`. Envíe el contenido antes de `upload.expires_at` (`UPLOAD_GRANT_SECONDS`, una hora por defecto), con todas las cabeceras de `upload.headers`. Si el permiso caduca, vuelva a crear el archivo y borre el que se quedó en `pending`.
+Guarde `file.uuid`. Envíe el contenido antes de `upload.expires_at` (`UPLOAD_GRANT_SECONDS`, una hora por defecto), con todas las cabeceras de `upload.headers`. Si el permiso caduca, vuelva a crear el archivo y borre el que se quedó en `pending_upload` (caduca solo pasados `UPLOAD_VERIFICATION_MAX_HOURS`).
 
 ## 2. Enviar el contenido
 
@@ -148,7 +148,7 @@ El token de la dirección es la credencial y funciona una sola vez. El servicio 
 | El token es desconocido, ya se usó o ha caducado | `404 not_found` |
 | El contenido del archivo ya había llegado | `409 file_already_available` |
 
-Si la subida se corta antes de terminar, el archivo se queda en `pending` y la misma dirección vuelve a funcionar hasta que caduca; envíe de nuevo todo el contenido. El módulo local escribe en un archivo temporal y no conserva nada de una subida cortada.
+Si la subida se corta antes de terminar, el archivo se queda en `pending_upload` y la misma dirección vuelve a funcionar hasta que caduca; mientras una petición envía el contenido, otra recibe `409 upload_in_progress`; envíe de nuevo todo el contenido. El módulo local escribe en un archivo temporal y no conserva nada de una subida cortada.
 
 ### Copiado por el proveedor desde una dirección
 
@@ -161,7 +161,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/bun
 }'
 ```
 
-La respuesta contiene el archivo, `pending`, y `upload: null`: el propio proveedor descarga el contenido. Solo pueden hacerlo los módulos con `copy_from_url`, que en esta versión es Bunny Stream; los demás responden `501 not_supported`.
+La respuesta contiene el archivo, `pending_upload`, y `upload: null`: el propio proveedor descarga el contenido. Solo pueden hacerlo los módulos con `copy_from_url`, que en esta versión es Bunny Stream; los demás responden `501 not_supported`.
 
 La dirección se comprueba antes de pedir nada al proveedor:
 
@@ -180,7 +180,7 @@ La dirección se comprueba antes de pedir nada al proveedor:
 | Consulta periódica | `GET /v1/files/{uuid}` hasta que `status` sea `available` |
 | Preguntar ya al proveedor | `POST /v1/files/{uuid}/refresh` lee el estado en el proveedor en una sola llamada y responde con el archivo al día |
 
-La comprobación del servicio se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 horas): un archivo cuyo contenido nunca llegó se queda en `pending` hasta que se borra. Después de eso, una actualización sigue funcionando.
+La comprobación del servicio se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 horas): un archivo cuyo contenido nunca llegó pasa a `expired`, se elimina lo que el proveedor reservó y se publica `file_expired`. Un vídeo que Bunny no consigue codificar pasa a `failed` y se publica `file_failed`.
 
 ## Qué puede fallar
 
@@ -193,4 +193,4 @@ La comprobación del servicio se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 
 | `501 not_supported` | `source_url` con un módulo que no puede copiar | Suba el contenido en su lugar |
 | `502 provider_error` | El proveedor no reservó el archivo o no firmó el permiso | Compruebe las credenciales de la biblioteca; vuelva a intentarlo |
 | El `PUT` firmado responde `403` en el almacén | El permiso caducó, o el `content-type` es distinto del del permiso | Envíe las cabeceras del permiso, antes de que caduque |
-| El archivo se queda en `pending` | El contenido no llegó al proveedor, Bunny todavía está codificando o Bunny no consiguió codificarlo | Compruebe la subida; `POST …/refresh`; busque `notification_generated` |
+| El archivo se queda en `pending_upload` o `processing` | El contenido no llegó al proveedor, o Bunny todavía está codificando | Compruebe la subida; `POST …/refresh`; busque `notification_generated` |

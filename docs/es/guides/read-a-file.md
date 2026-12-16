@@ -82,7 +82,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST \
 
 La respuesta es `201`. La `url` solo se muestra aquí: el servicio solo guarda la huella de su token. Guarde el `uuid` para revocar el permiso más adelante. El cuerpo puede ir vacío (`{}`) para el original, durante todo el tiempo que permita el despliegue y sin límite de usos.
 
-El permiso necesita `grants:create`, y el archivo debe estar `available`; uno `pending` responde `409 file_not_available`. Una variante que el archivo no tiene responde `404 not_found`.
+El permiso necesita `grants:create`, y el archivo debe estar `available`; uno `pending_upload`, `processing`, `failed` o `expired` responde `409 file_not_available`. Una orden `issue_read_grant`, en cambio, espera a un archivo cuyo contenido todavía está llegando. Una variante que el archivo no tiene responde `404 not_found`.
 
 ## Leer el contenido
 
@@ -117,10 +117,11 @@ Un servicio que trabaja a través del bus puede pedir un permiso con la orden `i
 
 | Respuesta | `code` | Causa | Qué hacer |
 |---|---|---|---|
-| `404` | `not_found` | Ningún permiso tiene este token, o se borró el archivo | Pida un permiso nuevo |
-| `410` | `grant_expired` | Ha pasado `expires_at` | Pida un permiso nuevo |
-| `410` | `grant_revoked` | Se revocó | Pida un permiso nuevo, si todavía se debe leer |
-| `410` | `grant_exhausted` | Se leyó `max_uses` veces | Pida un permiso nuevo con más usos, o sin límite |
+| `404` | `grant_not_found` | Ningún permiso tiene este token, o se borró el archivo | Pida un permiso nuevo |
+| `410` | `grant_gone`, `reason: expired` | Ha pasado `expires_at` | Pida un permiso nuevo |
+| `410` | `grant_gone`, `reason: revoked` | Se revocó | Pida un permiso nuevo, si todavía se debe leer |
+| `410` | `grant_gone`, `reason: exhausted` | Se leyó `max_uses` veces | Pida un permiso nuevo con más usos, o sin límite |
+| `503` | `provider_unavailable` | El proveedor falló un momento; no se gastó ningún uso | Vuelva a intentarlo tras `Retry-After` |
 | `422` | `library_setting_missing` | Una biblioteca de Bunny Stream sin `cdn_hostname` | Fije `cdn_hostname` en su bloque `bunny_stream`, con `PATCH /v1/libraries/{provider}/{external_id}` |
 | `502` | `provider_error` | El proveedor no respondió mientras se firmaba o se transmitía | Vuelva a intentarlo |
 | `429` | `rate_limited` | Demasiadas peticiones desde esta dirección | Espere y vuelva a intentarlo |

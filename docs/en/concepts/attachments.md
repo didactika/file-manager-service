@@ -15,7 +15,8 @@ An *attachment* is a small file kept next to another file: a caption track of a 
 | `label` | A name for people, such as `Español (auto)`, up to 255 characters, or `null` |
 | `language` | One BCP 47 tag, `mul` when it mixes several languages, or `null` |
 | `origin` | Who produced it: `manual` for a person, `generated` for an automatic process. `manual` when not given |
-| `sha256` | The fingerprint of its content, computed by the service when it is written |
+| `content_state` | `known` when the service wrote or read its content; `unknown` for one adopted from the provider and never read, or left uncertain by a write the provider failed half way. Reading it makes it `known` |
+| `sha256` | The fingerprint of its content, computed by the service when it is written or read; `null` while `content_state` is `unknown` |
 | `media_type` | The media type of its content, such as `text/vtt` or `image/jpeg` |
 | `size_bytes` | The size of its content |
 | `updated_at` | When it was last written |
@@ -52,7 +53,7 @@ A write can carry a condition, so that nobody overwrites what they did not mean 
 | `If-None-Match: *` | `if_none_match: "*"` | The attachment does not exist yet |
 | `If-Match: "<etag>"` | `if_match: "<sha256>"` | The attachment exists and its fingerprint is this one, that is, nobody changed it since it was read |
 
-The *ETag* of an attachment is its `sha256` in double quotes. It comes in the `ETag` header of every read and write. A condition that does not hold answers `412 precondition_failed` and nothing is written; in a batch, that item is reported as `precondition_failed` and the others are written.
+The *ETag* of an attachment is its `sha256` in double quotes. It comes in the `ETag` header of every read and write. A condition that does not hold answers `412 precondition_failed` and nothing is written; in a batch, that item is reported as `precondition_failed` and the others are written. The conditions are checked with the row of the file locked, and the lock is held until the content is at the provider and the sheet is saved: of two writers that both ask for `If-None-Match: *`, one writes and the other gets `412`. When the provider fails half way through a batch, the attachments it had just created are removed again, those it may have overwritten become `content_state: unknown`, and no other sheet changes.
 
 This is how an automatic process writes its own attachments without ever replacing the work of a person:
 

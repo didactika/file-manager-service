@@ -29,7 +29,7 @@ curl -H "$AUTH" -X POST $FM/v1/libraries/bunny-stream/100001/files/upload \
 | `folder` | No | A folder path such as `courses/2026` |
 | `metadata` | No | A JSON object of up to 64 pairs of text, 4 KiB in total |
 
-The answer is `201` with `{ "file": … }` once the content is at the provider: `available`, or `pending` while the provider still processes it, as Bunny Stream does while it encodes (see step 3). Nothing has to be computed beforehand, not even the size.
+The answer is `201` with `{ "file": … }` once the content is at the provider: `available`, or `processing` while the provider still prepares it, as Bunny Stream does while it encodes (see step 3). Nothing has to be computed beforehand, not even the size.
 
 | Rule | Answer when broken |
 |---|---|
@@ -58,11 +58,11 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/s3/
 | `metadata` | No | Up to 64 pairs of text, 4 KiB in total |
 | `source_url` | No | Copy the content from this address instead of uploading it (fourth way below) |
 
-The answer is `201` with the file, `pending`, and the upload grant in `upload`. `file_created` is published.
+The answer is `201` with the file, `pending_upload`, and the upload grant in `upload`. `file_created` is published.
 
 ```json
 {
-  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "status": "pending", "…": "…" },
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "status": "pending_upload", "expires_at": "2026-12-13T08:58:00.000Z", "…": "…" },
   "upload": {
     "protocol": "put",
     "url": "https://media-example.s3.example.org/videos/files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content?X-Amz-…",
@@ -72,7 +72,7 @@ The answer is `201` with the file, `pending`, and the upload grant in `upload`. 
 }
 ```
 
-Keep `file.uuid`. Send the content before `upload.expires_at` (`UPLOAD_GRANT_SECONDS`, one hour by default), with every header of `upload.headers`. If the grant expires, create the file again and delete the one left `pending`.
+Keep `file.uuid`. Send the content before `upload.expires_at` (`UPLOAD_GRANT_SECONDS`, one hour by default), with every header of `upload.headers`. If the grant expires, create the file again and delete the one left `pending_upload` (it expires on its own after `UPLOAD_VERIFICATION_MAX_HOURS`).
 
 ## 2. Send the content
 
@@ -148,7 +148,7 @@ The token in the address is the credential and works once. The service passes th
 | The token is unknown, already used or expired | `404 not_found` |
 | The content of the file already arrived | `409 file_already_available` |
 
-If the upload is cut before it ends, the file stays `pending` and the same address works again until it expires; send the whole content again. The local module writes to a temporary file and keeps nothing of a cut upload.
+If the upload is cut before it ends, the file stays `pending_upload` and the same address works again until it expires; while one request sends the content, another gets `409 upload_in_progress`; send the whole content again. The local module writes to a temporary file and keeps nothing of a cut upload.
 
 ### Copied by the provider from an address
 
@@ -161,7 +161,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/bun
 }'
 ```
 
-The answer has the file, `pending`, and `upload: null`: the provider fetches the content itself. Only modules with `copy_from_url` can do it, which in this version is Bunny Stream; the others answer `501 not_supported`.
+The answer has the file, `pending_upload`, and `upload: null`: the provider fetches the content itself. Only modules with `copy_from_url` can do it, which in this version is Bunny Stream; the others answer `501 not_supported`.
 
 The address is checked before anything is asked of the provider:
 
@@ -180,7 +180,7 @@ The address is checked before anything is asked of the provider:
 | Polling | `GET /v1/files/{uuid}` until `status` is `available` |
 | Ask the provider now | `POST /v1/files/{uuid}/refresh` reads the state at the provider in one call and answers the file up to date |
 
-The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hours): a file whose content never arrived stays `pending` until it is deleted. A refresh still works after that.
+The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hours): a file whose content never arrived becomes `expired`, what the provider reserved is removed and `file_expired` is published. A video Bunny fails to encode becomes `failed` and `file_failed` is published.
 
 ## What can go wrong
 
@@ -193,4 +193,4 @@ The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hour
 | `501 not_supported` | `source_url` with a module that cannot copy | Upload the content instead |
 | `502 provider_error` | The provider did not reserve the file or sign the grant | Check the credentials of the library; try again |
 | The signed `PUT` answers `403` at the store | The grant expired, or the `content-type` differs from the one of the grant | Send the headers of the grant, before it expires |
-| The file stays `pending` | The content did not reach the provider, Bunny is still encoding, or Bunny failed to encode it | Check the upload; `POST …/refresh`; look for `notification_generated` |
+| The file stays `pending_upload` or `processing` | The content did not reach the provider, or Bunny is still encoding | Check the upload; `POST …/refresh`; look for `notification_generated` |

@@ -33,10 +33,12 @@ This page lists every message of the service on the bus. The [AsyncAPI document]
 | `file-manager.file_available` | Event | Its content can be read |
 | `file-manager.file_updated` | Event | Its sheet changed |
 | `file-manager.file_deleted` | Event | It was deleted |
+| `file-manager.file_failed` | Event | Its provider refused or gave up its content |
+| `file-manager.file_expired` | Event | Its content did not arrive in time |
 | `file-manager.attachment_stored` | Event | An attachment was stored, or a `store_attachment` was done |
 | `file-manager.attachment_removed` | Event | An attachment was removed |
 | `file-manager.library_synchronised` | Event | A synchronisation finished |
-| `file-manager.notification_generated` | Event | A job ended `FAILED` |
+| `file-manager.notification_generated` | Event | A job ended `FAILED`, a synchronisation held its removals back, or an answer cannot be delivered |
 | `file-manager.issue_read_grant` | Order taken | |
 | `file-manager.read_grant_issued` | Event, answer | The grant was issued |
 | `file-manager.read_grant_refused` | Event, answer | It was not |
@@ -112,12 +114,12 @@ A file exists and its content has not arrived: it was created through the API. `
 
 ### `file-manager.file_imported`
 
-A synchronisation found a file that was already at the provider, and the service now knows it. It is published instead of `file_created` and `file_available`, so that whoever acts on new files does not take a whole catalogue for new. A file imported as `pending` publishes `file_available` later, when its content is ready.
+A synchronisation found a file that was already at the provider, and the service now knows it. It is published instead of `file_created` and `file_available`, so that whoever acts on new files does not take a whole catalogue for new. A file imported as `pending_upload` or `processing` publishes `file_available` later, when its content is ready, or `file_failed` or `file_expired`.
 
 | Field | Meaning |
 |---|---|
-| `file` | The sheet, with `status`: `pending` or `available` |
-| `renditions` | Up to 16, as the provider listed them; empty while the file is `pending` |
+| `file` | The sheet, with `status`: `pending_upload`, `processing`, `available` or `failed` |
+| `renditions` | Up to 16, as the provider listed them; empty unless the file is `available` |
 | `attachments` | The attachment references of the file |
 
 ```json
@@ -141,7 +143,7 @@ A synchronisation found a file that was already at the provider, and the service
 
 ### `file-manager.file_available`
 
-The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh, or a synchronisation that finds ready a file the service already knew as `pending`; the state is always read from the provider first.
+The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh, or a synchronisation that finds ready a file the service already knew as `pending_upload` or `processing`; the state is always read from the provider first, and the renditions before anything is written: a file is never announced without them.
 
 | Field | Meaning |
 |---|---|
@@ -196,6 +198,32 @@ The file was deleted, at the provider too: through the API, a batch, or because 
 }
 ```
 
+### `file-manager.file_failed`
+
+The provider refused the content of the file or gave up preparing it. Published once; the file is `failed` for good and nothing tries it again. `failure.reason_code` is `provider_processing_failed` or `upload_rejected`.
+
+```json
+{
+  "uuid": "2f4a6c8e-0b1d-4e3f-a5b7-c9d1e3f5a7b9",
+  "fired_at": "2026-12-11T09:20:00.000Z",
+  "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e", "library": { "provider": "bunny-stream", "external_id": "100001" }, "folder": "courses/2026", "name": "Lesson 01", "media_type": "video/mp4", "size_bytes": 734003200, "metadata": { "unit": "01" } },
+  "failure": { "reason_code": "provider_processing_failed", "message": "The provider could not prepare the content." }
+}
+```
+
+### `file-manager.file_expired`
+
+The content of the file did not arrive before its `expires_at`, `UPLOAD_VERIFICATION_MAX_HOURS` after its creation. Published once; what the provider reserved for it was removed.
+
+```json
+{
+  "uuid": "8b0d2f4a-6c8e-4a1b-9d3f-5a7c9e1b3d5f",
+  "fired_at": "2026-12-13T09:00:05.000Z",
+  "file": { "uuid": "3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f", "library": { "provider": "bunny-stream", "external_id": "100001" } },
+  "expired_at": "2026-12-13T08:58:00.000Z"
+}
+```
+
 ### `file-manager.attachment_stored`
 
 An attachment was stored or replaced. Through the API it is published only when its fingerprint, origin or language changed. As the answer to `store_attachment` it is always published, carries `request` and `requester`, and its `uuid` is derived from the `uuid` of the order.
@@ -230,21 +258,21 @@ An attachment was removed. `attachment` is the reference.
 
 ### `file-manager.library_synchronised`
 
-A synchronisation asked for through the API finished. The events of each file that really differed are published on their own.
+A synchronisation finished, asked for through the API or started by the scheduler. The events of each file that really differed are published on their own. `task.outcome` is `clean`, `partial` or `withheld`, as the task says.
 
 ```json
 {
   "uuid": "75eabd12-3279-43ee-86c8-91d2220be298",
   "fired_at": "2026-12-11T08:30:12.000Z",
   "library": { "provider": "bunny-stream", "external_id": "100001" },
-  "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce" },
+  "task": { "uuid": "84655405-73b4-40cc-8774-c8105ffd94ce", "outcome": "clean" },
   "counts": { "created": 12, "updated": 3, "deleted": 1 }
 }
 ```
 
 ### `file-manager.notification_generated`
 
-A background job ended `FAILED` after its last attempt. Meant for operators.
+Something an operator has to look at. Three kinds: `file_manager_job_failed`, a background job ended `FAILED` after its last attempt; `library_sync_deletions_withheld` (`details_version` 2), a synchronisation held back the removal of the files not listed, with `reason` `empty_listing`, `over_percent` or `confirmations_exhausted`, `files_not_listed`, `files`, `max_delete_percent` and `max_confirmations`; `order_answer_undeliverable`, the broker returned an answer to an order `OUTBOX_ANSWER_ALERT_ATTEMPTS` times because no queue takes it, with `answer_uuid`, `answer_type`, `attempts` and `error`. The fields below are those of the first kind.
 
 | Field | Meaning |
 |---|---|
@@ -278,7 +306,7 @@ Orders are read from `ORDER_QUEUE` (`file-manager.orders`). Each names:
 | `requester` | Yes | The `EVENT_NAMESPACE` of the requester: lowercase letters, digits, `.`, `_` and `-`, at most 64 characters |
 | `file.uuid` | Yes | The file |
 
-An order that does not follow its schema is acknowledged, logged and never answered, except a `store_attachment` whose only fault is its `attachment`.
+An order that does not follow its schema is acknowledged, logged and answered at once with its refusal and `invalid_order`, when it still names `uuid`, `request.uuid`, `requester` and `file.uuid`; a `store_attachment` whose only fault is its `attachment` is refused with `invalid_attachment`. An order that names none of them cannot be answered and is only logged. The orders of a requester reach only the libraries `ORDER_REQUESTER_LIBRARIES` gives it: a file of another library is `file_not_found`.
 
 ### `file-manager.issue_read_grant`
 
@@ -354,7 +382,7 @@ Answered by `attachment_read` or `attachment_read_refused`. The content travels 
 
 ## Answers
 
-Every answer carries `request` (`uuid` and `reference`, `null` when the order had none) and `requester` as the order gave them, and `file.uuid`. Its `uuid` is derived from the `uuid` of the order, so an order is answered once however often it is delivered or its job runs.
+Every answer carries `request` (`uuid` and `reference`, `null` when the order had none) and `requester` as the order gave them, and `file.uuid`. Its `uuid` is derived from the `uuid` of the order, so an order is answered once however often it is delivered or its job runs; the service keeps that it answered in `operations.order_answer`, beyond the life of the message. An answer carries the header `x-file-manager-answer: true`: the publisher keeps it while no queue takes it, retrying every `OUTBOX_ORDER_RETRY_MS`, and never settles it as a fact nobody listens to.
 
 ### `file-manager.read_grant_issued`
 
@@ -443,7 +471,7 @@ Every answer carries `request` (`uuid` and `reference`, `null` when the order ha
   "request": { "uuid": "0b1c2d3e-4f5a-4b6c-9d7e-8f9a0b1c2d3e", "reference": "unit-01" },
   "requester": "captioning",
   "file": { "uuid": "0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e" },
-  "attachment": { "kind": "caption", "key": "es", "label": "Español", "language": "es", "origin": "manual", "sha256": null, "media_type": "text/vtt", "size_bytes": 64 },
+  "attachment": { "kind": "caption", "key": "es", "label": "Español", "language": "es", "origin": "manual", "content_state": "known", "sha256": "5f2b8c1d9e4a7f3b6c0d2e8a1f4b7c9d3e6a0f2b5c8d1e4a7f0b3c6d9e2a5f8b", "media_type": "text/vtt", "size_bytes": 64 },
   "content": "WEBVTT\n\n00:00.000 --> 00:02.500\nBienvenidos al curso.\n"
 }
 ```

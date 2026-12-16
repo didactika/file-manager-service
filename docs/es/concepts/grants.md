@@ -59,48 +59,59 @@ Un permiso solo se crea para un archivo `available` y para una variante que el a
 |---|---|---|---|
 | Caducidad | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` (un día) | Al menos 60 segundos; lo que supere `READ_GRANT_MAX_SECONDS` se recorta a ese valor |
 | Usos | `max_uses` | Sin límite (`null`) | De 1 a 1,000,000 |
-| Revocación | `DELETE /v1/grants/{uuid}` con `grants:create` | | Surte efecto en el acto |
+| Revocación | `DELETE /v1/grants/{uuid}` con `grants:create`, por quien pueda ver el archivo | | Surte efecto en el acto; revocar de nuevo conserva la primera vez |
 
-El token son 256 bits aleatorios. El servicio solo guarda su SHA-256, así que la `url` se muestra una sola vez, en la respuesta que lo crea, y no se puede volver a leer. Un permiso no aparece en ningún listado; guarde su `uuid` para revocarlo.
+El token son 256 bits aleatorios. El servicio solo guarda su SHA-256, así que la `url` se muestra una sola vez, en la respuesta que lo crea, y no se puede volver a leer. Un permiso no aparece en ningún listado; guarde su `uuid` para leerlo con `GET /v1/grants/{uuid}` o revocarlo. Su `status` (`active`, `revoked`, `expired`, `exhausted`) y su `expires_at` los calcula el reloj de la base de datos, nunca el del host que responde.
 
 ### Qué hace un uso
 
 Un uso es un `GET` de la dirección. El servicio:
 
-1. cuenta el uso en una sola sentencia de base de datos que suma uno a `uses` solo si el permiso no está revocado, no ha caducado y le quedan usos, de modo que dos lectores que compiten por el último uso no pueden ganar ambos;
-2. escribe el uso en el registro de auditoría;
-3. cuando el módulo de la biblioteca tiene `signed_urls` y puede firmar la variante, responde `302 Found` con `Location` apuntando a una dirección que el proveedor ha firmado para `READ_URL_SECONDS` (cinco minutos por defecto);
-4. si no, lee el contenido del proveedor y lo transmite en la respuesta, con su tipo de medio y, cuando se conoce, su longitud.
+1. lee el permiso y su estado, y lo rechaza si ya no funciona;
+2. prepara la respuesta: si el proveedor puede firmar una dirección para esta biblioteca y esta variante, pide una que dure `READ_URL_SECONDS` (cinco minutos por defecto) y nunca más allá de la caducidad del permiso; si no, abre el contenido en el proveedor;
+3. solo entonces cuenta el uso, en una sola sentencia de base de datos que suma uno a `uses` solo si el permiso no está revocado, no ha caducado y le quedan usos, de modo que dos lectores que compiten por el último uso no pueden ganar ambos, y un proveedor que falla no gasta ningún uso;
+4. responde `302 Found` con `Location` apuntando a la dirección firmada, o transmite el contenido con su tipo de medio y, cuando se conoce, su longitud.
 
 ```text
-reader ──GET /v1/content/{token}──► api ──UPDATE uses+1 WHERE valid──► PostgreSQL
+reader ──GET /v1/content/{token}──► api ──read status──► PostgreSQL
                                      │
               signs ─────────────────┤──────────── cannot sign
                 │                                      │
-        302 Location: signed address           200, content streamed
+        sign an address                      open the content
                 │                                      │
-reader ──GET──► provider (ranges allowed)        provider ──► api ──► reader
+          UPDATE uses+1 WHERE valid ◄──────────────────┘
+                │                                      │
+        302 Location: signed address           200, content streamed
 ```
 
-Un lector que sigue la redirección lee del proveedor y le pide rangos, de modo que un reproductor de vídeo puede saltar a cualquier momento. La dirección firmada solo vive unos minutos: un reproductor que necesite el contenido durante más tiempo vuelve a pedir el permiso, lo que gasta otro uso. Fije `max_uses` teniéndolo en cuenta, o déjelo sin límite.
+Una redirección cuenta un uso, haga lo que haga el lector con ella. Un lector que la sigue lee del proveedor y le pide rangos, de modo que un reproductor de vídeo puede saltar a cualquier momento. La dirección firmada solo vive unos minutos: un reproductor que necesite el contenido durante más tiempo vuelve a pedir el permiso, lo que gasta otro uso. Fije `max_uses` teniéndolo en cuenta, o déjelo sin límite.
+
+Una transmisión también cuenta un uso. Se corta cuando el lector se va, cuando el permiso caduca y cuando se revoca, lo que se comprueba cada `GRANT_STREAM_CHECK_SECONDS` mientras fluye el contenido, y cuando no llega ningún byte del proveedor durante `PROVIDER_IDLE_TIMEOUT_MS`.
+
+Un proveedor nunca redirige a una dirección sin firma ni caducidad: una dirección así sobreviviría a la caducidad y a la revocación del permiso. Una biblioteca que no puede firmar se transmite en su lugar.
 
 | Módulo | Una lectura es |
 |---|---|
 | `s3`, `gcs`, `azure-blob` | Una redirección a un `GET` firmado del almacén |
-| `bunny-stream` | Una redirección a la red de distribución de `cdn_hostname`: firmada con `token_key` cuando la biblioteca la tiene, sin firmar en los demás casos |
+| `bunny-stream` | Una redirección a la red de distribución de `cdn_hostname`, firmada con `token_key`, cuando la biblioteca la tiene; en los demás casos, se transmite a través del servicio |
 | `bunny-storage` | Una redirección a una dirección firmada de la pull zone cuando están fijados `pull_zone_url` y `token_key`; en los demás casos, se transmite a través del servicio |
 | `local`, `webdav` | Se transmite a través del servicio |
 
+Las capacidades de una biblioteca (`GET /v1/libraries/{provider}/{external_id}`) solo indican `signed_urls` cuando esa biblioteca puede firmar.
+
 ### Cuándo deja de funcionar
 
-| Respuesta | `code` | Cuándo |
-|---|---|---|
-| `404` | `not_found` | Ningún permiso tiene este token, o el token no está bien formado |
-| `410` | `grant_revoked` | Se revocó |
-| `410` | `grant_expired` | Ha pasado `expires_at` |
-| `410` | `grant_exhausted` | Se usó `max_uses` veces |
+| Respuesta | `code` | `reason` | Cuándo |
+|---|---|---|---|
+| `404` | `grant_not_found` | | Ningún permiso tiene este token, o el token no está bien formado |
+| `410` | `grant_gone` | `revoked` | Se revocó |
+| `410` | `grant_gone` | `expired` | Ha pasado `expires_at` |
+| `410` | `grant_gone` | `exhausted` | Se usó `max_uses` veces |
+| `410` | `grant_gone` | `file_unavailable` | Su archivo ya no está disponible |
+| `502` | `provider_error` | | El proveedor rechazó la lectura de un modo que reintentar no cambia, como un 403 de una pull zone |
+| `503` | `provider_unavailable` | | El proveedor falló de un modo que puede pasar; `Retry-After` indica cuándo reintentar |
 
-Borrar el archivo borra sus permisos, y sus direcciones responden `404`.
+Borrar el archivo borra sus permisos, y sus direcciones responden `404`. Un proveedor que falla nunca se responde como un archivo que no existe.
 
 ## Lo que no hace un permiso
 

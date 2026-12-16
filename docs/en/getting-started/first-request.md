@@ -100,7 +100,8 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/loc
     "name": "lesson-01.mp4",
     "media_type": "video/mp4",
     "size_bytes": 734003200,
-    "status": "pending",
+    "status": "pending_upload",
+    "expires_at": "2026-12-13T08:58:00.000Z",
     "metadata": { "unit": "01" },
     "sha256": null,
     "local": { "path": "files/0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e/content" },
@@ -119,7 +120,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST $FM/v1/libraries/loc
 | Field | Meaning |
 |---|---|
 | `file.uuid` | The identifier of the file in every other call |
-| `file.status` | `pending`: the record exists, the content has not arrived |
+| `file.status` | `pending_upload`: the record exists, the content has not arrived; it is waited for until `expires_at` |
 | `upload` | The upload grant: send the content with one `PUT` to `url`, with the `headers` given, before `expires_at` (`UPLOAD_GRANT_SECONDS`, one hour by default) |
 
 Because the local module cannot sign an address, `url` points to the service itself. With S3, Google Cloud Storage or Azure it would be a signed address of the store, and with Bunny Stream a TUS address; see [Upload a file](page:guides/upload-a-file). With events on, `file-manager.file_created` is published now.
@@ -190,7 +191,7 @@ The `url` is shown only in this answer; the service keeps just the fingerprint o
 curl -o copy.mp4 "http://localhost:3000/v1/content/l2ObDTyviJdVwMfE7qxNF0KI1PiZWx91X7ZySamEJu8"
 ```
 
-The local module cannot sign an address, so the service streams the content itself, as `application/octet-stream`. With a provider that signs, the same address answers `302` and sends the reader to the provider; use `curl -L` to follow it. The fourth use answers `410` with the code `grant_exhausted`.
+The local module cannot sign an address, so the service streams the content itself, as `application/octet-stream`. With a provider that signs, the same address answers `302` and sends the reader to the provider; use `curl -L` to follow it. The fourth use answers `410` with the code `grant_gone` and `reason: exhausted`.
 
 ## What can go wrong
 

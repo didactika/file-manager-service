@@ -6,8 +6,58 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- File statuses: `pending` is renamed `pending_upload` (with `expires_at`), and `processing`,
+  `failed` (with `failure_reason`: `provider_processing_failed`, `upload_rejected`) and
+  `expired` are added. The list filter `status` takes the five values. `file_imported` carries
+  `pending_upload`, `processing`, `available` or `failed`. Readers of the files and of
+  `file_imported` must accept the new values.
+- Read grants: `410 grant_revoked`, `grant_expired` and `grant_exhausted` become
+  `410 grant_gone` with `reason` (`revoked`, `expired`, `exhausted`, `file_unavailable`);
+  an unknown token answers `404 grant_not_found`. A failing provider answers `502
+  provider_error` or `503 provider_unavailable` with `Retry-After`, never `404`.
+- A file deleted within `RETENTION_DELETED_RECORD_DAYS` answers `410 file_deleted`.
+- The default file list is read by cursor; `page` still reads by page.
+- The deletion guard of the synchronisations applies to every one, asked for or scheduled, and an
+  empty listing of a library with files removes nothing.
+- A deployed subscriber refuses to start with `EVENT_SIGNATURE_CHECK=off` unless
+  `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`. Before deploying, set up the signature check or the
+  override.
+- Orders act only with the scopes they need, on the libraries `ORDER_REQUESTER_LIBRARIES` gives
+  their requester (every library while it is empty, with a warning). Invalid orders that name their
+  request, requester and file are answered with `invalid_order`; an `issue_read_grant` for a file
+  still arriving waits instead of answering `file_not_available`, which now means failed or expired.
+- `UPLOAD_VERIFICATION_MAX_HOURS` and `RETENTION_DELETED_RECORD_DAYS` are read by the API too.
+
 ### Fixed
 
+- Read grants never redirect to an address without a signature and an expiry: Bunny libraries
+  without `token_key` are streamed, and `signed_urls` depends on the credentials of each library.
+  The use is counted once the answer is ready; streams are cut on disconnect, revocation and expiry.
+  Expiry is set and judged by the database clock; revoking again keeps the first revocation.
+- Synchronisations stamp every listed file with their task and remove a file not listed only once
+  the provider confirms it is gone (`LIBRARY_SYNC_MAX_CONFIRMATIONS`); counters count each page
+  once; two requests start one synchronisation; the scheduler finds due libraries by an index, once
+  a minute across replicas.
+- Answers to orders are never settled as facts nobody listens to; they are kept and retried, and
+  raise `notification_generated` (`order_answer_undeliverable`) after
+  `OUTBOX_ANSWER_ALERT_ATTEMPTS`. Whether an order was answered survives outbox retention.
+- Transfers of content abort after `PROVIDER_IDLE_TIMEOUT_MS` without a byte, and every job's
+  provider calls stop after `JOB_MAX_RUNTIME_MS`.
+- A file is announced available only with its renditions, read before the transaction; a failure
+  retries. Moves of status are conditional, so one fact is published. Provider failures are final.
+- Attachment writes hold the row of their file locked from the condition to the saved sheet; a
+  batch failing half way is undone at the provider.
+- A new file is written before the provider reserves it, and a failed creation is undone; cleanup
+  failures are logged. An upload through the service is claimed before streaming (`409
+  upload_in_progress`) and handed back when the transfer fails; a refused body is destroyed.
+- Batches keep the access of the requester and check its key again when they run
+  (`requester_revoked`, `scope_missing`).
+- Deletion marks follow one rule, `expires_at`, by the database clock.
+- Provider notices are rate limited per library and address (`WEBHOOK_RATE_LIMIT_PER_MINUTE`) and
+  refused ones are counted in `operations.notice_rejection` instead of audited one by one.
+- The `-auto` rule of Bunny captions lives in the Bunny module (`origin` of a listed attachment).
 - Worker: the result of a job is written only while its worker still holds the lease, in the
   same statement that checks it; a worker whose lease expired, or that handed its work back on
   shutdown, has its result and everything written with it discarded (`LeaseLostError`). Recovering
@@ -28,9 +78,28 @@ Every change that matters to whoever deploys or calls the service. The format fo
   now come before it, by known size and then by the height of their picture, which each provider
   tells (`height`, also in the renditions of the API); the choice never reads the names of the
   renditions. A transcription downloads a fraction of the bytes.
+- The captions of a Bunny video library that blocks direct access are read again, and so is
+  the content of a video when the service reads it itself. Its pull zone refuses whoever comes
+  without a `Referer`, and the service sent none. The read now names the pull zone itself as
+  where it comes from.
+- A fact nobody listens to no longer holds the outbox back. The broker returns such a message
+  and the publisher tried it again every five seconds, for ever and ahead of the messages never
+  sent, so with enough of them nothing else left the service. It now counts as published. An
+  order whose receiver has no queue yet still waits in the outbox and is sent again every
+  `OUTBOX_ORDER_RETRY_MS` (one minute).
 
 ### Added
 
+- `GET /v1/grants/{uuid}` with `status` (`active`, `revoked`, `expired`, `exhausted`).
+- Facts `file_failed` and `file_expired`; `library_synchronised.task.outcome`.
+- Tasks: `outcome` (`clean`, `partial`, `withheld`), `failure_reason` (`library_removed`,
+  `retries_exhausted`, `requester_revoked`, `scope_missing`), `started_at`, status `cancelled`.
+- Attachments: `content_state` (`unknown`, `known`), also in `attachment_read`.
+- Renditions kept per file for `RENDITIONS_CACHE_SECONDS`; open libraries kept per process for
+  `LIBRARY_CACHE_SECONDS`; trigram index for the name search; one transaction per chunk.
+- Migration `20261216100000_clear_statuses`: renames `pending`, adds the new values and columns,
+  `operations.order_answer`, `operations.notice_rejection`, `operations.scheduled_run` and the
+  `pg_trgm` extension in the schema `file_manager`. Nothing is dropped.
 - `POST /v1/files/{uuid}/grants` takes `rendition: audio`, as the order `issue_read_grant` did, so
   that a caller asks for the lightest rendition with audio without knowing the provider; the
   answer gives the key of the rendition read.
@@ -142,18 +211,6 @@ Every change that matters to whoever deploys or calls the service. The format fo
   was `operations.webservice_log`), with the columns `provider` and `operation` (they were
   one column, `webservice_name`, `<provider>.<operation>`) and the status type
   `ProviderCallStatus`. A migration renames them and keeps every row.
-
-### Fixed
-
-- The captions of a Bunny video library that blocks direct access are read again, and so is
-  the content of a video when the service reads it itself. Its pull zone refuses whoever comes
-  without a `Referer`, and the service sent none. The read now names the pull zone itself as
-  where it comes from.
-- A fact nobody listens to no longer holds the outbox back. The broker returns such a message
-  and the publisher tried it again every five seconds, for ever and ahead of the messages never
-  sent, so with enough of them nothing else left the service. It now counts as published. An
-  order whose receiver has no queue yet still waits in the outbox and is sent again every
-  `OUTBOX_ORDER_RETRY_MS` (one minute).
 
 ## [1.0.0] - 2026-12-12
 

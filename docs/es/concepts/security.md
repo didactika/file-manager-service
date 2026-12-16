@@ -80,6 +80,10 @@ Con `TRUST_PROXY=true`, la dirección del cliente se lee de `X-Forwarded-For`. F
 
 Toda llamada rechazada por falta de credencial o de ámbito se escribe en el registro de auditoría, con la ruta y la identidad.
 
+### Avisos de los proveedores
+
+La dirección que recibe los avisos de una biblioteca no tiene credencial: su firma se comprueba contra el cuerpo. Una dirección puede enviar `WEBHOOK_RATE_LIMIT_PER_MINUTE` avisos por minuto sobre una biblioteca, contados en cada proceso, y por encima se le responde `429` antes de comprobar la firma. Un aviso rechazado por su firma no se escribe uno a uno en el registro de auditoría, que alguien que tantea llenaría: se cuenta en `operations.notice_rejection`, por biblioteca, dirección y hora.
+
 ## Qué se comprueba en la entrada
 
 | Comprobación | Respuesta cuando falla |
@@ -159,6 +163,8 @@ En el archivo de Compose, solo la API publica un puerto en la máquina. En Kuber
 
 Todos los contenedores se ejecutan con un usuario que no es root, con un sistema de archivos raíz de solo lectura, sin capacidades de Linux, sin forma de obtener privilegios y, en Kubernetes, con el perfil seccomp predeterminado y sin token de cuenta de servicio.
 
+Una dirección de `source_url` se comprueba al crear el archivo y el proveedor la descarga después: el nombre se resuelve en la comprobación, así que un nombre cuya respuesta cambie entre medias (DNS rebinding) solo lo detiene la red del proveedor. Donde importe, liste en `SOURCE_URL_ALLOWED_HOSTS` los hosts de los que puede venir el contenido.
+
 ## Protección de los mensajes
 
 Los eventos y las órdenes viajan por el bus de mensajes. Quien pueda publicar en el exchange podría enviar una orden en nombre de otro servicio; quien pueda leer el tráfico o una cola podría leer la dirección de un permiso de lectura. Cuatro capas se ocupan de ello. Todas son opcionales y están desactivadas por defecto, y cada una se activa por separado, de modo que se pueden adoptar sistema a sistema.
@@ -187,6 +193,8 @@ El `subscriber` comprueba cada orden que toma:
 | `require` | Se rechaza | Se acepta | Se rechaza |
 
 `verify` está pensado para el periodo en que los solicitantes empiezan a firmar; cambie a `require` cuando todos lo hagan. Cuando se comprueba una firma y se sostiene, la orden actúa en nombre de la clave que la firmó.
+
+Un `subscriber` desplegado (`SERVICE_ENVIRONMENT` o `NODE_ENV` en `production`) no arranca mientras `EVENT_SIGNATURE_CHECK` sea `off`: cualquiera que pueda publicar en el exchange podría pedir permisos de cualquier archivo. Active la comprobación, o fije `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` para aceptar órdenes sin firmar a propósito. Cada orden actúa además solo con los ámbitos que necesita (`files:read` y `grants:create` para `issue_read_grant`, `files:read` y `attachments:write` para `store_attachment`, `files:read` para `read_attachment`) y solo alcanza las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante.
 
 ### Campos sellados
 

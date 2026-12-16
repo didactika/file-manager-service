@@ -132,6 +132,14 @@ channels:
     address: file-manager.file_available
     messages: { FileAvailable: {$ref: '#/components/messages/FileAvailable'} }
     bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileFailed:
+    address: file-manager.file_failed
+    messages: { FileFailed: {$ref: '#/components/messages/FileFailed'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
+  fileExpired:
+    address: file-manager.file_expired
+    messages: { FileExpired: {$ref: '#/components/messages/FileExpired'} }
+    bindings: { $ref: '#/components/channelBindings/Topic' }
   fileUpdated:
     address: file-manager.file_updated
     messages: { FileUpdated: {$ref: '#/components/messages/FileUpdated'} }
@@ -249,6 +257,22 @@ operations:
       Follows a signed notice of the provider, or the upload verification job when the
       provider sends none. The state is always read from the provider before publishing.
     messages: [{$ref: '#/channels/fileAvailable/messages/FileAvailable'}]
+  sendFileFailed:
+    action: send
+    channel: { $ref: '#/channels/fileFailed' }
+    summary: Published once when the provider refused the content of a file or gave up preparing it.
+    description: >-
+      The file is `failed` for good: nothing tries it again. `failure.reason_code` is
+      `provider_processing_failed` or `upload_rejected`.
+    messages: [{$ref: '#/channels/fileFailed/messages/FileFailed'}]
+  sendFileExpired:
+    action: send
+    channel: { $ref: '#/channels/fileExpired' }
+    summary: Published once when the content of an upload did not arrive before its `expires_at`.
+    description: >-
+      The file is `expired` and what the provider reserved for it was removed. Its row stays,
+      so that whoever created it can tell what happened.
+    messages: [{$ref: '#/channels/fileExpired/messages/FileExpired'}]
   sendFileUpdated:
     action: send
     channel: { $ref: '#/channels/fileUpdated' }
@@ -272,15 +296,16 @@ operations:
   sendLibrarySynchronised:
     action: send
     channel: { $ref: '#/channels/librarySynchronised' }
-    summary: Published when a synchronisation asked for through the API finishes.
+    summary: 'Published when a synchronisation finishes, asked for through the API or started by the scheduler.'
     description: >-
-      A synchronisation is a reconciliation on demand, never periodic. The facts of the
-      files that really differed are published on their own.
+      The facts of the files that really differed are published on their own.
+      `task.outcome` is `clean`, `partial` (some files not listed were left to confirm) or
+      `withheld` (the removals were held back as more likely a fault of the provider).
     messages: [{$ref: '#/channels/librarySynchronised/messages/LibrarySynchronised'}]
   sendNotificationGenerated:
     action: send
     channel: { $ref: '#/channels/notificationGenerated' }
-    summary: Operational alert when a queued job ends in FAILED.
+    summary: 'Operational alert: a queued job ended in FAILED, a synchronisation held back its removals, or an answer to an order cannot be delivered.'
     messages: [{$ref: '#/channels/notificationGenerated/messages/NotificationGenerated'}]
 components:
   channelBindings:
@@ -454,10 +479,14 @@ components:
       title: Read grant refused
       summary: 'Answer to issue_read_grant: no grant was issued, and why.'
       description: >-
-        `file_not_available` (the content has not arrived yet) is retryable: the requester may
-        send a new order later. The others are not: `file_not_found`, `no_audio` (no rendition
-        of the file has audio) and `rendition_not_found`. `retries_exhausted` (retryable) means the
-        order failed every attempt, for example because the provider did not answer.
+        An order for a file whose content has not arrived, or that its provider still
+        prepares, is not refused: it waits, and is answered once the grant is issued.
+        `file_not_available` means the file failed or expired and will not be available. The
+        others are not retryable either: `file_not_found` (also a file in a library the
+        requester is not given by `ORDER_REQUESTER_LIBRARIES`), `no_audio` (no rendition of the
+        file has audio), `rendition_not_found` and `invalid_order` (the order does not follow its
+        schema). `retries_exhausted` (retryable) means the order failed every attempt or waited
+        too long, for example because the provider did not answer.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
@@ -472,7 +501,7 @@ components:
               failure:
                 allOf:
                   - { $ref: '#/components/schemas/Failure' }
-                  - { type: object, properties: {reason_code: {enum: [file_not_found, file_not_available, no_audio, rendition_not_found, retries_exhausted]}} }
+                  - { type: object, properties: {reason_code: {enum: [file_not_found, file_not_available, no_audio, rendition_not_found, invalid_order, retries_exhausted]}} }
       examples:
         - name: noAudio
           payload:
@@ -489,7 +518,15 @@ components:
             request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
             requester: captioning
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
-            failure: { reason_code: file_not_available, message: The content of the file has not arrived yet., retryable: true }
+            failure: { reason_code: file_not_available, message: The file is failed; its content will not be available., retryable: false }
+        - name: invalidOrder
+          payload:
+            uuid: 6d8f0b2d-4f6a-4c8e-9a0b-2c4e6a8c0e2a
+            fired_at: '2026-12-11T09:05:01.000Z'
+            request: { uuid: a4e7a105-71e8-43a5-a683-46692e4926fd, reference: captioning-100001 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            failure: { reason_code: invalid_order, message: 'The order is not valid: rendition: Invalid input: expected string, received undefined', retryable: false }
     AttachmentRefused:
       name: attachment_refused
       title: Attachment refused
@@ -498,7 +535,9 @@ components:
         `manual_exists`: `replace` was `generated_only` and a person wrote the attachment
         there. `exists`: `replace` was `never` and there is one. `file_not_found`: the file
         does not exist. `invalid_attachment`: the attachment does not follow its schema, is
-        larger than 5 MiB or its library does not keep attachments. None of these is retryable.
+        larger than 5 MiB or its library does not keep attachments. `invalid_order`: the order
+        itself does not follow its schema (`attachment` then names what the order sent, empty
+        when it sent nothing). None of these is retryable.
         `retries_exhausted` (retryable): the order failed every attempt.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
@@ -520,7 +559,7 @@ components:
               failure:
                 allOf:
                   - { $ref: '#/components/schemas/Failure' }
-                  - { type: object, properties: {reason_code: {enum: [manual_exists, exists, file_not_found, invalid_attachment, retries_exhausted]}} }
+                  - { type: object, properties: {reason_code: {enum: [manual_exists, exists, file_not_found, invalid_attachment, invalid_order, retries_exhausted]}} }
       examples:
         - name: manualExists
           payload:
@@ -612,6 +651,7 @@ components:
               label: Español
               language: es
               origin: manual
+              content_state: known
               sha256: 5f2b8c1d9e4a7f3b6c0d2e8a1f4b7c9d3e6a0f2b5c8d1e4a7f0b3c6d9e2a5f8b
               media_type: text/vtt
               size_bytes: 60
@@ -625,7 +665,9 @@ components:
         has no attachment of that kind with that key or in that language, of the origin asked.
         `attachment_too_large`: the content is larger than 1 MiB, or the answer with it would
         take more than `EVENT_MAX_BYTES`. `attachment_not_text`: the content is not text in
-        UTF-8. `file_not_found`: the file does not exist. None of these is retryable.
+        UTF-8. `file_not_found`: the file does not exist. `invalid_order`: the order does not
+        follow its schema, and `attachment` is what it named, as far as it could be read. None
+        of these is retryable.
         `retries_exhausted` (retryable): the order failed every attempt, for example because
         the provider did not give the content.
       tags: [{$ref: '#/components/tags/event'}]
@@ -643,7 +685,7 @@ components:
               failure:
                 allOf:
                   - { $ref: '#/components/schemas/Failure' }
-                  - { type: object, properties: {reason_code: {enum: [attachment_not_found, attachment_too_large, attachment_not_text, file_not_found, retries_exhausted]}} }
+                  - { type: object, properties: {reason_code: {enum: [attachment_not_found, attachment_too_large, attachment_not_text, file_not_found, invalid_order, retries_exhausted]}} }
       examples:
         - name: notFound
           summary: Nobody wrote a caption in that language
@@ -823,7 +865,8 @@ components:
       description: >-
         One per file adopted. It carries the sheet of the file with its `status`, and, when the
         file is `available`, the same summary of renditions and attachments as `file_available`.
-        A file imported as `pending` publishes `file_available` later, when its content is ready.
+        A file imported as `pending_upload` or `processing` publishes `file_available` later,
+        when its content is ready, or `file_failed` or `file_expired`.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
@@ -838,11 +881,11 @@ components:
                   - type: object
                     required: [status]
                     properties:
-                      status: { type: string, enum: [pending, available], description: Whether the content can already be read. }
+                      status: { type: string, enum: [pending_upload, processing, available, failed], description: 'Where the file is: waiting for its content, being prepared by the provider, readable, or given up by the provider.' }
               renditions:
                 type: array
                 maxItems: 16
-                description: As the provider listed them; empty while the file is `pending`.
+                description: As the provider listed them; empty unless the file is `available`.
                 items: { $ref: '#/components/schemas/RenditionSummary' }
               attachments: { type: array, items: {$ref: '#/components/schemas/AttachmentReference'} }
       examples:
@@ -862,6 +905,62 @@ components:
             renditions:
               - { key: original, kind: original, has_audio: false, has_video: false, size_bytes: 482113 }
             attachments: []
+    FileFailed:
+      name: file_failed
+      title: File failed
+      summary: The provider refused the content of the file or gave up preparing it; the file will not become available.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, failure]
+            properties:
+              file: { $ref: '#/components/schemas/FileSheet' }
+              failure:
+                type: object
+                required: [reason_code, message]
+                properties:
+                  reason_code: { type: string, enum: [provider_processing_failed, upload_rejected] }
+                  message: { type: string, description: For people; never parsed. }
+      examples:
+        - name: encodingFailed
+          payload:
+            uuid: 2f4a6c8e-0b1d-4e3f-a5b7-c9d1e3f5a7b9
+            fired_at: '2026-12-11T09:20:00.000Z'
+            file:
+              uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
+              library: { provider: bunny-stream, external_id: '100001' }
+              folder: courses/2026
+              name: Lesson 01
+              media_type: video/mp4
+              size_bytes: 734003200
+              metadata: { unit: '01' }
+            failure: { reason_code: provider_processing_failed, message: The provider could not prepare the content. }
+    FileExpired:
+      name: file_expired
+      title: File expired
+      summary: The content of the file did not arrive before `expires_at`; the upload is closed.
+      tags: [{$ref: '#/components/tags/event'}]
+      traits: [{$ref: '#/components/messageTraits/Signed'}]
+      payload:
+        allOf:
+          - { $ref: '#/components/schemas/Envelope' }
+          - type: object
+            required: [file, expired_at]
+            properties:
+              file: { $ref: '#/components/schemas/FileReference' }
+              expired_at: { type: string, format: date-time, description: 'The `expires_at` the file had, by the database clock.' }
+      examples:
+        - name: neverUploaded
+          payload:
+            uuid: 8b0d2f4a-6c8e-4a1b-9d3f-5a7c9e1b3d5f
+            fired_at: '2026-12-13T09:00:05.000Z'
+            file:
+              uuid: 3f2e1d0c-9b8a-4c7d-8e6f-5a4b3c2d1e0f
+              library: { provider: bunny-stream, external_id: '100001' }
+            expired_at: '2026-12-13T08:58:00.000Z'
     FileUpdated:
       name: file_updated
       title: File updated
@@ -1032,9 +1131,10 @@ components:
               library: { $ref: '#/components/schemas/LibraryReference' }
               task:
                 type: object
-                required: [uuid]
+                required: [uuid, outcome]
                 properties:
                   uuid: { type: string, format: uuid, description: The task that did the synchronisation. }
+                  outcome: { type: string, enum: [clean, partial, withheld], description: 'Whether it removed everything the provider no longer has (`clean`), only part of it (`partial`), or held the removals back (`withheld`).' }
               counts:
                 type: object
                 required: [created, updated, deleted]
@@ -1045,12 +1145,19 @@ components:
             uuid: 75eabd12-3279-43ee-86c8-91d2220be298
             fired_at: '2026-12-11T08:30:12.000Z'
             library: { provider: bunny-stream, external_id: '100001' }
-            task: { uuid: 84655405-73b4-40cc-8774-c8105ffd94ce }
+            task: { uuid: 84655405-73b4-40cc-8774-c8105ffd94ce, outcome: clean }
             counts: { created: 12, updated: 3, deleted: 1 }
     NotificationGenerated:
       name: notification_generated
       title: Notification generated
-      summary: A queued job of file manager ended in FAILED.
+      summary: 'An operator has to look: a job failed, a synchronisation held its removals back, or an answer to an order cannot be delivered.'
+      description: >-
+        `file_manager_job_failed`: a queued job ended in FAILED. `library_sync_deletions_withheld`
+        (version 2): a synchronisation did not remove the files the provider no longer lists,
+        because the listing was empty, too many would go or more were left than it may
+        confirm; `reason` says which. `order_answer_undeliverable`: the broker returned an
+        answer to an order `OUTBOX_ANSWER_ALERT_ATTEMPTS` times, because no queue takes it; the
+        answer stays and is tried again.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
@@ -1062,21 +1169,53 @@ components:
               notification:
                 allOf:
                   - { $ref: '#/components/schemas/Notification' }
-                  - type: object
-                    properties:
-                      kind: { const: file_manager_job_failed }
-                      severity: { const: error }
-                      details_version: { const: 1 }
-                      details:
-                        type: object
-                        required: [job_type, reason_code, attempts]
-                        additionalProperties: false
+                  - oneOf:
+                      - type: object
                         properties:
-                          job_type: { type: string, description: 'The type of the job, as `GET /v1/operations/queue` names it.' }
-                          file_uuid: { type: string, format: uuid, description: The file of the job, when it is about one. }
-                          task_uuid: { type: string, format: uuid, description: 'The task of the job, when it belongs to one; the task ends as `failed`.' }
-                          reason_code: { type: string, enum: [retries_exhausted] }
-                          attempts: { type: integer, description: Attempts spent. }
+                          kind: { const: file_manager_job_failed }
+                          severity: { const: error }
+                          details_version: { const: 1 }
+                          details:
+                            type: object
+                            required: [job_type, reason_code, attempts]
+                            additionalProperties: false
+                            properties:
+                              job_type: { type: string, description: 'The type of the job, as `GET /v1/operations/queue` names it.' }
+                              file_uuid: { type: string, format: uuid, description: The file of the job, when it is about one. }
+                              task_uuid: { type: string, format: uuid, description: 'The task of the job, when it belongs to one; the task ends as `failed`.' }
+                              reason_code: { type: string, enum: [retries_exhausted] }
+                              attempts: { type: integer, description: Attempts spent. }
+                      - type: object
+                        properties:
+                          kind: { const: library_sync_deletions_withheld }
+                          severity: { const: warning }
+                          details_version: { const: 2 }
+                          details:
+                            type: object
+                            required: [library, task_uuid, files_not_listed, reason, files, max_delete_percent, max_confirmations]
+                            additionalProperties: false
+                            properties:
+                              library: { $ref: '#/components/schemas/LibraryReference' }
+                              task_uuid: { type: string, format: uuid }
+                              files_not_listed: { type: integer, description: Files whose removal was held back. }
+                              reason: { type: string, enum: [empty_listing, over_percent, confirmations_exhausted] }
+                              files: { type: integer, description: Files of the library whose content had arrived. }
+                              max_delete_percent: { type: integer }
+                              max_confirmations: { type: integer }
+                      - type: object
+                        properties:
+                          kind: { const: order_answer_undeliverable }
+                          severity: { const: error }
+                          details_version: { const: 1 }
+                          details:
+                            type: object
+                            required: [answer_uuid, answer_type, attempts, error]
+                            additionalProperties: false
+                            properties:
+                              answer_uuid: { type: string, format: uuid }
+                              answer_type: { type: [string, 'null'], description: 'The routing key of the answer, such as `file-manager.read_grant_issued`.' }
+                              attempts: { type: integer }
+                              error: { type: string, description: What the broker said last. }
       examples:
         - name: jobFailed
           payload:
@@ -1091,6 +1230,35 @@ components:
                 file_uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e
                 reason_code: retries_exhausted
                 attempts: 10
+        - name: deletionsWithheld
+          payload:
+            uuid: 0c2e4a6c-8e0a-4c2e-8a4c-6e8a0c2e4a6c
+            fired_at: '2026-12-11T09:30:01.000Z'
+            notification:
+              kind: library_sync_deletions_withheld
+              severity: warning
+              details_version: 2
+              details:
+                library: { provider: bunny-stream, external_id: '100001' }
+                task_uuid: 2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f
+                files_not_listed: 1016
+                reason: empty_listing
+                files: 1016
+                max_delete_percent: 20
+                max_confirmations: 1000
+        - name: answerUndeliverable
+          payload:
+            uuid: 1d3f5b7d-9f1b-5d3f-9b5d-7f9b1d3f5b7d
+            fired_at: '2026-12-11T10:00:00.000Z'
+            notification:
+              kind: order_answer_undeliverable
+              severity: error
+              details_version: 1
+              details:
+                answer_uuid: 64bf4a00-6599-40cf-88e0-245680ec9fe8
+                answer_type: file-manager.read_grant_issued
+                attempts: 10
+                error: 'Message 64bf4a00-6599-40cf-88e0-245680ec9fe8 was returned as unroutable'
         - name: taskFailed
           payload:
             uuid: 5b2e8c1d-4f6a-4e3b-9c7d-8a1f2e3d4c5b
@@ -1158,7 +1326,7 @@ components:
         origin: { type: string, enum: [manual, generated], description: 'When given, only an attachment of this origin matches.' }
     AttachmentSheet:
       type: object
-      required: [kind, key, label, language, origin, sha256, media_type, size_bytes]
+      required: [kind, key, label, language, origin, content_state, sha256, media_type, size_bytes]
       description: The sheet of an attachment, as the API answers it.
       properties:
         kind: { type: string, description: 'Class of the attachment, for example `caption` or `thumbnail`.' }
@@ -1166,7 +1334,8 @@ components:
         label: { type: [string, 'null'], description: What people call it. }
         language: { type: [string, 'null'], description: 'One BCP 47 tag, or `mul` when the attachment mixes several languages. Null when it has none.' }
         origin: { type: string, enum: [manual, generated], description: 'Who produced it: a person or an automatic process.' }
-        sha256: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: 'Fingerprint of the content. Null for an attachment adopted from the provider whose content the service never wrote.' }
+        content_state: { type: string, enum: [unknown, known], description: 'Whether the service knows the content. Reading it for `attachment_read` makes it known.' }
+        sha256: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$', description: 'Fingerprint of the content. Null while `content_state` is `unknown`.' }
         media_type: { type: string, description: 'Media type of the content, for example `text/vtt`.' }
         size_bytes: { type: integer, description: Size of the content the service keeps on its sheet. }
     Failure:

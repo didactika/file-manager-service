@@ -173,7 +173,8 @@ When no grant can be issued:
 | `reason_code` | Retryable | Meaning |
 |---|---|---|
 | `file_not_found` | No | No such file |
-| `file_not_available` | Yes | The content has not arrived; send a new order later, or after `file_available` |
+| `file_not_available` | No | The file failed or expired. An order for a file whose content has not arrived, or that its provider prepares, is not refused: it waits, every `ORDER_PENDING_RETRY_MS`, and is answered once the grant is issued |
+| `invalid_order` | No | The order does not follow its schema |
 | `no_audio` | No | No rendition of the file has audio |
 | `rendition_not_found` | No | The file has no rendition with that key |
 | `retries_exhausted` | Yes | The order failed every attempt, for example because the provider did not answer |
@@ -252,7 +253,7 @@ When it is not:
 |---|---|
 | The order is valid | The subscriber stores it through the inbox and queues one job for it; the worker runs it and publishes the answer in the same transaction as the work |
 | The same message is delivered twice | The inbox recognises its `message_id`, and the job and the answer are named after the `uuid` of the order: it is run and answered once |
-| The message does not follow its schema | It is acknowledged and logged as `Ignored the order <type> <id>: <problem>`, never retried and never answered |
+| The message does not follow its schema | It is acknowledged, never retried, and answered at once with its refusal and `invalid_order` when it names `uuid`, `request.uuid`, `requester` and `file.uuid`; otherwise it is only logged as `Ignored the order <type> <id>: <problem>` |
 | A `store_attachment` whose only fault is its `attachment` | It is answered at once with `attachment_refused` and `invalid_attachment`, so you learn why |
 | Its signature or a sealed field does not pass the checks | It is acknowledged and logged as rejected, never retried, and nothing answers it |
 | It cannot be stored, for example because the database does not answer | It goes to `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` by default) and comes back after `ORDER_RETRY_DELAY_MS` (10 seconds). After `ORDER_MAX_ATTEMPTS` (5) it goes to `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default) |
@@ -260,7 +261,9 @@ When it is not:
 
 The subscriber reads from `ORDER_QUEUE` (`file-manager.orders` by default), bound to the exchange with one exact routing key per order, taking up to `ORDER_PREFETCH` messages at once (16). Messages of any other type on that queue are ignored. The jobs of orders go before the other background work of the worker.
 
-An order acts in the name of `order:<requester>`, or of the key that signed it when signatures are checked, with `files:read`, `grants:create` and `attachments:write` on every library. It is written to the audit log like a call to the API.
+An order acts in the name of `order:<requester>`, or of the key that signed it when signatures are checked, with only the scopes it needs (`files:read`, plus `grants:create` for `issue_read_grant` or `attachments:write` for `store_attachment`), on the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester; without that variable, on every library. It is written to the audit log like a call to the API. A deployed subscriber does not start with `EVENT_SIGNATURE_CHECK=off` unless `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
+
+The answer is kept in the outbox, marked as an answer, until a queue of the requester takes it: it is never settled as a fact nobody listens to. After `OUTBOX_ANSWER_ALERT_ATTEMPTS` returns of the broker, `notification_generated` (`order_answer_undeliverable`) says so.
 
 ## Ordering and repetition
 

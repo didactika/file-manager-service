@@ -54,6 +54,8 @@ The migration image composes the same address and, when a `.env` file exists in 
 | `APP_PORT` | `3000` | `api` | 1 to 65535 | Port the API listens on. The health check of the image calls this port |
 | `CORS_ORIGINS` | Empty | `api` | Origins separated by commas | Web origins whose pages may call the API from a browser. Empty keeps that access off |
 | `RATE_LIMIT_PER_MINUTE` | `600` | `api` | Whole number, at least 1 | Requests a minute allowed on a route to one identity, or to one address for the routes without a credential. Above it the API answers `429 rate_limited` |
+| `WEBHOOK_RATE_LIMIT_PER_MINUTE` | `60` | `api` | Whole number, at least 1 | Notices a minute one address may send about one library, counted by each process; above it the notice answers `429` before its signature is checked |
+| `GRANT_STREAM_CHECK_SECONDS` | `30` | `api` | 1 to 3600 | How often a content streamed under a read grant checks the grant again; a revoked grant cuts the stream at the next check |
 | `BODY_LIMIT_BYTES` | `16777216` | `api` | Whole number, at least 1024 | Largest JSON body, 16 MiB by default. It bounds attachments sent in JSON; content uploaded through the service has its own limit, `PROXY_UPLOAD_MAX_BYTES` |
 | `TRUST_PROXY` | `false` | `api` | `true`, `false` | Read the address of the client from `X-Forwarded-For`. Set it to `true` only when the API is behind a proxy you control; otherwise callers could forge their address. The Kubernetes example sets `true` |
 | `EXTENSION_MODULES` | Empty | `api` | Names separated by commas | Extension modules to load from `src/modules/extensions/<name>/`. The service ships none; a name that is not in the image stops the API at start |
@@ -88,7 +90,8 @@ The worker validates this group too, so `PUBLIC_BASE_URL` is required in it; it 
 |---|---|---|---|---|
 | `PROVIDERS` | `local,s3,gcs,azure-blob,webdav,bunny-stream,bunny-storage` | `api`, `worker` | Module names separated by commas, at least one | The provider modules turned on. A library of a module left out answers `422 provider_not_available`. Turn on only what you use |
 | `PROVIDER_MAX_CONCURRENCY` | `8` | `api`, `worker` | 1 to 256 | Calls at once to one provider module, in each process. Lower it when a provider answers `429` |
-| `PROVIDER_TIMEOUT_MS` | `30000` | `api`, `worker` | Whole number, at least 100 | Longest HTTP call of the WebDAV and Bunny modules, in milliseconds; transfers of content have no limit |
+| `PROVIDER_TIMEOUT_MS` | `30000` | `api`, `worker` | Whole number, at least 100 | Longest HTTP call of the WebDAV and Bunny modules about something (a state, a listing), in milliseconds |
+| `PROVIDER_IDLE_TIMEOUT_MS` | `120000` | `api`, `worker` | Whole number, at least 1000 | A transfer of content of the WebDAV and Bunny modules, which may rightly last hours, is aborted when no byte moves either way for this long, while it sends and while its answer is read |
 | `PROVIDER_MAX_ATTEMPTS` | `4` | `api`, `worker` | 1 to 20 | Attempts in all for a call that fails with a passing error. Writes of content are tried once |
 | `LOCAL_STORAGE_ROOT` | `./data` | `api`, `worker` | A path | The directory of the libraries of the local module. The default is relative to the working directory, which is on the read-only file system of the image: the Compose file and the Kubernetes base set `/data`. The API and the worker must see the same directory |
 | `UPLOAD_GRANT_SECONDS` | `3600` | `api` | 60 to 604800 | Life of an upload grant, in seconds |
@@ -96,7 +99,11 @@ The worker validates this group too, so `PUBLIC_BASE_URL` is required in it; it 
 | `READ_URL_SECONDS` | `300` | `api` | 30 to 604800 | Life of the signed address of the provider a read grant redirects to |
 | `PROXY_UPLOAD_MAX_BYTES` | `5368709120` | `api` | Whole number, at least 1024 | Largest content uploaded through the service, 5 GiB by default; also checked against `size_bytes` when a file is created in a library without direct uploads |
 | `SOURCE_URL_ALLOWED_HOSTS` | Empty: any public host | `api` | Host names separated by commas | The only hosts `source_url` may name. Empty allows any host that resolves to public addresses |
-| `ALLOW_PRIVATE_NETWORKS` | `false` | `api` | `true`, `false` | `true` lets `source_url` be plain HTTP and reach private, loopback and reserved addresses. Meant for tests; leave it `false` |
+| `ALLOW_PRIVATE_NETWORKS` | `false` | `api` | `true`, `false` | `true` lets `source_url` be plain HTTP and reach private, loopback and reserved addresses. Meant for tests; leave it `false`. The name is resolved when the address is checked and fetched later by the provider: a name whose answer changes in between is only stopped by the network of the provider; list the hosts in `SOURCE_URL_ALLOWED_HOSTS` where it matters |
+| `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `api`, `worker` | Whole number, at least 1 | How long the content of a new file is waited for (`expires_at`, by the database clock); past it the file becomes `expired`, what the provider reserved is removed and `file_expired` is published |
+| `RETENTION_DELETED_RECORD_DAYS` | `30` | `api`, `worker` | Days, at least 1 | How long the mark of a deleted file lasts, by the database clock (`expires_at` of the mark). While it lasts, a notice or a synchronisation does not bring the file back and the file answers `410`; then it no longer counts and retention sweeps it |
+| `RENDITIONS_CACHE_SECONDS` | `300` | `api`, `worker` | 0 to 604800 | How long the renditions a provider told for a file are trusted before they are asked again; lists of files never ask for those still fresh |
+| `LIBRARY_CACHE_SECONDS` | `30` | `api`, `worker` | 0 to 3600 | How long a process keeps a library open, with its credentials decrypted, keyed by the last change of the library or its credentials; `0` opens it on every call |
 
 The worker validates every variable of this group but uses only those its jobs need.
 
@@ -149,6 +156,7 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 | `ORDER_PREFETCH` | `16` | `subscriber` | 1 to 1000 | Orders held at once |
 | `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | 1 to 100 | Deliveries of an order that could not be stored before it goes to `ORDER_DEAD_LETTER_QUEUE` |
 | `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Whole number, at least 100 | How long an order that could not be stored waits in `ORDER_RETRY_QUEUE` |
+| `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED` | `false` | `subscriber` | `true`, `false` | A deployed subscriber (`SERVICE_ENVIRONMENT` or `NODE_ENV` `production`) refuses to start while `EVENT_SIGNATURE_CHECK` is `off`: anybody who can publish to the exchange could order grants. `true` starts it anyway, as a decision written where it is deployed |
 
 ## Worker
 
@@ -159,17 +167,21 @@ The `api`, the `worker` and the `subscriber` all validate these six variables an
 | `WORKER_POLL_MIN_MS` | `500` | `worker` | Whole number, at least 50 | First wait, in milliseconds, after the queue is found empty |
 | `WORKER_POLL_MAX_MS` | `5000` | `worker` | Whole number, at least 100 | Longest wait between looks when the queue stays empty. Also sets the lease of a job: ten times this value, and at least five minutes |
 | `UPLOAD_VERIFICATION_INTERVAL_MS` | `5000` | `api`, `worker` | Whole number, at least 500 | How often the worker looks for the content of a new file during its first two minutes. It then looks every 3 intervals until a quarter of an hour, every 12 until an hour and every 60 after that |
-| `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `worker` | Whole number, at least 1 | How long the worker keeps checking for the content of a new file before it gives up; the file stays `pending` |
 | `LIBRARY_SYNC_INTERVAL_MINUTES` | `0` | `worker` | 0 to 10080 | Minutes between the synchronisations the worker starts on its own of every library whose provider lists its files; `0` turns them off |
-| `LIBRARY_SYNC_MAX_DELETE_PERCENT` | `20` | `worker` | 0 to 100 | A scheduled synchronisation that would remove more than this share of the `available` files of a library removes none and raises `notification_generated`; one asked for through the API is not held back |
+| `LIBRARY_SYNC_MAX_DELETE_PERCENT` | `20` | `worker` | 0 to 100 | A synchronisation, scheduled or asked for, that would remove more than this share of the files of a library removes none and raises `notification_generated`; so does one that finds a library with files listed empty |
+| `LIBRARY_SYNC_MAX_CONFIRMATIONS` | `1000` | `worker` | 0 to 1000000 | A file a synchronisation did not list is removed only once its provider says it does not have it, one call per file; past this many calls the rest is held back and the task ends `partial` |
+| `JOB_MAX_RUNTIME_MS` | `900000` | `worker` | Whole number, at least 1000 | Deadline of the provider calls of one job: a call still going when it passes is aborted and the job is tried again |
+| `ORDER_REQUESTER_LIBRARIES` | Empty | `worker` | `<requester>=<library>\|<library>,<requester>=*` | Which libraries the orders of each requester reach, a library being `<provider>` or `<provider>/<external id>`; a requester not listed reaches none and its orders are refused as `file_not_found`. Empty keeps every order reaching every library, and the worker says so once |
+| `ORDER_PENDING_RETRY_MS` | `30000` | `worker` | Whole number, at least 100 | How often an order for a grant of a file whose content has not arrived, or that its provider prepares, looks again; it is answered when the grant is issued or the file fails or expires |
+| `OUTBOX_ANSWER_ALERT_ATTEMPTS` | `10` | `worker` | 1 to 1000 | After this many returns of the broker, an answer to an order nobody takes raises `notification_generated` (`order_answer_undeliverable`); the answer stays and is tried again |
+| `AUTH_KEYS_FILE`, `AUTH_KEYS_RELOAD_SECONDS` | None, `30` | `api`, `worker` | As in [Access](#access) | The worker reads the keys file too, to check again when a batch runs the key that asked for it: a key removed, disabled or expired fails the task (`requester_revoked`), a scope removed fails it (`scope_missing`). Without it, a batch runs with the access it had when it was asked for |
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Whole number, at least 1000 | How often the worker queues the deletion of old records |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Days, at least 1 | Jobs completed, canceled or skipped, from their last change |
-| `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Days, at least 1 | Jobs failed, from their last change |
+| `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Days, at least 1 | Jobs failed, from their last change, and the answers kept for orders in `operations.order_answer`, which outlive the messages of the outbox and the inbox |
 | `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Days, at least 1 | Rows of `operations.provider_call` |
-| `RETENTION_AUDIT_DAYS` | `365` | `worker` | Days, at least 1 | Lines of `operations.audit_log` |
+| `RETENTION_AUDIT_DAYS` | `365` | `worker` | Days, at least 1 | Lines of `operations.audit_log`, and the counts of refused notices in `operations.notice_rejection` |
 | `RETENTION_MESSAGE_DAYS` | `7` | `worker` | Days, at least 1 | Events already published, from when they were written, and orders of the inbox already handled, from when they were received |
 | `RETENTION_METRIC_DAYS` | `30` | `worker` | Days, at least 1 | Metrics of the messaging library |
-| `RETENTION_DELETED_RECORD_DAYS` | `30` | `worker` | Days, at least 1 | Marks of deleted files, from the deletion. While a mark exists, the file is not brought back by a notice or a synchronisation |
 | `RETENTION_TASK_DAYS` | `30` | `worker` | Days, at least 1 | Tasks, from their end |
 | `RETENTION_GRANT_DAYS` | `7` | `worker` | Days, at least 1 | Read grants, from their revocation or expiry |
 

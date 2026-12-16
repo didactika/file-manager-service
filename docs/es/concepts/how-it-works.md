@@ -22,11 +22,12 @@ other system ──(7) GET /v1/content/{token} ──► api ──302──► 
 
 Un cliente con `files:write` envía `POST /v1/libraries/{provider}/{external_id}/files` con el nombre y el tipo de medio del archivo y, opcionalmente, su tamaño, carpeta y metadatos. La `api`:
 
-1. abre la biblioteca: lee su fila, elige su módulo de proveedor y descifra sus credenciales, solo para esta llamada;
-2. pide al proveedor que *reserve* el archivo: un almacén de objetos calcula la clave `files/<uuid>/content` bajo el prefijo de la biblioteca; Bunny Stream crea un vídeo vacío;
-3. prepara el permiso de subida: una dirección firmada del proveedor cuando el módulo tiene `direct_upload`, o una dirección del servicio, `PUT /v1/uploads/{token}`, cuando no la tiene;
-4. en una sola transacción de base de datos, crea la carpeta si es nueva, escribe el archivo como `pending`, escribe la subida pendiente, elimina cualquier marca de borrado antigua de la misma referencia del proveedor, pone en cola un trabajo `UPLOAD_VERIFICATION` que vence en `UPLOAD_VERIFICATION_INTERVAL_MS` (5 segundos) y escribe `file_created` en la bandeja de salida;
-5. responde `201` con el archivo y el permiso de subida.
+1. abre la biblioteca: lee su fila, elige su módulo de proveedor y descifra sus credenciales, que el proceso conserva `LIBRARY_CACHE_SECONDS` mientras la biblioteca no cambie;
+2. en una sola transacción de base de datos, crea la carpeta si es nueva, escribe el archivo como `pending_upload` con su `expires_at`, bajo un marcador de dónde lo guardará el proveedor, y pone en cola un trabajo `UPLOAD_VERIFICATION` que vence en `UPLOAD_VERIFICATION_INTERVAL_MS` (5 segundos), que también elimina la fila si nada la termina;
+3. pide al proveedor que *reserve* el archivo: un almacén de objetos calcula la clave `files/<uuid>/content` bajo el prefijo de la biblioteca; Bunny Stream crea un vídeo vacío;
+4. prepara el permiso de subida: una dirección firmada del proveedor cuando el módulo tiene `direct_upload`, o una dirección del servicio, `PUT /v1/uploads/{token}`, cuando no la tiene;
+5. en una sola transacción de base de datos, escribe dónde guarda el proveedor el archivo, escribe la subida pendiente, elimina cualquier marca de borrado antigua de la misma referencia del proveedor y escribe `file_created` en la bandeja de salida; si el proveedor falló, elimina en su lugar lo que reservó y la fila;
+6. responde `201` con el archivo y el permiso de subida.
 
 Si en su lugar se indica `source_url`, se pide al proveedor que descargue por sí mismo el contenido desde esa dirección, y la respuesta no lleva permiso de subida. Solo Bunny Stream puede hacerlo.
 
@@ -44,7 +45,7 @@ El cliente envía el contenido como indica el permiso, antes de que caduque:
 
 Cuando el contenido está en el proveedor y completo, el archivo pasa a `available`. Quien se entera, la `api` tras una subida a través del servicio o el `worker` tras un aviso o una comprobación, lee del proveedor el estado del archivo, escribe el nuevo estado y escribe `file_available` en la bandeja de salida en una sola transacción. El evento lleva la ficha del archivo, un resumen de sus variantes y sus adjuntos. Un aviso del proveedor es solo un indicio: el estado siempre se lee del proveedor antes de publicar nada.
 
-El trabajo `UPLOAD_VERIFICATION` comprueba el proveedor con esperas aleatorias que crecen desde un máximo de 2 segundos hasta un máximo de 15 minutos. Se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 horas): el archivo se queda entonces en `pending`. Bunny Stream codifica cada vídeo; un vídeo que no consigue codificar hace que el trabajo se reintente y, tras `WORKER_MAX_ATTEMPTS`, el trabajo termina en `FAILED` y se publica `notification_generated`, mientras el archivo se queda en `pending`.
+El trabajo `UPLOAD_VERIFICATION` comprueba el proveedor con esperas aleatorias que crecen desde un máximo de 2 segundos hasta un máximo de 15 minutos. Cuando el contenido ha llegado y el proveedor todavía lo prepara, el archivo pasa a `processing`. Cuando pasa `expires_at` (`UPLOAD_VERIFICATION_MAX_HOURS`, 48 horas) sin el contenido, el trabajo elimina lo que el proveedor reservó, el archivo pasa a `expired` y se publica `file_expired`. Bunny Stream codifica cada vídeo; un vídeo que no consigue codificar deja el archivo en `failed`, publica `file_failed`, y nada vuelve a intentarlo.
 
 ### 4. Lectura
 
@@ -65,10 +66,13 @@ Un cliente con `grants:create` pide un permiso de lectura del archivo, o un serv
 
 | Estado | Significado |
 |---|---|
-| `pending` | El registro existe; el contenido no ha llegado al proveedor, o el proveedor no ha terminado de procesarlo |
+| `pending_upload` | El registro existe; el contenido no ha llegado al proveedor; se espera hasta `expires_at` |
+| `processing` | El contenido ha llegado y el proveedor lo está preparando |
 | `available` | El contenido está en el proveedor y se puede leer |
+| `failed` | El proveedor rechazó el contenido o desistió de prepararlo; `failure_reason` indica cuál |
+| `expired` | El contenido no llegó antes de `expires_at` |
 
-Un archivo no tiene un estado «borrado»: un archivo borrado no tiene registro, solo su marca. Un archivo `pending` cuyo contenido nunca llega se queda en `pending`; no se borra por sí solo.
+Un archivo no tiene un estado «borrado»: un archivo borrado no tiene registro, solo su marca. Un archivo `pending_upload` cuyo contenido nunca llega pasa a `expired`; su registro se queda, para que quien lo creó pueda saber qué ocurrió.
 
 ## Los procesos y lo que hacen
 
@@ -114,9 +118,10 @@ Cada evento se escribe en la bandeja de salida en la misma transacción que su c
 
 | Qué falla | Qué ocurre |
 |---|---|
-| Una llamada a un proveedor falla con un error pasajero (tiempo de espera agotado, conexión rechazada, `408`, `425`, `429`, `5xx`) | La llamada se repite hasta `PROVIDER_MAX_ATTEMPTS` veces (4) con esperas crecientes; una escritura de contenido nunca se repite. Si fallan todos los intentos, la API responde `502 provider_error` y un trabajo gasta un intento |
+| Una llamada a un proveedor falla con un error pasajero (tiempo de espera agotado, conexión rechazada, `408`, `425`, `429`, `5xx`) | La llamada se repite hasta `PROVIDER_MAX_ATTEMPTS` veces (4) con esperas crecientes; una escritura de contenido nunca se repite. Si fallan todos los intentos, la API responde `503 provider_unavailable` con `Retry-After` y un trabajo gasta un intento |
 | Un proveedor rechaza una llamada de forma definitiva (otro `4xx`) | La API responde `502 provider_error` de inmediato; un trabajo gasta un intento |
-| El contenido nunca llega | El archivo se queda en `pending`; su comprobación se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` |
+| El contenido nunca llega | El archivo pasa a `expired` tras `UPLOAD_VERIFICATION_MAX_HOURS`, y se publica `file_expired` |
+| Una transferencia de contenido se atasca | Se aborta tras `PROVIDER_IDLE_TIMEOUT_MS` sin ningún byte; las llamadas a los proveedores de un trabajo se detienen tras `JOB_MAX_RUNTIME_MS` |
 | Un aviso del proveedor es falso o está repetido | Uno falso responde `401 invalid_signature` y queda auditado; uno repetido encuentra su trabajo ya en cola y no añade nada. En ambos casos, el estado se lee del proveedor antes de publicar nada |
 | Un trabajo agota sus intentos | Termina en `FAILED`, se publica `notification_generated` en la misma transacción, su tarea se cierra como `failed` y una orden recibe su respuesta con `retries_exhausted` |
 | Un `worker` muere | Sus trabajos quedan reservados hasta que caduca su reserva, cinco minutos después de la última renovación; entonces los toma otro `worker`, y la ejecución perdida cuenta como intento, así que un trabajo que tumba una y otra vez a su `worker` falla al llegar a `WORKER_MAX_ATTEMPTS`. Un resultado tardío del `worker` muerto se descarta: solo puede escribirlo quien tiene la reserva |

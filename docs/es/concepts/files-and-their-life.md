@@ -16,13 +16,15 @@ Un *archivo* es el registro que guarda el servicio de un contenido en un proveed
 | `name` | Su nombre para las personas, como máximo 1024 caracteres |
 | `media_type` | El tipo de medio del contenido, como `video/mp4` |
 | `size_bytes` | El tamaño, tal como se indicó al crearlo y después tal como lo comunica el proveedor; `null` mientras se desconoce |
-| `status` | `pending` o `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` o `expired`; véase [Estados](#estados) |
+| `failure_reason` | Solo mientras está `failed`: `provider_processing_failed` o `upload_rejected` |
+| `expires_at` | Solo mientras está `pending_upload`: hasta cuándo se espera el contenido |
 | `metadata` | Hasta 64 pares de una clave y un valor de texto, 4 KiB en total. Las claves usan letras, dígitos, `_`, `.`, `:` y `-`, hasta 128 caracteres; los valores, hasta 1024 |
 | `sha256` | La huella del contenido, cuando el proveedor la da (Bunny Storage); `null` en los demás casos |
 | `media` | Solo en audio y vídeo, cuando el proveedor ha dicho algo de él: `duration_seconds` (Bunny Stream). Ausente en los demás casos |
 | El bloque del proveedor | Lo que es propio del proveedor, bajo el nombre del proveedor: dónde está el archivo allí (`bunny_stream.video_id`, `s3.key`, `gcs.object`, `azure_blob.blob`, `path` en los demás) y lo que el módulo quiera mostrar además, como el estado y las resoluciones de Bunny. Un cliente puede ignorarlo |
 | `created_at`, `updated_at` | Cuándo se creó y cuándo cambió por última vez |
-| `renditions` | Solo con `include=renditions`: las versiones que ofrece el proveedor, leídas del proveedor en ese momento |
+| `renditions` | Solo con `include=renditions`, y solo para un archivo `available`: las versiones que ofrece el proveedor, tal como las indicó por última vez; se vuelven a preguntar pasados `RENDITIONS_CACHE_SECONDS` |
 | `attachments` | Solo con `include=attachments`: las fichas de sus adjuntos |
 
 Nunca se devuelve ningún identificador interno de la base de datos; todo identificador que es un uuid se llama `uuid`.
@@ -52,31 +54,41 @@ Una dirección desde la que copiar debe ser HTTPS, no llevar usuario ni contrase
 | La comprobación del `worker` | Todos los archivos: un trabajo `UPLOAD_VERIFICATION`, cada `UPLOAD_VERIFICATION_INTERVAL_MS` (5 segundos) durante los dos primeros minutos, después cada 15 segundos hasta el cuarto de hora, cada minuto hasta la hora y cada cinco minutos a partir de ahí, durante un máximo de `UPLOAD_VERIFICATION_MAX_HOURS` |
 | `POST /v1/files/{uuid}/refresh` | Cualquier archivo, cuando se pide: una llamada al proveedor |
 
-Sea cual sea la vía, el servicio lee el estado del proveedor y lo aplica. Cuando el contenido está allí y completo, el archivo pasa a `available` y se publica `file_available`. Cuando el proveedor indica que el tamaño o la duración han cambiado, se guardan; `file_updated` solo se publica para un archivo que ya estaba disponible.
+Sea cual sea la vía, el servicio lee el estado del proveedor y lo aplica. Cuando el contenido ha llegado y el proveedor todavía lo prepara (la codificación de Bunny Stream), el archivo pasa a `processing`. Cuando está completo, el archivo pasa a `available` y se publica `file_available`, con las variantes leídas antes de escribir nada: si el proveedor no puede indicarlas, nada cambia y la comprobación lo vuelve a intentar, de modo que nunca se anuncia un archivo sin ellas. Cuando el proveedor desiste del contenido, el archivo pasa a `failed` para siempre y se publica `file_failed`. Cuando el proveedor indica que el tamaño o la duración han cambiado, se guardan; `file_updated` solo se publica para un archivo que ya estaba disponible. Cada cambio de estado solo se escribe si el archivo sigue donde se leyó, así que dos `worker` que leen el mismo proveedor por separado publican un solo hecho.
 
 ## Estados
 
 ```text
-              POST …/files
-                   │
-                   ▼
-              ┌─────────┐  content at the provider   ┌───────────┐
-              │ pending │ ─────────────────────────► │ available │
-              └─────────┘                            └───────────┘
-                   │                                       │
-                   └──────── DELETE, or gone at ───────────┘
-                             the provider (available only)
-                                     │
-                                     ▼
-                         record removed, mark left
+   POST …/files
+        │
+        ▼
+ ┌────────────────┐ content arrived ┌────────────┐ ready ┌───────────┐
+ │ pending_upload │ ───────────────►│ processing │──────►│ available │
+ └────────────────┘                 └────────────┘       └───────────┘
+   │        │  ready at once (object stores)  ▲              │
+   │        └─────────────────────────────────┘              │
+   │ expires_at passed        provider gave up               │
+   ▼                          (from either waiting state)    │
+ ┌─────────┐                  ┌────────┐                     │
+ │ expired │                  │ failed │                     │
+ └─────────┘                  └────────┘                     │
+                    DELETE, or gone at the provider ─────────┘
+                                   │
+                                   ▼
+                        record removed, marks left
 ```
 
 | Estado | Significado | Permisos de lectura |
 |---|---|---|
-| `pending` | El contenido no ha llegado, o el proveedor no ha terminado de procesarlo | Rechazados: `409 file_not_available` |
+| `pending_upload` | El contenido no ha llegado; se espera hasta `expires_at`, `UPLOAD_VERIFICATION_MAX_HOURS` después de la creación según el reloj de la base de datos | Una orden lo espera; la API responde `409 file_not_available` |
+| `processing` | El contenido ha llegado y el proveedor lo está preparando | Una orden lo espera; la API responde `409 file_not_available` |
 | `available` | El contenido está en el proveedor y se puede leer | Permitidos |
+| `failed` | El proveedor rechazó el contenido (`upload_rejected`) o desistió de prepararlo (`provider_processing_failed`). Definitivo: nada vuelve a intentarlo | Rechazados |
+| `expired` | El contenido no llegó a tiempo; se eliminó lo que el proveedor había reservado | Rechazados |
 
-Un archivo `pending` nunca se da por borrado porque el proveedor todavía no tenga su contenido: ese es el estado normal antes de la subida. Un archivo `available` que el proveedor ya no tiene se elimina cuando el servicio lo descubre, con `file_deleted`.
+Un archivo `pending_upload` nunca se da por borrado porque el proveedor todavía no tenga su contenido: ese es el estado normal antes de la subida. Un archivo en cualquier otro estado que el proveedor ya no tiene se elimina cuando el servicio lo descubre, con `file_deleted`.
+
+El registro de un archivo nuevo se escribe antes de que el proveedor reserve nada, con la comprobación de su subida ya en cola. Si el proveedor falla, se eliminan lo que reservó y el registro, y la llamada falla; un proceso que se detiene a medias deja un registro que la comprobación de su subida elimina. Una petición que envía el contenido a través del servicio reclama primero la subida: una segunda recibe `409 upload_in_progress`, y una que falla devuelve la subida para que el contenido se pueda enviar de nuevo, salvo que el proveedor lo rechazara definitivamente.
 
 ## Cambiar un archivo
 
@@ -90,11 +102,11 @@ No hay ninguna ruta para sustituir el contenido de un archivo. Para guardar una 
 
 ## Borrar un archivo
 
-`DELETE /v1/files/{uuid}` borra el contenido y todos los adjuntos en el proveedor (el vídeo entero en Bunny Stream), después elimina el registro, sus adjuntos, sus subidas y sus permisos de lectura, y publica `file_deleted`. Sus permisos de lectura dejan de funcionar en el acto.
+`DELETE /v1/files/{uuid}` borra el contenido y todos los adjuntos en el proveedor (el vídeo entero en Bunny Stream), después elimina el registro, sus adjuntos, sus subidas y sus permisos de lectura, y publica `file_deleted`. Sus permisos de lectura dejan de funcionar en el acto. Si el proveedor lo eliminó y el registro no se pudo eliminar, la llamada falla y se puede repetir; una sincronización que no lo encuentre también elimina el registro.
 
-El servicio deja una *marca de borrado*: la biblioteca y la referencia del archivo en el proveedor. Mientras la marca existe, se ignora un aviso tardío del proveedor y una sincronización no vuelve a adoptar el archivo. Las marcas se conservan `RETENTION_DELETED_RECORD_DAYS` (30 días por defecto) y después se barren según la fecha del borrado. Crear un archivo nuevo con la misma referencia del proveedor elimina la marca.
+El servicio deja *marcas de borrado*: una por la biblioteca y la referencia del archivo en el proveedor, y otra por su `uuid`. Mientras duran, se ignora un aviso tardío del proveedor, una sincronización no vuelve a adoptar el archivo y pedir el archivo responde `410 file_deleted` en lugar de `404`. Una marca dura `RETENTION_DELETED_RECORD_DAYS` (30 días por defecto) según el reloj de la base de datos: pasado su `expires_at` deja de contar y la retención la barre. Crear un archivo nuevo con la misma referencia del proveedor elimina la marca.
 
-Un archivo también desaparece sin ninguna llamada cuando su proveedor ya no lo tiene: una actualización, un aviso o una sincronización que encuentra que falta un archivo `available` lo elimina de la misma forma. Al terminar, una sincronización elimina todos los archivos `available` creados antes de que empezara que el proveedor no ha listado, y conserva los `pending`; véase [Sincronizar una biblioteca](page:guides/synchronise-a-library).
+Un archivo también desaparece sin ninguna llamada cuando su proveedor ya no lo tiene: una actualización, un aviso o una sincronización que encuentra que falta un archivo lo elimina de la misma forma, sea cual sea su estado salvo `pending_upload`, cuyo contenido todavía no se espera. Una sincronización solo elimina un archivo que no listó cuando el proveedor confirma que no lo tiene; véase [Sincronizar una biblioteca](page:guides/synchronise-a-library).
 
 ## Qué dice cada evento
 
@@ -103,6 +115,8 @@ Un archivo también desaparece sin ninguna llamada cuando su proveedor ya no lo 
 | `file_imported` | Una sincronización encuentra un archivo que ya estaba en el proveedor | La ficha con su `status`, y las variantes y los adjuntos cuando está `available` |
 | `file_created` | Se crea un archivo a través de la API | La ficha del archivo: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `metadata`, y `media` cuando el proveedor lo ha dicho |
 | `file_available` | El contenido está en el proveedor y se puede leer | La ficha, hasta 16 variantes (`key`, `kind`, `has_audio`, `has_video`, `size_bytes`) y los adjuntos (`kind`, `key`, `language`, `origin`) |
+| `file_failed` | El proveedor rechazó el contenido o desistió de prepararlo | La ficha y `failure` (`reason_code`, `message`) |
+| `file_expired` | El contenido no llegó antes de `expires_at` | El `uuid` y la `library` del archivo y `expired_at` |
 | `file_updated` | Un cambio a través de la API, o un tamaño o una duración nuevos comunicados por el proveedor para un archivo disponible | El `uuid` y la `library` del archivo y `changes`: solo lo que ha cambiado, con su nuevo valor |
 | `file_deleted` | El archivo se borró, a través de la API, de un lote o porque el proveedor ya no lo tiene | El `uuid` y la `library` del archivo |
 

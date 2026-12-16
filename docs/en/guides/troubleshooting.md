@@ -66,17 +66,19 @@ Three places answer most questions:
 | `409 file_already_available` | The content of that file already arrived | Nothing; create another file for new content |
 | `422 upload_too_large` at creation | `size_bytes` over 5 GiB for S3, 5000 MiB for Azure, or `PROXY_UPLOAD_MAX_BYTES` | Split the content, or use another module |
 | `422 source_host_not_allowed`, `source_url_not_https`, `source_url_unresolvable` | `source_url` fails the checks | Use a public HTTPS address, in `SOURCE_URL_ALLOWED_HOSTS` when it is set |
-| The file stays `pending` after a direct upload | The worker does not run; or the content did not arrive | Check the worker and the queue; `POST /v1/files/{uuid}/refresh` |
-| A Bunny Stream file stays `pending` for long | Bunny is still encoding, or failed to | Wait; look for `notification_generated` with `UPLOAD_VERIFICATION`; check the video at Bunny |
-| A file stays `pending` for days | Its check gave up after `UPLOAD_VERIFICATION_MAX_HOURS` | Refresh it, or delete it |
+| The file stays `pending_upload` after a direct upload | The worker does not run; or the content did not arrive | Check the worker and the queue; `POST /v1/files/{uuid}/refresh` |
+| A Bunny Stream file stays `processing` for long | Bunny is still encoding | Wait; a video Bunny gives up on becomes `failed` with `file_failed` |
+| A file becomes `expired` | Its content did not arrive within `UPLOAD_VERIFICATION_MAX_HOURS` | Create it again and upload in time |
 
 ## Reads
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `409 file_not_available` when creating a grant | The file is `pending` | Wait for `file_available` |
+| `409 file_not_available` when creating a grant | The file is not `available` | Wait for `file_available`; a `failed` or `expired` one never will be |
+| `410 grant_gone` | The grant was revoked, expired, ran out of uses or its file is gone; `reason` says which | Ask for a new grant |
+| `503 provider_unavailable` reading a grant | The provider failed for a moment, or stalled | Try again after `Retry-After` |
+| The subscriber does not start: `EVENT_SIGNATURE_CHECK is off in a deployed environment` | A production deployment with signature checks off | Set `EVENT_SIGNATURE_CHECK` and `EVENT_TRUSTED_KEYS_FILE`, or `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` |
 | `404` when creating a grant | The rendition does not exist; `audio` exists only in the order `issue_read_grant` | List the renditions with `include=renditions` |
-| `410 grant_expired`, `grant_revoked`, `grant_exhausted` | The grant ended | Ask for a new one |
 | `404` on a grant that worked | Its file was deleted, or retention deleted the grant | Ask for a new one, if the file exists |
 | `422 library_setting_missing` | A Bunny Stream library without `cdn_hostname` | Set it |
 | The redirect address answers `403` at Bunny | The pull zone requires token authentication and the library has no `token_key`, or a different one | Set the `token_key` of the zone |

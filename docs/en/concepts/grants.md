@@ -59,48 +59,59 @@ A grant is created only for an `available` file, for a rendition the file has: `
 |---|---|---|---|
 | Expiry | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` (one day) | At least 60 seconds; anything above `READ_GRANT_MAX_SECONDS` is cut to it |
 | Uses | `max_uses` | No limit (`null`) | From 1 to 1,000,000 |
-| Revocation | `DELETE /v1/grants/{uuid}` with `grants:create` | | Takes effect at once |
+| Revocation | `DELETE /v1/grants/{uuid}` with `grants:create`, by whoever may see the file | | Takes effect at once; revoking again keeps the first time |
 
-The token is 256 random bits. The service keeps only its SHA-256, so the `url` is shown once, in the answer that creates it, and cannot be read again. A grant is listed nowhere; keep its `uuid` to revoke it.
+The token is 256 random bits. The service keeps only its SHA-256, so the `url` is shown once, in the answer that creates it, and cannot be read again. A grant is listed nowhere; keep its `uuid` to read it with `GET /v1/grants/{uuid}` or revoke it. Its `status` (`active`, `revoked`, `expired`, `exhausted`) and its `expires_at` are computed by the clock of the database, never of the host that answers.
 
 ### What a use does
 
 A use is a `GET` of the address. The service:
 
-1. counts the use in one database statement that adds one to `uses` only if the grant is not revoked, not expired and has uses left, so two readers racing for the last use cannot both win;
-2. writes the use to the audit log;
-3. when the module of the library has `signed_urls` and can sign the rendition, answers `302 Found` with `Location` set to an address the provider signed for `READ_URL_SECONDS` (five minutes by default);
-4. otherwise reads the content from the provider and streams it in the answer, with its media type and, when known, its length.
+1. reads the grant and its status, and refuses it when it no longer works;
+2. prepares the answer: when the provider can sign an address for this library and rendition, it asks for one that lives `READ_URL_SECONDS` (five minutes by default) and never beyond the expiry of the grant; otherwise it opens the content at the provider;
+3. only then counts the use, in one database statement that adds one to `uses` only if the grant is not revoked, not expired and has uses left, so two readers racing for the last use cannot both win, and a provider that fails spends no use;
+4. answers `302 Found` with `Location` set to the signed address, or streams the content with its media type and, when known, its length.
 
 ```text
-reader ──GET /v1/content/{token}──► api ──UPDATE uses+1 WHERE valid──► PostgreSQL
+reader ──GET /v1/content/{token}──► api ──read status──► PostgreSQL
                                      │
               signs ─────────────────┤──────────── cannot sign
                 │                                      │
-        302 Location: signed address           200, content streamed
+        sign an address                      open the content
                 │                                      │
-reader ──GET──► provider (ranges allowed)        provider ──► api ──► reader
+          UPDATE uses+1 WHERE valid ◄──────────────────┘
+                │                                      │
+        302 Location: signed address           200, content streamed
 ```
 
-A reader that follows the redirect reads from the provider, and asks the provider for ranges, so a video player can jump to any moment. The signed address lives only a few minutes: a player that needs the content longer asks the grant again, which spends another use. Set `max_uses` with that in mind, or leave it unlimited.
+A redirect counts one use, whatever the reader does with it. A reader that follows it reads from the provider, and asks the provider for ranges, so a video player can jump to any moment. The signed address lives only a few minutes: a player that needs the content longer asks the grant again, which spends another use. Set `max_uses` with that in mind, or leave it unlimited.
+
+A stream also counts one use. It is cut when the reader goes away, when the grant expires and when it is revoked, which is checked every `GRANT_STREAM_CHECK_SECONDS` while the content flows, and when no byte comes from the provider for `PROVIDER_IDLE_TIMEOUT_MS`.
+
+A provider never redirects to an address without a signature and an expiry: such an address would outlive the expiry and the revocation of the grant. A library that cannot sign is streamed instead.
 
 | Module | A read is |
 |---|---|
 | `s3`, `gcs`, `azure-blob` | A redirect to a signed `GET` of the store |
-| `bunny-stream` | A redirect to the delivery network of `cdn_hostname`: signed with `token_key` when the library has it, plain otherwise |
+| `bunny-stream` | A redirect to the delivery network of `cdn_hostname`, signed with `token_key`, when the library has it; streamed through the service otherwise |
 | `bunny-storage` | A redirect to a signed address of the pull zone when `pull_zone_url` and `token_key` are set; streamed through the service otherwise |
 | `local`, `webdav` | Streamed through the service |
 
+The capabilities of a library (`GET /v1/libraries/{provider}/{external_id}`) say `signed_urls` only when that library can sign.
+
 ### When it no longer works
 
-| Answer | `code` | When |
-|---|---|---|
-| `404` | `not_found` | No grant has this token, or the token is not well formed |
-| `410` | `grant_revoked` | It was revoked |
-| `410` | `grant_expired` | `expires_at` has passed |
-| `410` | `grant_exhausted` | It was used `max_uses` times |
+| Answer | `code` | `reason` | When |
+|---|---|---|---|
+| `404` | `grant_not_found` | | No grant has this token, or the token is not well formed |
+| `410` | `grant_gone` | `revoked` | It was revoked |
+| `410` | `grant_gone` | `expired` | `expires_at` has passed |
+| `410` | `grant_gone` | `exhausted` | It was used `max_uses` times |
+| `410` | `grant_gone` | `file_unavailable` | Its file is no longer available |
+| `502` | `provider_error` | | The provider refused the read in a way trying again does not change, such as a 403 of a pull zone |
+| `503` | `provider_unavailable` | | The provider failed in a way that may pass; `Retry-After` says when to try again |
 
-Deleting the file deletes its grants, and their addresses answer `404`.
+Deleting the file deletes its grants, and their addresses answer `404`. A provider that fails is never answered as a missing file.
 
 ## What a grant does not do
 

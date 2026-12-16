@@ -13,7 +13,7 @@ El servicio guarda un registro de cada archivo: su `uuid`, nombre, carpeta, meta
 | Usted da | Usted obtiene |
 |---|---|
 | Una *biblioteca*: un contenedor de archivos en un proveedor, como un bucket o una biblioteca de vídeos, y sus credenciales | Una biblioteca nombrada por su proveedor y por lo que la identifica allí, como `s3/media-example` o `bunny-stream/100001`, que se usa con las mismas rutas sea cual sea su proveedor. Las credenciales se guardan cifradas y nunca se devuelven |
-| El nombre y el tipo de medio de un archivo nuevo | El registro del archivo, en el estado `pending`, y un *permiso de subida*: adónde y cómo enviar el contenido, válido durante `UPLOAD_GRANT_SECONDS` |
+| El nombre y el tipo de medio de un archivo nuevo | El registro del archivo, en el estado `pending_upload`, y un *permiso de subida*: adónde y cómo enviar el contenido, válido durante `UPLOAD_GRANT_SECONDS` |
 | El contenido, enviado como indica el permiso de subida | El archivo pasa a `available` y se publica el evento `file_available` |
 | O una dirección HTTPS desde la que copiar el contenido | El propio proveedor copia el contenido, en el caso de los proveedores que pueden hacerlo |
 | Una solicitud para leer un archivo | Un *permiso de lectura*: una dirección del servicio que funciona sin credencial, durante el tiempo y el número de usos que usted elija |
@@ -44,7 +44,7 @@ Cada proveedor es un *módulo de proveedor* del servicio. Un despliegue activa l
 
 ## Qué le ocurre a un archivo
 
-1. Un cliente pide un archivo nuevo en una biblioteca. El servicio lo reserva en el proveedor, escribe su registro como `pending`, pone en cola una primera comprobación y publica `file_created`, todo a la vez.
+1. Un cliente pide un archivo nuevo en una biblioteca. El servicio escribe su registro como `pending_upload` con una primera comprobación en cola, pide al proveedor que lo reserve y después publica `file_created`.
 2. El cliente envía el contenido como indica el permiso de subida: directamente al proveedor, o al servicio, que lo reenvía a medida que llega.
 3. El servicio se entera de que el contenido ha llegado: por la respuesta de la subida a través del servicio, por un aviso firmado del proveedor o comprobando el propio proveedor, cada pocos segundos mientras el archivo es nuevo. El archivo pasa a `available` y se publica `file_available`.
 4. Quien necesite leerlo pide un permiso de lectura. Cada uso del permiso redirige a una dirección que el proveedor ha firmado para `READ_URL_SECONDS`, o transmite el contenido cuando el proveedor no puede firmar.

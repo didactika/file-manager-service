@@ -12,11 +12,12 @@ Every refused call answers with the content type `application/problem+json`:
 
 ```json
 {
-  "type": "https://files.example.org/problems/grant-expired",
+  "type": "https://files.example.org/problems/grant-gone",
   "title": "Gone",
   "status": 410,
-  "code": "grant_expired",
-  "detail": "The read grant expired at 2026-12-11T15:00:01.000Z."
+  "code": "grant_gone",
+  "detail": "The read grant expired.",
+  "reason": "expired"
 }
 ```
 
@@ -27,6 +28,9 @@ Every refused call answers with the content type `application/problem+json`:
 | `status` | The HTTP status |
 | `code` | A stable code, written for programs. Decide on this field |
 | `detail` | What happened, in words. It may change between versions, and is left out when there is nothing to add |
+| `reason` | Only with some `410`: why the object no longer works, as a short code to decide on |
+
+A `503` and a `429` also carry the header `Retry-After`, in seconds.
 
 | Status | `title` |
 |---|---|
@@ -57,15 +61,16 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 401 | `invalid_signature` | A provider notice whose signature does not match its body | No | Check the `webhook_secret` of the library and the header |
 | 403 | `insufficient_scope` | The credential lacks the scope of the route, named in `detail` | No | Use a credential with that scope |
 | 403 | `forbidden` | Refused by the framework before the service | No | Check the call |
-| 404 | `not_found` | The library, file, folder, attachment, rendition, grant, task, upload or content does not exist, or the credential may not see it; also an unknown route | No | Check the identifier and the libraries of the credential |
+| 404 | `not_found` | The library, file, folder, attachment, rendition, task, upload or content does not exist, or the credential may not see it; also an unknown route | No | Check the identifier and the libraries of the credential |
+| 404 | `grant_not_found` | No read grant has this token or `uuid`, or its file may not be seen | No | Check the token |
 | 405 | `method_not_allowed` | The route does not take that method | No | Use the method of the contract |
 | 409 | `library_exists` | That bucket, container, zone, folder or video library of the provider is already registered | No | Change it with `PATCH` |
 | 409 | `file_not_available` | A read grant for a file whose content has not arrived | Yes, later | Wait for `file_available` |
 | 409 | `file_already_available` | An upload through the service for a file whose content already arrived | No | Create a new file for new content |
+| 409 | `upload_in_progress` | An upload through the service while another request sends the same one | Yes, after the other ends | Send it from one place; when the other fails, send again |
 | 409 | `folder_not_empty` | A folder that still holds files, directly or below | No | Move or delete its files first |
-| 410 | `grant_expired` | The read grant expired | No | Ask for a new grant |
-| 410 | `grant_revoked` | The read grant was revoked | No | Ask for a new grant |
-| 410 | `grant_exhausted` | The read grant has no uses left | No | Ask for a new grant |
+| 410 | `grant_gone` | The read grant no longer works; `reason` is `expired`, `revoked`, `exhausted` or `file_unavailable` | No | Ask for a new grant |
+| 410 | `file_deleted` | The file was deleted, within `RETENTION_DELETED_RECORD_DAYS`; `reason` is `deleted` | No | Nothing: it is gone |
 | 412 | `precondition_failed` | `If-Match` or `If-None-Match` of an attachment did not hold | No | Read it again and decide |
 | 413 | `payload_too_large` | An upload through the service over `PROXY_UPLOAD_MAX_BYTES`, or a JSON body over `BODY_LIMIT_BYTES` | No | Send less, or raise the limit |
 | 415 | `unsupported_media_type` | A body of a type the route does not read | No | Send JSON |
@@ -86,10 +91,11 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 422 | `library_place_fixed` | A change of a library whose block names another bucket, container, zone, folder or video library | No | Register another library |
 | 422 | `attachment_too_large` | An attachment over 5 MiB once decoded | No | Make it smaller |
 | 422 | `attachment_kind_not_supported` | Bunny Stream and an attachment of a kind other than `caption` | No | Use `caption`, or another library |
-| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on the route | Yes | Wait and try again |
+| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on the route, or more than `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute from one address about one library | Yes | Wait `Retry-After` and try again |
 | 500 | `internal_error` | An error the service did not expect; it is written to the log of the API | Maybe | Look at the log; report it |
 | 501 | `not_supported` | The module of the library lacks the capability named in `detail` | No | Use another library, or another way |
-| 502 | `provider_error` | The provider failed or refused after the service tried `PROVIDER_MAX_ATTEMPTS` times; `detail` names the operation | Yes, when the provider recovers | Look at `operations.provider_call`; check credentials and network |
+| 502 | `provider_error` | The provider refused in a way trying again does not change, such as a 403 or a 400; `detail` names the operation | No | Look at `operations.provider_call`; check credentials and settings |
+| 503 | `provider_unavailable` | The provider failed in a way that may pass (a timeout, a stalled transfer, a 429, a 5xx) after the service tried `PROVIDER_MAX_ATTEMPTS` times | Yes, after `Retry-After` | Try again; look at `operations.provider_call` if it lasts |
 
 In a batch, a file the provider fails to delete is reported with `status: rejected` and its `code`, usually `provider_error`, and the call answers `200`. An attachment of a batch whose condition fails is reported with `status: precondition_failed`.
 
@@ -102,9 +108,10 @@ Answers to orders carry `failure` with `reason_code`, `message` (for people, nev
 | `reason_code` | Retryable | Meaning | What to do |
 |---|---|---|---|
 | `file_not_found` | No | No such file | Check the `uuid` |
-| `file_not_available` | Yes | Its content has not arrived | Send a new order after `file_available` |
+| `file_not_available` | No | The file failed or expired; its content will not be available. An order for a file whose content has not arrived, or that its provider prepares, is not refused: it waits | Upload the content again as a new file |
 | `no_audio` | No | `rendition: audio` and no rendition of the file has audio | Ask for `original` |
 | `rendition_not_found` | No | The file has no rendition with that key | Ask for `original`, or `audio` |
+| `invalid_order` | No | The order does not follow its schema; `message` names the first problems | Fix the order |
 | `retries_exhausted` | Yes | The job failed every attempt, for example because the provider did not answer | Send a new order later |
 
 ### `attachment_refused`
@@ -115,6 +122,7 @@ Answers to orders carry `failure` with `reason_code`, `message` (for people, nev
 | `exists` | No | `replace: never` and there is one | Nothing, or another `replace` |
 | `file_not_found` | No | No such file | Check the `uuid` |
 | `invalid_attachment` | No | The attachment does not follow its schema, is larger than 5 MiB, or the library cannot keep it, such as a kind other than `caption` in Bunny Stream; `message` says which | Fix the attachment |
+| `invalid_order` | No | The order itself does not follow its schema | Fix the order |
 | `retries_exhausted` | Yes | The job failed every attempt | Send a new order later |
 
 ## Reason code of the alerts
@@ -123,7 +131,7 @@ Answers to orders carry `failure` with `reason_code`, `message` (for people, nev
 
 | `job_type` | Usual cause |
 |---|---|
-| `UPLOAD_VERIFICATION` | Bunny Stream failed to encode the video, or the provider did not answer the checks |
+| `UPLOAD_VERIFICATION` | The provider did not answer the checks, or a file stayed `processing` longer than `UPLOAD_VERIFICATION_MAX_HOURS` and an hour |
 | `PROVIDER_NOTIFICATION` | The provider did not answer when the state of the file was read |
 | `LIBRARY_SYNC`, `LIBRARY_SYNC_PAGE` | The provider did not answer a listing; the task ends `failed` |
 | `BATCH_UPDATE`, `BATCH_DELETE` | The database or the provider failed during the batch; the task ends `failed` |

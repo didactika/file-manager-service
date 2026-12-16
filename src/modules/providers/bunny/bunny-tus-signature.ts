@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { hash } from "node:crypto";
 
 /**
  * The signature of a presigned TUS upload to Bunny Stream.
@@ -23,6 +23,6 @@ export default class BunnyTusSignature {
     public static sign(libraryId: string, apiKey: string, expiresAt: number, videoId: string): string {
         const request = [libraryId, apiKey, String(expiresAt), videoId].join("");
 
-        return createHash("sha256").update(request, "utf8").digest("hex");
+        return hash("sha256", request, "hex");
     }
 }

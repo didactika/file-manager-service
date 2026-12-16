@@ -137,15 +137,15 @@ describe("the database pool", () => {
     it("gives the pg pool the limit and the wait of DB_CONNECTION_LIMIT and DB_POOL_TIMEOUT", () => {
         const options = withEnvironment({ DB_CONNECTION_LIMIT: "25", DB_POOL_TIMEOUT: "5" }, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files?connection_limit=3&pool_timeout=9"));
 
-        expect(options).toEqual({ max: 25, connectionTimeoutMillis: 5000 });
+        expect(options).toMatchObject({ max: 25, connectionTimeoutMillis: 5000 });
     });
 
     it("falls back to the parameters of the connection string, then to the defaults", () => {
         const unset = { DB_CONNECTION_LIMIT: undefined, DB_POOL_TIMEOUT: undefined };
 
-        expect(withEnvironment(unset, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files?connection_limit=3&pool_timeout=0"))).toEqual({ max: 3, connectionTimeoutMillis: 0 });
-        expect(withEnvironment(unset, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files"))).toEqual({ max: 10, connectionTimeoutMillis: 20_000 });
-        expect(withEnvironment({ DB_CONNECTION_LIMIT: "0", DB_POOL_TIMEOUT: "soon" }, () => DatabaseUrlUtils.poolOptions("not an address"))).toEqual({ max: 10, connectionTimeoutMillis: 20_000 });
+        expect(withEnvironment(unset, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files?connection_limit=3&pool_timeout=0"))).toMatchObject({ max: 3, connectionTimeoutMillis: 0 });
+        expect(withEnvironment(unset, () => DatabaseUrlUtils.poolOptions("postgresql://u:p@db.example.org:5432/files"))).toMatchObject({ max: 10, connectionTimeoutMillis: 20_000 });
+        expect(withEnvironment({ DB_CONNECTION_LIMIT: "0", DB_POOL_TIMEOUT: "soon" }, () => DatabaseUrlUtils.poolOptions("not an address"))).toMatchObject({ max: 10, connectionTimeoutMillis: 20_000 });
     });
 
     it("validates both variables with the rest of the environment", () => {

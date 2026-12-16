@@ -164,3 +164,14 @@ The outbox claims a batch of messages in one statement and writes the publicatio
 1. A PostgreSQL database of your own, never that of a deployment, with the migrations: `DATABASE_URL=<database> npx prisma migrate deploy`.
 2. `BENCH_DATABASE_URL=<database> BENCH_FILES=50000 node tools/bench-database.mjs`. The database is emptied, so its name must contain `bench`.
 3. With the containers of `tests/compose.yaml`: `SYNC_COST_VIDEOS=2000 npx vitest run tests/integration/sync-cost.spec.ts --silent=false` and `STREAM_COST_MIB=1024 STREAM_COST_STREAMS=16 npx vitest run tests/integration/stream-cost.spec.ts --silent=false --testTimeout 600000`.
+
+### The worker, the pool and the queue tables
+
+Measured on 16 December 2026 in the same way: `jit=off` on every connection, the claim of every kind updating its rows by an array of ids, kinds found empty skipped for a second unless a job that feeds them ends, a single result written without a transaction, the operations counting only open jobs and the bus figures of the namespace, and autovacuum thresholds for the busiest tables.
+
+| Statement, 50 000 files and 300 000 jobs | Before (ms) | After (ms) |
+|---|---|---|
+| Claim of every kind | 11.3 (joined to the picked set) | 8.9 (by an array of ids) |
+| Queue counts of the operations | 32 | 5.2 |
+
+PostgreSQL did not compile any of these statements here (they take the same with JIT on or off); `jit=off` keeps it from compiling one whose estimate grows with the tables.

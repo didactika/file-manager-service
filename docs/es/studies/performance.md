@@ -164,3 +164,14 @@ El outbox reclama un lote de mensajes con una sentencia y escribe juntas, en otr
 1. Una base de datos PostgreSQL propia, nunca la de un despliegue, con las migraciones: `DATABASE_URL=<base de datos> npx prisma migrate deploy`.
 2. `BENCH_DATABASE_URL=<base de datos> BENCH_FILES=50000 node tools/bench-database.mjs`. La base de datos se vacía, así que su nombre debe contener `bench`.
 3. Con los contenedores de `tests/compose.yaml`: `SYNC_COST_VIDEOS=2000 npx vitest run tests/integration/sync-cost.spec.ts --silent=false` y `STREAM_COST_MIB=1024 STREAM_COST_STREAMS=16 npx vitest run tests/integration/stream-cost.spec.ts --silent=false --testTimeout 600000`.
+
+### El worker, el grupo de conexiones y las tablas de la cola
+
+Medido el 16 de diciembre de 2026 del mismo modo: `jit=off` en cada conexión, la reclamación de todos los tipos actualizando sus filas por un array de ids, los tipos encontrados vacíos omitidos durante un segundo salvo que termine un trabajo que los alimenta, un único resultado escrito sin transacción, las operaciones contando solo los trabajos abiertos y las cifras del bus de su espacio de nombres, y umbrales de autovacuum para las tablas más activas.
+
+| Sentencia, 50 000 archivos y 300 000 trabajos | Antes (ms) | Después (ms) |
+|---|---|---|
+| Reclamación de todos los tipos | 11,3 (unida al conjunto elegido) | 8,9 (por un array de ids) |
+| Recuentos de la cola de las operaciones | 32 | 5,2 |
+
+PostgreSQL no compiló aquí ninguna de estas sentencias (tardan lo mismo con JIT o sin él); `jit=off` evita que compile una cuya estimación crezca con las tablas.

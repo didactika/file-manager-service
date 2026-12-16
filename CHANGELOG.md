@@ -40,6 +40,12 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Changed
 
+- The worker, the pool and the queue tables are tuned for a bulk: every connection opens with `jit=off` (not behind PgBouncer, where it is set for the
+  role); the claim of every kind updates the rows it picked by an array of ids, so the planner
+  never reads the whole queue to join them; a kind the queue had none of is not asked for again
+  for a second unless a job that feeds it ends (`feeds` of each route); a single result is written
+  in one statement without a transaction around it; the queue counts of the operations read only
+  the open jobs, and the bus figures only those of the namespace of the service. The process queue, the files, their read grants and attachments, and the outbox and inbox are analyzed after 2 % of their rows change and vacuumed after 5 % (migration `20261217130000_autovacuum_for_queues`, storage settings only). Measured with 50 000 files: the claim of every kind 11.3 ms → 8.9 ms, the queue counts 32 ms → 5.2 ms.
 - Fewer commits for the same work: the outbox claims a batch in one statement and writes the
   confirmed publications together, the metric events of the bus are written in batches, and a
   worker claims every kind of work in one statement and writes back the jobs that ended together.

@@ -1,6 +1,7 @@
 import { Controller, Headers, HttpCode, Param, Put, Req } from "@nestjs/common";
 import type { Readable } from "node:stream";
 import { ProblemError } from "../../shared/http/problem.error";
+import { StreamBody } from "../../shared/http/stream-body.decorator";
 import { PublicRoute } from "../auth/auth.decorators";
 import { UploadsService } from "./uploads.service";
 import type { StreamRequest } from "../../types/uploads/uploads.types";
@@ -25,6 +26,7 @@ export class UploadsController {
     @Put(":token")
     @HttpCode(200)
     @PublicRoute()
+    @StreamBody()
     public async receive(@Param("token") token: string, @Headers("content-length") length: string | undefined, @Headers("content-type") type: string | undefined, @Req() request: StreamRequest): Promise<{ uuid: string; status: string }> {
         const body = request.body;
         const stream = body && typeof (body as Readable).pipe === "function" ? (body as Readable) : null;

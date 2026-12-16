@@ -1,9 +1,11 @@
 /** The conditions of a write. */
 export interface WriteConditions {
-    /** The fingerprint the stored attachment must have. */
+    /** `If-Match`: `*` for an attachment that exists, or the fingerprints, as entity tags, one of which it must have. */
     readonly ifMatch?: string;
-    /** `*`: the attachment must not exist. */
+    /** `If-None-Match`: `*` for an attachment that does not exist, or the fingerprints, as entity tags, it must not have. */
     readonly ifNoneMatch?: string;
+    /** When the write was asked for: the attachment stored must not hold a write asked for later. */
+    readonly firedAt?: Date;
 }
 
 /**
@@ -13,7 +15,7 @@ export interface WriteConditions {
  */
 export type ReplaceDecision =
     | { readonly write: true; readonly conditions: WriteConditions }
-    | { readonly write: false; readonly reason: "manual_exists" | "exists"; readonly message: string };
+    | { readonly write: false; readonly reason: "manual_exists" | "exists" | "superseded"; readonly message: string };
 
 /**
  * How the order `read_attachment` names the attachment it reads: its kind and

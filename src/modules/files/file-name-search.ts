@@ -29,9 +29,24 @@ export class FileNameSearch {
      * @returns The condition.
      */
     public async condition(q: string): Promise<Prisma.FileWhereInput> {
+        const text = FileNameSearch.literal(q);
+
         return (await this.hasTrigramIndex())
-            ? { name: { contains: q, mode: "insensitive" } }
-            : { name: { startsWith: q, mode: "insensitive" } };
+            ? { name: { contains: text, mode: "insensitive" } }
+            : { name: { startsWith: text, mode: "insensitive" } };
+    }
+
+    /**
+     * The text of `q` as a pattern that matches it literally: Prisma writes
+     * `contains` and `startsWith` as `LIKE` without escaping, so `%` and `_`
+     * would match any text and any character. They, and the backslash that
+     * escapes them by default in PostgreSQL, are escaped here.
+     *
+     * @param q - What the name is searched for.
+     * @returns The pattern.
+     */
+    public static literal(q: string): string {
+        return q.replace(/[\\%_]/g, (character) => `\\${character}`);
     }
 
     /**

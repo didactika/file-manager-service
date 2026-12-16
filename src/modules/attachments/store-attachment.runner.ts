@@ -50,7 +50,7 @@ export class StoreAttachmentRunner implements ProcessRunner {
 
         for (let decision = 0; decision < DECISIONS; decision++) {
             try {
-                const verdict = AttachmentReplacePolicy.decide(await this.attachments.current(identity, details.fileUuid, kind, key), details.replace);
+                const verdict = AttachmentReplacePolicy.decide(await this.attachments.current(identity, details.fileUuid, kind, key), details.replace, details.firedAt ? new Date(details.firedAt) : undefined);
 
                 if (!verdict.write) return await this.refuse(process, details, verdict.reason, verdict.message);
 

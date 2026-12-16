@@ -90,6 +90,42 @@ export function objectStoreContract(options: ContractOptions): void {
         await expect(provider.readAttachment(library, reserved.providerRef, attachmentRef)).rejects.toMatchObject({ status: 404 });
     });
 
+    it("reads one range of a file, or the whole when it cannot, and refuses a range outside it with 416", async () => {
+        const { provider, library } = await options.setup();
+        const reserved = await provider.reserve(library, { uuid: randomUUID(), name: "range.bin", mediaType: "application/octet-stream" });
+        const text = (stream: AsyncIterable<unknown>) => (async () => {
+            const chunks: Buffer[] = [];
+
+            for await (const chunk of stream) chunks.push(Buffer.from(chunk as Uint8Array));
+
+            return Buffer.concat(chunks).toString();
+        })();
+
+        await provider.write(library, reserved.providerRef, Readable.from([Buffer.from("0123456789abcdefghij")]), 20, "application/octet-stream");
+
+        for (const [range, expected, sent] of [
+            [{ start: 2, end: 5 }, "2345", { start: 2, end: 5, total: 20 }],
+            [{ start: 15, end: null }, "fghij", { start: 15, end: 19, total: 20 }],
+            [{ suffix: 3 }, "hij", { start: 17, end: 19, total: 20 }],
+            [{ start: 18, end: 400 }, "ij", { start: 18, end: 19, total: 20 }],
+        ] as const) {
+            const read = await provider.read(library, reserved.providerRef, "original", range);
+            const body = await text(read.stream);
+
+            if (read.range) {
+                expect(read.range, JSON.stringify(range)).toEqual(sent);
+                expect(body).toBe(expected);
+                expect(read.sizeBytes).toBe(expected.length);
+            } else {
+                expect(options.wholeOnRange, `${JSON.stringify(range)} was read whole`).toBe(true);
+                expect(body).toBe("0123456789abcdefghij");
+            }
+        }
+
+        await expect(provider.read(library, reserved.providerRef, "original", { start: 20, end: null })).rejects.toMatchObject({ status: 416, headers: { "content-range": "bytes */20" } });
+        await provider.remove(library, reserved.providerRef);
+    });
+
     it("answers 404 for a file it does not have", async () => {
         const { provider, library } = await options.setup();
 

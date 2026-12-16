@@ -1,4 +1,5 @@
 import { Controller, HttpCode, Post, Req } from "@nestjs/common";
+import { StreamBody } from "../../shared/http/stream-body.decorator";
 import { PublicRoute } from "../auth/auth.decorators";
 import { RouteLibrary } from "../libraries/library.decorators";
 import { WebhooksService } from "./webhooks.service";
@@ -24,6 +25,7 @@ export class WebhooksController {
     @Post(":external_id")
     @HttpCode(202)
     @PublicRoute()
+    @StreamBody()
     public async receive(@RouteLibrary() library: LibraryName, @Req() request: RawRequest): Promise<{ accepted: true }> {
         const body = request.rawBody ?? Buffer.from(typeof request.body === "string" ? request.body : JSON.stringify(request.body ?? {}));
 

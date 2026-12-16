@@ -1,7 +1,6 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
 import { ConfigService } from "@nestjs/config";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { ContractDocuments } from "./contracts/contract-documents";
 import { ContractsController } from "./contracts/contracts.controller";
 import { AttachmentsController } from "./attachments/attachments.controller";
@@ -25,28 +24,19 @@ import { NoticeLimiter } from "./webhooks/notice-limiter";
 import { WebhooksController } from "./webhooks/webhooks.controller";
 import { WebhooksService } from "./webhooks/webhooks.service";
 import { ProblemFilter } from "../shared/http/problem.filter";
+import { RequestInputInterceptor } from "../shared/http/request-input.interceptor";
 
 /**
- * The HTTP API v1. Every route goes through authentication first and then
- * through the limit of `RATE_LIMIT_PER_MINUTE` requests per identity (or per
- * address for the anonymous ones).
+ * The HTTP API v1. Every route goes through authentication, which also keeps
+ * to `RATE_LIMIT_PER_MINUTE` requests per identity, failed authentications
+ * per address and requests per address to the routes without credential (see
+ * `AuthGuard`), and then through the check of its input.
  */
 @Module({
     imports: [
         DomainModule,
         AuthModule,
         BunnyAccountModule,
-        ThrottlerModule.forRootAsync({
-            inject: [ConfigService],
-            useFactory: (config: ConfigService) => ({
-                throttlers: [{ name: "default", ttl: 60_000, limit: config.getOrThrow<number>("RATE_LIMIT_PER_MINUTE") }],
-                getTracker: (request: Record<string, unknown>) => {
-                    const identity = request.identity as { subject?: string } | undefined;
-
-                    return identity?.subject ?? String(request.ip ?? "unknown");
-                },
-            }),
-        }),
     ],
     controllers: [
         ProvidersController,
@@ -70,7 +60,7 @@ import { ProblemFilter } from "../shared/http/problem.filter";
         NoticeLimiter,
         WebhooksService,
         HalPages,
-        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_INTERCEPTOR, useClass: RequestInputInterceptor },
         { provide: APP_FILTER, inject: [ConfigService], useFactory: (config: ConfigService) => new ProblemFilter(config.getOrThrow<string>("PUBLIC_BASE_URL")) },
     ],
 })

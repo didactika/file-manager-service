@@ -4,6 +4,7 @@ import { JWT } from "google-auth-library";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
+import { KeyPrefix } from "../core/key-prefix";
 import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { ObjectStoreProvider } from "../core/object-store.provider";
@@ -42,7 +43,7 @@ export class GcsProvider extends ObjectStoreProvider {
             project_id: z.string().min(1).max(128).optional(),
             api_endpoint: z.url({ protocol: /^https?$/ }).optional(),
             emulator: z.boolean().default(false),
-            prefix: z.string().max(255).optional(),
+            prefix: KeyPrefix.optional(),
         })
         .strict();
 

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { LibraryCredential, Task } from "@prisma/client";
+import { Prisma, type LibraryCredential, type Task } from "@prisma/client";
 import { z } from "zod";
 import DatabaseClock from "../../database/database-clock";
 import { PrismaService } from "../../database/prisma.service";
@@ -98,7 +98,7 @@ export class LibrariesService {
      * @param identity - The caller.
      * @param library - The library.
      * @returns The library.
-     * @throws ProblemError 404 when the identity may not see the library it names, 409 `library_exists` when it is already registered.
+     * @throws ProblemError 404 when the identity may not see the library it names, 409 `library_exists` when it is already registered, also by a registration that raced with this one.
      */
     public async create(identity: Identity, library: NewLibrary): Promise<Record<string, unknown>> {
         const provider = this.providers.get(library.provider);
@@ -108,7 +108,7 @@ export class LibrariesService {
 
         const existing = await this.prisma.library.findUnique({ where: { provider_externalId: { provider: library.provider, externalId: library.externalId } } });
 
-        if (existing) throw ProblemError.conflict("library_exists", "This library is already registered.");
+        if (existing) throw LibrariesService.exists();
 
         if (provider.credentialNames.length === 0) {
             await provider.verifyLibrary({ externalId: library.externalId, settings, credentials: {} });
@@ -120,6 +120,10 @@ export class LibrariesService {
             await this.outbox.record([{ name: "library_registered", body: { library: { ...FileMapper.library(created), name: created.name, capabilities: [...provider.capabilitiesOf(settings, new Set())] } } }]);
 
             return created;
+        }).catch((error: unknown) => {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw LibrariesService.exists();
+
+            throw error;
         });
 
         this.audit.record({ subject: identity.subject, action: "register_library", target: LibraryNames.path(library), result: "ok" });
@@ -345,5 +349,14 @@ export class LibrariesService {
                 last4: row.last4,
             })),
         };
+    }
+
+    /**
+     * The answer to a library that is already registered.
+     *
+     * @returns The error.
+     */
+    private static exists(): ProblemError {
+        return ProblemError.conflict("library_exists", "This library is already registered.");
     }
 }

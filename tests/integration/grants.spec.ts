@@ -91,6 +91,22 @@ describe("the read grants", () => {
         expect(Number(location.searchParams.get("expires")) * 1000).toBeLessThanOrEqual(Date.parse(short.expires_at) + 1000);
     });
 
+    it("passes a range on to the pull zone of a library that cannot sign, and a range outside the video as 416 without using the grant", async () => {
+        const uuid = await videoFile(false);
+        const issued = await grant(uuid, { rendition: "play_360p" });
+        const read = async (range: string) => await app.inject({ method: "GET", url: issued.path, headers: { range } });
+
+        expect(await read("bytes=4-")).toMatchObject({ statusCode: 206, body: "video", headers: { "content-range": "bytes 4-8/9", "accept-ranges": "bytes" } });
+        expect(await read("bytes=-3")).toMatchObject({ statusCode: 206, body: "deo" });
+
+        const uses = (await app.get(PrismaService).accessGrant.findUniqueOrThrow({ where: { uuid: issued.uuid } })).uses;
+        const outside = await read("bytes=50-");
+
+        expect(outside.statusCode).toBe(416);
+        expect(outside.headers["content-range"]).toBe("bytes */9");
+        expect((await app.get(PrismaService).accessGrant.findUniqueOrThrow({ where: { uuid: issued.uuid } })).uses).toBe(uses);
+    });
+
     it("counts a use only once the answer is ready, and answers a failing provider as such, never as a missing file", async () => {
         const uuid = await videoFile(false);
         const once = await grant(uuid, { max_uses: 1 });

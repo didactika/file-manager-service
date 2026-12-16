@@ -2,8 +2,10 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Attachment } from "@prisma/client";
 import type { z } from "zod";
+import DatabaseClock from "../../database/database-clock";
 import { PrismaService } from "../../database/prisma.service";
 import { activeClient, runTransaction } from "../../database/transaction-context";
+import EntityTags from "../../shared/http/entity-tags";
 import { ProblemError } from "../../shared/http/problem.error";
 import HashUtils from "../../shared/utils/hash.utils";
 import { AuditService } from "../audit/audit.service";
@@ -155,7 +157,7 @@ export class AttachmentsService {
      */
     public async put(identity: Identity, uuid: string, kind: string, key: string, body: z.infer<typeof AttachmentWriteSchema>, conditions: WriteConditions): Promise<{ created: boolean; attachment: Attachment }> {
         const file = await this.files.find(identity, uuid);
-        const [result] = await this.write(file, [{ ...body, kind, key, if_match: conditions.ifMatch, if_none_match: conditions.ifNoneMatch === "*" ? "*" : undefined }], true);
+        const [result] = await this.write(file, [{ ...body, kind, key, if_match: conditions.ifMatch, if_none_match: conditions.ifNoneMatch, fired_at: conditions.firedAt }], true);
 
         this.audit.record({ subject: identity.subject, action: "put_attachment", target: `${kind}/${key}`, targetUuid: uuid, result: "ok" });
 
@@ -193,7 +195,7 @@ export class AttachmentsService {
      */
     public async storeForOrder(identity: Identity, uuid: string, item: z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string }, conditions: WriteConditions, receipt: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }> {
         const file = await this.files.find(identity, uuid);
-        const [result] = await this.write(file, [{ ...item, if_match: conditions.ifMatch, if_none_match: conditions.ifNoneMatch === "*" ? "*" : undefined }], true, receipt);
+        const [result] = await this.write(file, [{ ...item, if_match: conditions.ifMatch, if_none_match: conditions.ifNoneMatch, fired_at: conditions.firedAt }], true, receipt);
 
         this.audit.record({ subject: identity.subject, action: "put_attachment", target: `${item.kind}/${item.key}`, targetUuid: uuid, result: "ok" });
 
@@ -269,18 +271,31 @@ export class AttachmentsService {
     }
 
     /**
-     * Whether the condition of a write holds for the attachment stored now.
+     * Whether the conditions of a write hold for the attachment stored now, as
+     * RFC 9110 evaluates them against its entity tag, the fingerprint of its
+     * content: `If-Match` (`*` or a list) and `If-None-Match` (`*` or a
+     * list).
      *
      * @param current - The attachment stored now, if any.
-     * @param ifMatch - The fingerprint it must have.
-     * @param ifNoneMatch - `*` when it must not exist.
+     * @param ifMatch - The `If-Match` of the request.
+     * @param ifNoneMatch - The `If-None-Match` of the request.
      * @returns Whether the write may go on.
      */
     private static conditionHolds(current: Attachment | undefined, ifMatch: string | undefined, ifNoneMatch: string | undefined): boolean {
-        if (ifNoneMatch === "*" && current) return false;
-        if (ifMatch && (!current || current.sha256 !== ifMatch.replaceAll('"', ""))) return false;
+        const tag = current ? current.sha256 : undefined;
 
-        return true;
+        return EntityTags.ifMatch(ifMatch, tag) && EntityTags.ifNoneMatch(ifNoneMatch, tag);
+    }
+
+    /**
+     * Whether the attachment stored now holds a write asked for after this one.
+     *
+     * @param current - The attachment stored now, if any.
+     * @param firedAt - When this write was asked for, when it is an order's.
+     * @returns Whether it does, so that this write must not replace it.
+     */
+    private static superseded(current: Attachment | undefined, firedAt: Date | undefined): boolean {
+        return Boolean(current?.firedAt && firedAt && current.firedAt > firedAt);
     }
 
     /**
@@ -297,7 +312,7 @@ export class AttachmentsService {
      * @returns The sheets of the items stored and whether each one was created.
      * @throws ProblemError 412 when a condition fails with `strict`; the error of the provider when a write fails, after undoing what it can.
      */
-    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: "*" })[], strict: boolean, receipt?: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }[]> {
+    private async write(file: FileWithLibrary, items: readonly (z.infer<typeof AttachmentWriteSchema> & { kind: string; key: string; if_match?: string; if_none_match?: string; fired_at?: Date })[], strict: boolean, receipt?: OrderReceipt): Promise<{ created: boolean; attachment: Attachment }[]> {
         const library = await this.resolver.openRow(file.library);
 
         library.provider.require("attachments");
@@ -317,7 +332,7 @@ export class AttachmentsService {
             const passes = prepared.flatMap((one) => {
                 const current = byId.get(`${one.item.kind}/${one.item.key}`);
 
-                if (AttachmentsService.conditionHolds(current, one.item.if_match, one.item.if_none_match)) return [{ ...one, current }];
+                if (AttachmentsService.conditionHolds(current, one.item.if_match, one.item.if_none_match) && !AttachmentsService.superseded(current, one.item.fired_at)) return [{ ...one, current }];
                 if (strict) throw ProblemError.preconditionFailed(`${one.item.kind}/${one.item.key} does not meet the condition of the request.`);
 
                 return [];
@@ -345,9 +360,11 @@ export class AttachmentsService {
 
             const results: { created: boolean; attachment: Attachment }[] = [];
             const events: OutboxEntry[] = [];
+            const now = written.length > 0 ? await DatabaseClock.now() : null;
 
             for (const one of written) {
                 const data = {
+                    firedAt: one.item.fired_at ?? now,
                     label: one.item.label ?? null,
                     language: one.item.language ?? null,
                     origin: one.item.origin,

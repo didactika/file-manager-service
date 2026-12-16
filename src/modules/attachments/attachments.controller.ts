@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from "@nestjs/common";
+import EntityTags from "../../shared/http/entity-tags";
 import { HalPages } from "../../shared/http/hal-pages";
-import { AttachmentBatchSchema, AttachmentListQuerySchema, AttachmentName, AttachmentWriteSchema } from "../../shared/http/api.schemas";
+import { AttachmentBatchSchema, AttachmentListQuerySchema, AttachmentPath, AttachmentWriteSchema } from "../../shared/http/api.schemas";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import FileMapper from "../files/file.mapper";
 import { AttachmentsService } from "./attachments.service";
@@ -54,13 +55,15 @@ export class AttachmentsController {
 
     /**
      * Reads an attachment: its sheet with `Accept: application/json`, its content
-     * otherwise. The `ETag` is the fingerprint of the content.
+     * otherwise. The `ETag` is the fingerprint of the content; with
+     * `If-None-Match` naming it, the answer is `304` without a body.
      *
      * @param identity - The caller.
      * @param uuid - The file.
      * @param kind - The kind of the attachment.
      * @param key - Its key.
      * @param accept - The `Accept` header.
+     * @param ifNoneMatch - The `If-None-Match` header.
      * @param reply - The reply.
      */
     @Get(":kind/:key")
@@ -71,26 +74,39 @@ export class AttachmentsController {
         @Param("kind") kind: string,
         @Param("key") key: string,
         @Headers("accept") accept: string | undefined,
+        @Headers("if-none-match") ifNoneMatch: string | undefined,
         @Res() reply: ReplyLike,
     ): Promise<void> {
-        AttachmentName.parse(kind);
-        AttachmentName.parse(key);
+        AttachmentsController.checkName(kind, key);
 
         if (!accept || accept.includes("application/json")) {
             const row = await this.attachments.get(identity, uuid, kind, key);
 
             if (row.sha256) reply.header("etag", `"${row.sha256}"`);
+            if (AttachmentsController.unchanged(ifNoneMatch, row.sha256)) {
+                reply.status(304).send("");
+
+                return;
+            }
 
             reply.status(200).header("content-type", "application/json").send(FileMapper.attachmentToApi(row));
 
             return;
         }
 
-        const { row, content } = await this.attachments.content(identity, uuid, kind, key);
+        const known = ifNoneMatch === undefined ? null : await this.attachments.get(identity, uuid, kind, key);
 
-        if (row.sha256) reply.header("etag", `"${row.sha256}"`);
+        if (known && AttachmentsController.unchanged(ifNoneMatch, known.sha256)) {
+            reply.header("etag", `"${known.sha256!}"`).status(304).send("");
 
-        reply.status(200).header("content-type", row.mediaType).send(content);
+            return;
+        }
+
+        const { row: read, content } = await this.attachments.content(identity, uuid, kind, key);
+
+        if (read.sha256) reply.header("etag", `"${read.sha256}"`);
+
+        reply.status(200).header("content-type", read.mediaType).send(content);
     }
 
     /**
@@ -118,7 +134,9 @@ export class AttachmentsController {
         @Headers("if-none-match") ifNoneMatch: string | undefined,
         @Res() reply: ReplyLike,
     ): Promise<void> {
-        const result = await this.attachments.put(identity, uuid, AttachmentName.max(40).parse(kind), AttachmentName.parse(key), AttachmentWriteSchema.parse(body), { ifMatch, ifNoneMatch });
+        AttachmentsController.checkName(kind, key);
+
+        const result = await this.attachments.put(identity, uuid, kind, key, AttachmentWriteSchema.parse(body), { ifMatch, ifNoneMatch });
 
         if (result.attachment.sha256) reply.header("etag", `"${result.attachment.sha256}"`);
 
@@ -144,6 +162,33 @@ export class AttachmentsController {
         @Param("key") key: string,
         @Headers("if-match") ifMatch: string | undefined,
     ): Promise<void> {
+        AttachmentsController.checkName(kind, key);
+
         await this.attachments.delete(identity, uuid, kind, key, ifMatch);
+    }
+
+    /**
+     * Checks the kind and the key an address names, the same for every
+     * method: a kind of at most 40 characters and a key of at most 120, of
+     * letters, digits, `_`, `.`, `:` and `-`.
+     *
+     * @param kind - The kind.
+     * @param key - The key.
+     * @throws ZodError 400 when either is not valid.
+     */
+    private static checkName(kind: string, key: string): void {
+        AttachmentPath.parse({ kind, key });
+    }
+
+    /**
+     * Whether `If-None-Match` names the content stored now, so that the client
+     * already has it.
+     *
+     * @param ifNoneMatch - The header.
+     * @param sha256 - The fingerprint of the content stored now; null when it is not known.
+     * @returns Whether it does.
+     */
+    private static unchanged(ifNoneMatch: string | undefined, sha256: string | null): boolean {
+        return ifNoneMatch !== undefined && sha256 !== null && !EntityTags.ifNoneMatch(ifNoneMatch, sha256);
     }
 }

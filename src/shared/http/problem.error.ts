@@ -10,6 +10,7 @@ export class ProblemError extends Error {
      * @param detail - What happened, for a person; never internal data.
      * @param retryAfterSeconds - When trying again may work, written as `Retry-After`.
      * @param extensions - Members the problem adds to the standard ones, such as the `reason` of a gone grant.
+     * @param headers - Headers the answer carries, such as the `Content-Range` of a range that cannot be served.
      */
     public constructor(
         public readonly status: number,
@@ -17,6 +18,7 @@ export class ProblemError extends Error {
         public readonly detail?: string,
         public readonly retryAfterSeconds?: number,
         public readonly extensions?: Readonly<Record<string, unknown>>,
+        public readonly headers?: Readonly<Record<string, string>>,
     ) {
         super(detail ?? code);
         this.name = "ProblemError";
@@ -66,6 +68,16 @@ export class ProblemError extends Error {
     }
 
     /**
+     * The caller has used up its requests for now.
+     *
+     * @param retryAfterSeconds - When its window ends, written as `Retry-After`.
+     * @returns The error.
+     */
+    public static rateLimited(retryAfterSeconds: number): ProblemError {
+        return new ProblemError(429, "rate_limited", "Too many requests; try again later.", retryAfterSeconds);
+    }
+
+    /**
      * The state of the object does not allow the operation.
      *
      * @param code - The stable code.
@@ -95,6 +107,16 @@ export class ProblemError extends Error {
      */
     public static notSupported(capability: string, provider: string): ProblemError {
         return new ProblemError(501, "not_supported", `The provider ${provider} does not offer ${capability}.`);
+    }
+
+    /**
+     * The range of bytes asked for covers no byte of the content.
+     *
+     * @param size - The size of the content, when known; the answer tells it in `Content-Range`.
+     * @returns The error.
+     */
+    public static rangeNotSatisfiable(size: number | null): ProblemError {
+        return new ProblemError(416, "range_not_satisfiable", "The range asked for is outside the content.", undefined, undefined, size === null ? undefined : { "content-range": `bytes */${size}` });
     }
 
     /**

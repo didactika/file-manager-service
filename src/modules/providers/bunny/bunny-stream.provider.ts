@@ -1,14 +1,17 @@
 import { Injectable } from "@nestjs/common";
-import { createHash, createHmac } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 import { z } from "zod";
+import ByteRanges from "../../../shared/http/byte-ranges";
 import { ProblemError } from "../../../shared/http/problem.error";
 import HashUtils from "../../../shared/utils/hash.utils";
 import { StorageProvider } from "../core/storage-provider";
 import { ProviderCallsService } from "../core/provider-calls.service";
 import BunnyToken from "./bunny-token";
+import BunnyTusSignature from "./bunny-tus-signature";
 import type {
     AttachmentContent,
+    ByteRangeRequest,
     Capability,
     LibraryContext,
     ListedPage,
@@ -127,7 +130,7 @@ export class BunnyStreamProvider extends StorageProvider {
     public override async uploadGrant(library: LibraryContext, providerRef: string, _object: NewObject, expiresAt: Date): Promise<UploadGrant> {
         const settings = this.settingsSchema.parse(library.settings);
         const expire = Math.floor(expiresAt.getTime() / 1000);
-        const signature = createHash("sha256").update(`${library.externalId}${library.credentials.api_key ?? ""}${expire}${providerRef}`).digest("hex");
+        const signature = BunnyTusSignature.sign(library.externalId, library.credentials.api_key ?? "", expire, providerRef);
 
         return {
             protocol: "tus",
@@ -238,28 +241,34 @@ export class BunnyStreamProvider extends StorageProvider {
     }
 
     /**
-     * Reads a rendition through the pull zone. A 404 is content that is not
-     * there; any other refusal (a 403 of a pull zone that does not take the
-     * service) is a failure of the provider, never an absence.
+     * Reads a rendition through the pull zone, or one range of it, which the
+     * pull zone serves. A 404 is content that is not there; a 416, a range
+     * outside it; any other refusal (a 403 of a pull zone that does not take
+     * the service) is a failure of the provider, never an absence.
      *
      * @param library - The library.
      * @param providerRef - The guid of the video.
      * @param rendition - The rendition.
+     * @param range - The range of bytes asked for.
      * @returns The content.
      */
-    public async read(library: LibraryContext, providerRef: string, rendition: string): Promise<ObjectContent> {
+    public async read(library: LibraryContext, providerRef: string, rendition: string, range?: ByteRangeRequest): Promise<ObjectContent> {
         const url = this.pullZoneUrl(library, `/${encodeURIComponent(providerRef)}/${BunnyStreamProvider.renditionPath(rendition)}`, new Date(Date.now() + 3600_000));
-        const response = await this.calls.fetch({ provider: this.name, operation: "read_video", library: library.externalId, subject: providerRef, retry: false }, url, { method: "GET", headers: BunnyStreamProvider.cameFrom(url), timeoutMs: null, accept: [404] });
+        const headers = { ...BunnyStreamProvider.cameFrom(url), ...(range ? { range: ByteRanges.header(range) } : {}) };
+        const response = await this.calls.fetch({ provider: this.name, operation: "read_video", library: library.externalId, subject: providerRef, retry: false }, url, { method: "GET", headers, timeoutMs: null, accept: [404, 416] });
 
-        if (response.status === 404 || !response.body) {
+        if (response.status === 404 || response.status === 416 || !response.body) {
             await response.body?.cancel().catch(() => undefined);
+
+            if (response.status === 416) throw ProblemError.rangeNotSatisfiable(ByteRanges.readUnsatisfied(response.headers.get("content-range")));
 
             throw ProblemError.notFound("Content");
         }
 
         const length = response.headers.get("content-length");
+        const sent = response.status === 206 ? ByteRanges.readContentRange(response.headers.get("content-range")) : null;
 
-        return { stream: Readable.fromWeb(response.body as never), sizeBytes: length ? Number(length) : null, mediaType: response.headers.get("content-type") ?? "video/mp4" };
+        return { stream: Readable.fromWeb(response.body as never), sizeBytes: length ? Number(length) : null, mediaType: response.headers.get("content-type") ?? "video/mp4", ...(sent ? { range: sent } : {}) };
     }
 
     /** @inheritdoc */

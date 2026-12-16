@@ -31,7 +31,7 @@ export class OpenApiContract {
     public operations(): string[] {
         const paths = this.document.paths as Record<string, Record<string, unknown>>;
 
-        return Object.entries(paths).flatMap(([route, item]) => Object.keys(item).filter((key) => ["get", "post", "put", "patch", "delete"].includes(key)).map((method) => `${method.toUpperCase()} ${route}`));
+        return Object.entries(paths).flatMap(([route, item]) => Object.keys(item).filter((key) => ["get", "head", "post", "put", "patch", "delete"].includes(key)).map((method) => `${method.toUpperCase()} ${route}`));
     }
 
     /**
@@ -55,7 +55,7 @@ export class OpenApiContract {
 
         if (!content || answer.body === null || answer.body === "") return [];
 
-        const type = Object.keys(content).find((one) => answer.contentType.includes(one)) ?? Object.keys(content)[0]!;
+        const type = Object.keys(content).find((one) => answer.contentType.includes(one)) ?? (content["*/*"] ? "*/*" : Object.keys(content)[0]!);
         const schema = content[type]?.schema;
 
         if (!schema || !type.includes("json")) return [];

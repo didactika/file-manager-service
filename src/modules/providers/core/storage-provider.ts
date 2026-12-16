@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { ProblemError } from "../../../shared/http/problem.error";
 import type {
     AttachmentContent,
+    ByteRangeRequest,
     Capability,
     LibraryContext,
     ListedPage,
@@ -94,14 +95,18 @@ export abstract class StorageProvider {
     public abstract stat(library: LibraryContext, providerRef: string): Promise<ObjectState | null>;
 
     /**
-     * Reads the content of a file through the service.
+     * Reads the content of a file through the service, or one range of it.
+     * A module that cannot read a range reads the whole content, without
+     * `range` in the answer, which the service then sends whole.
      *
      * @param library - The library.
      * @param providerRef - Where the provider keeps the file.
      * @param rendition - The rendition to read.
-     * @returns The content.
+     * @param range - The range of bytes asked for, when only one is wanted.
+     * @returns The content, with the range it carries when it is one.
+     * @throws ProblemError 416 when the range covers no byte of the content.
      */
-    public abstract read(library: LibraryContext, providerRef: string, rendition: string): Promise<ObjectContent>;
+    public abstract read(library: LibraryContext, providerRef: string, rendition: string, range?: ByteRangeRequest): Promise<ObjectContent>;
 
     /**
      * Deletes a file and its attachments at the provider. Deleting what is not

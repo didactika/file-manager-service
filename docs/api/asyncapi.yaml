@@ -29,6 +29,14 @@ info:
     `invalid_order`, and otherwise it is not answered. A `store_attachment` whose only fault is its
     attachment is answered with `attachment_refused` (`invalid_attachment`).
 
+    **Reading orders.** An order may carry fields this version does not know, at any level but
+    inside the `attachment` of `store_attachment`: they are left out and the order is taken, so
+    that a sender may add a field before this service reads it. Text with NUL characters or broken
+    UTF-16 (half of a surrogate pair), which the database cannot keep, makes the order not valid
+    wherever it is: it is still kept by the inbox, never taken back for ever, and answered once with
+    `invalid_order` (`invalid_attachment` in the attachment); the answer gives back at most 200
+    characters of `reference`, with those characters replaced by U+FFFD.
+
     **Naming.** The type of a message is its routing key on a topic exchange:
     `<EVENT_NAMESPACE>.<name>`, where the namespace is the one of the service that owns the
     message. `EVENT_NAMESPACE` is a setting; this document uses the default `file-manager`. The
@@ -211,7 +219,10 @@ operations:
     description: >-
       Queued as one job per order message. The check of `replace` and the write are one
       decision: if a person changes the attachment in between, the write is refused by its
-      conditions and the decision is made again on what is there now.
+      conditions and the decision is made again on what is there now. The attachment keeps when
+      the write it holds was asked for (the `fired_at` of its order, or the moment the API wrote
+      it), and an order asked for before it is refused with `superseded`, whatever its `replace`
+      and whatever order the orders arrive in: the newest by `fired_at` stays.
     messages: [{$ref: '#/channels/storeAttachment/messages/StoreAttachment'}]
   receiveReadAttachment:
     action: receive
@@ -538,8 +549,10 @@ components:
         `replace` says what to do when the attachment is already there: `always` writes over
         it; `generated_only` writes when there is none or the one there was generated, and
         refuses with `manual_exists` when a person wrote it; `never` writes only when there is
-        none and refuses with `exists` otherwise. The content is at most 5 MiB once decoded, and
-        the whole order at most `EVENT_MAX_BYTES` of the sender.
+        none and refuses with `exists` otherwise. Whatever `replace` says, an order whose
+        `fired_at` is before the write the attachment holds is refused with `superseded`. The
+        content is at most 5 MiB once decoded, and the whole order at most `EVENT_MAX_BYTES` of the
+        sender.
       tags: [{$ref: '#/components/tags/command'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:
@@ -696,7 +709,8 @@ components:
         does not exist. `invalid_attachment`: the attachment does not follow its schema, is
         larger than 5 MiB or its library does not keep attachments. `invalid_order`: the order
         itself does not follow its schema (`attachment` then names what the order sent, empty
-        when it sent nothing). None of these is retryable.
+        when it sent nothing). `superseded`: the attachment holds a write asked for after this
+        order, by `fired_at`, through another order or the API. None of these is retryable.
         `retries_exhausted` (retryable): the order failed every attempt.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
@@ -718,7 +732,7 @@ components:
               failure:
                 allOf:
                   - { $ref: '#/components/schemas/Failure' }
-                  - { type: object, properties: {reason_code: {enum: [manual_exists, exists, file_not_found, invalid_attachment, invalid_order, retries_exhausted]}} }
+                  - { type: object, properties: {reason_code: {enum: [manual_exists, exists, superseded, file_not_found, invalid_attachment, invalid_order, retries_exhausted]}} }
       examples:
         - name: manualExists
           payload:
@@ -729,6 +743,15 @@ components:
             file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
             attachment: { kind: caption, key: caption-es }
             failure: { reason_code: manual_exists, message: A person wrote the attachment; it is not replaced., retryable: false }
+        - name: superseded
+          payload:
+            uuid: 7a9c1e3f-5b7d-4f9a-8c1e-3f5b7d9f1a3c
+            fired_at: '2026-12-11T09:41:00.000Z'
+            request: { uuid: 2b4d6f8a-0c2e-4a6c-9e0a-2c4e6a8c0e2b, reference: captioning-100002 }
+            requester: captioning
+            file: { uuid: 0d0f4a8e-3c55-4a43-9d57-6f6a1b2c3d4e }
+            attachment: { kind: caption, key: caption-es }
+            failure: { reason_code: superseded, message: The attachment holds a write asked for after this order., retryable: false }
     ReadAttachment:
       name: read_attachment
       title: Read attachment
@@ -1438,7 +1461,7 @@ components:
       description: The request of an order, as the requester names it.
       properties:
         uuid: { type: string, format: uuid, description: 'Chosen by the requester; it recognises the answer.' }
-        reference: { type: [string, 'null'], maxLength: 200, description: 'An opaque text of the requester, given back unchanged. No secrets, no personal data.' }
+        reference: { type: [string, 'null'], maxLength: 200, description: 'An opaque text of the requester, given back unchanged. No secrets, no personal data, no NUL characters nor broken UTF-16.' }
     AnsweredRequest:
       type: object
       required: [uuid, reference]
@@ -1467,11 +1490,11 @@ components:
       properties:
         kind: { type: string, maxLength: 40, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$', description: 'Class of the attachment, for example `caption` or `thumbnail`.' }
         key: { type: string, maxLength: 120, pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]*$', description: Unique inside the file and the kind. }
-        label: { type: [string, 'null'], maxLength: 255 }
+        label: { type: [string, 'null'], maxLength: 255, description: 'Without NUL characters or broken UTF-16.' }
         language: { type: [string, 'null'], description: 'One BCP 47 tag, or `mul`.' }
         origin: { type: string, enum: [manual, generated], default: manual }
         media_type: { type: string, description: 'Media type of the content, for example `text/vtt`.' }
-        content: { type: string, minLength: 1, description: The content, as encoding says. }
+        content: { type: string, minLength: 1, description: 'The content, as encoding says: text without NUL characters or broken UTF-16 with `utf-8`; with `base64`, base64 of at least one byte (groups of four characters, padding only at the end, line breaks allowed). Anything else is refused with `invalid_attachment`.' }
         encoding: { type: string, enum: [utf-8, base64], default: utf-8 }
     NamedAttachment:
       type: object

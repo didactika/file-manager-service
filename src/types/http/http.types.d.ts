@@ -8,3 +8,11 @@ export interface ReplyLike {
     /** The response of Node under the reply, which says when the client went away. */
     readonly raw?: ClientConnection;
 }
+
+/** The part of a request the check of its input reads. */
+export interface InputRequest {
+    readonly params?: unknown;
+    readonly query?: unknown;
+    readonly body?: unknown;
+    readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+}

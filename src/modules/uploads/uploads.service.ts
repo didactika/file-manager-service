@@ -6,6 +6,7 @@ import { runTransaction } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
 import HashUtils from "../../shared/utils/hash.utils";
 import { FileStateService } from "../files/file-state.service";
+import { ProviderCleanup } from "../files/provider-cleanup";
 import { LibraryResolver } from "../libraries/library.resolver";
 import { ProviderError } from "../providers/core/provider.error";
 import type { FileWithLibrary } from "../../types/files/files.types";
@@ -21,6 +22,9 @@ import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
  * with 409 until the first ends. A request that fails hands the upload back,
  * so that it can be sent again until it expires, unless the provider refused
  * the content for good, which fails the file.
+ *
+ * A file deleted while its content arrives does not keep it: once the
+ * provider has it, the content is removed again and the request answered 410.
  */
 @Injectable()
 export class UploadsService {
@@ -31,6 +35,7 @@ export class UploadsService {
         private readonly prisma: PrismaService,
         private readonly resolver: LibraryResolver,
         private readonly state: FileStateService,
+        private readonly cleanup: ProviderCleanup,
     ) {}
 
     /**
@@ -83,7 +88,7 @@ export class UploadsService {
      * @param mediaType - Its media type.
      * @param claimed - The upload this request claimed, handed back when it fails.
      * @returns The status of the file once the content is in.
-     * @throws ProblemError 413 when the content passes `PROXY_UPLOAD_MAX_BYTES`.
+     * @throws ProblemError 413 when the content passes `PROXY_UPLOAD_MAX_BYTES`, 410 `file_deleted` when the file was deleted while it arrived.
      */
     public async deliver(library: OpenLibrary, file: FileWithLibrary, body: Readable, declaredBytes: number | null, mediaType: string, claimed?: bigint): Promise<string> {
         const limit = this.limit();
@@ -126,6 +131,12 @@ export class UploadsService {
             throw error;
         }
 
+        if (!(await this.prisma.file.findUnique({ where: { id: file.id }, select: { id: true } }))) {
+            await this.discard(library, file);
+
+            throw ProblemError.gone("file_deleted", "deleted", "The file was deleted while its content arrived.");
+        }
+
         const stat = await library.provider.stat(library.context, file.providerRef);
 
         await runTransaction(async (tx) => {
@@ -135,6 +146,25 @@ export class UploadsService {
         const outcome = await this.state.apply(library, file, stat ? { ...stat, received: true, sizeBytes: stat.sizeBytes ?? received } : null);
 
         return outcome === "available" ? "available" : outcome === "failed" ? "failed" : "processing";
+    }
+
+    /**
+     * Removes the content of a file deleted while it arrived: a removal job is
+     * queued first, so that a provider that fails now is asked again, and
+     * cancelled once the provider removed it.
+     *
+     * @param library - The open library of the file.
+     * @param file - The file, deleted here.
+     */
+    private async discard(library: OpenLibrary, file: FileWithLibrary): Promise<void> {
+        const jobs = await this.cleanup.scheduleDeletions([file]);
+
+        try {
+            await library.provider.remove(library.context, file.providerRef);
+            await this.cleanup.cancel(jobs, "removed at once");
+        } catch (error) {
+            this.logger.warn(`${library.provider.name} could not remove the content of the deleted file ${file.uuid} now; its removal job will: ${error instanceof Error ? error.message : String(error)}`);
+        }
     }
 
     /**

@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Head, Headers, HttpCode, Param, ParseUUIDPipe, Post, Res } from "@nestjs/common";
 import { GrantCreateSchema } from "../../shared/http/api.schemas";
+import ByteRanges from "../../shared/http/byte-ranges";
 import { CurrentIdentity, PublicRoute, RequireScope } from "../auth/auth.decorators";
 import { GrantStreamWatch } from "./grant-stream-watch";
 import { GrantsService } from "./grants.service";
@@ -58,17 +59,44 @@ export class GrantsController {
     }
 
     /**
-     * Redeems a read grant: redirects to the provider, or streams the content
-     * when the provider cannot sign an address, cut when the client leaves and
-     * when the grant expires or is revoked. The token is the credential.
+     * Tells what a read grant gives, without using it: the same checks and
+     * refusals as a redemption, and the type and size of the content in the
+     * headers, but no use counted, no address of the provider and no content.
+     * Declared before the `GET` of the same address, so that it replaces the
+     * `HEAD` the server would derive from it, which would redeem the grant.
      *
      * @param token - The token.
      * @param reply - The reply.
      */
+    @Head("content/:token")
+    @PublicRoute()
+    public async inspect(@Param("token") token: string, @Res() reply: ReplyLike): Promise<void> {
+        const inspection = await this.grants.inspect(token);
+
+        reply.header("content-type", inspection.mediaType);
+
+        if (inspection.sizeBytes !== null) reply.header("content-length", String(inspection.sizeBytes));
+        if (inspection.streamed) reply.header("accept-ranges", "bytes");
+
+        reply.status(200).send("");
+    }
+
+    /**
+     * Redeems a read grant: redirects to the provider, or streams the content
+     * when the provider cannot sign an address, cut when the client leaves and
+     * when the grant expires or is revoked. The token is the credential. A
+     * stream serves one range of bytes when `Range` asks for one (`206`), and
+     * answers `416` without counting a use when it is outside the content; a
+     * `Range` it does not serve (several ranges, another unit) is ignored.
+     *
+     * @param token - The token.
+     * @param range - The `Range` header.
+     * @param reply - The reply.
+     */
     @Get("content/:token")
     @PublicRoute()
-    public async redeem(@Param("token") token: string, @Res() reply: ReplyLike): Promise<void> {
-        const redemption = await this.grants.redeem(token);
+    public async redeem(@Param("token") token: string, @Headers("range") range: string | undefined, @Res() reply: ReplyLike): Promise<void> {
+        const redemption = await this.grants.redeem(token, ByteRanges.parse(range) ?? undefined);
 
         if (redemption.kind === "redirect") {
             reply.status(302).header("location", redemption.url).send("");
@@ -79,10 +107,11 @@ export class GrantsController {
         const { content } = redemption;
 
         this.watch.watch(redemption.grant.id, redemption.grant.msUntilExpiry, content.stream, reply.raw);
-        reply.header("content-type", content.mediaType);
+        reply.header("content-type", content.mediaType).header("accept-ranges", "bytes");
 
         if (content.sizeBytes !== null) reply.header("content-length", String(content.sizeBytes));
+        if (content.range) reply.header("content-range", ByteRanges.contentRange(content.range));
 
-        reply.status(200).send(content.stream);
+        reply.status(content.range ? 206 : 200).send(content.stream);
     }
 }

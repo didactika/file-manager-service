@@ -57,6 +57,7 @@ describe("Google Cloud Storage", () => {
     let created = false;
 
     objectStoreContract({
+        wholeOnRange: true,
         signedUrlsReachable: false,
         setup: async () => {
             if (!created) {
@@ -81,6 +82,7 @@ describe("Azure Blob Storage", () => {
     let created = false;
 
     objectStoreContract({
+        wholeOnRange: true,
         setup: async () => {
             if (!created) {
                 const service = new BlobServiceClient(AZURE_ENDPOINT, new StorageSharedKeyCredential("devstoreaccount1", AZURITE_KEY));

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AttachmentName, AttachmentWriteSchema, LanguageTag } from "../../shared/http/api.schemas";
+import { AttachmentFields, AttachmentName, checkAttachmentContent, LanguageTag, StoredText } from "../../shared/http/api.schemas";
 import type { NamedAttachment } from "../../types/attachments/attachments.types";
 
 /** The envelope every message carries. */
@@ -11,7 +11,7 @@ const EnvelopeSchema = z.object({
 /** The request of an order: the identifier the requester chose, and its own reference. */
 export const OrderRequestSchema = z.object({
     uuid: z.uuid(),
-    reference: z.string().max(200).nullable().optional(),
+    reference: StoredText(0, 200).nullable().optional(),
 });
 
 /** The `EVENT_NAMESPACE` of the service that sends an order. */
@@ -21,6 +21,22 @@ export const RequesterSchema = z.string().min(1).max(64).regex(/^[a-z0-9][a-z0-9
 export const OrderOriginSchema = EnvelopeSchema.extend({
     request: OrderRequestSchema,
     requester: RequesterSchema,
+});
+
+/**
+ * Enough of an order to answer it when it is not valid: its envelope, its
+ * request and its requester, whatever its `reference` holds; the answer gives
+ * back at most 200 characters of it, with what the database cannot keep
+ * replaced.
+ */
+export const AnswerableOriginSchema = EnvelopeSchema.extend({
+    request: z.object({ uuid: z.uuid(), reference: z.string().nullable().optional() }),
+    requester: RequesterSchema,
+});
+
+/** Enough of an order about a file to answer it when it is not valid. */
+export const AnswerableAddressSchema = AnswerableOriginSchema.extend({
+    file: z.object({ uuid: z.uuid() }),
 });
 
 /** What every order about a file names: its envelope, its request, its requester and its file. */
@@ -53,16 +69,16 @@ export const RevokeReadGrantOrderSchema = OrderOriginSchema.extend({
 
 /** The order `issue_read_grant`. */
 export const IssueReadGrantOrderSchema = OrderAddressSchema.extend({
-    rendition: z.string().min(1).max(120),
+    rendition: StoredText(1, 120),
     expires_in_seconds: z.number().int().min(60).optional(),
     max_uses: z.number().int().min(1).max(1_000_000).nullable().optional(),
 });
 
 /** The attachment of `store_attachment`: the body of the API with its kind and key. */
-export const OrderAttachmentSchema = AttachmentWriteSchema.extend({
+export const OrderAttachmentSchema = AttachmentFields.extend({
     kind: AttachmentName.max(40),
     key: AttachmentName,
-});
+}).superRefine(checkAttachmentContent);
 
 /** What `store_attachment` does when the attachment is already there. */
 export const ReplacePolicySchema = z.enum(["always", "generated_only", "never"]);
@@ -102,6 +118,6 @@ export const ReadAttachmentOrderSchema = OrderAddressSchema.extend({
  * attachment does not validate is refused with `invalid_attachment` instead of
  * being ignored.
  */
-export const StoreAttachmentAddressSchema = OrderAddressSchema.extend({
+export const StoreAttachmentAddressSchema = AnswerableAddressSchema.extend({
     attachment: z.object({ kind: z.string().min(1).max(40), key: z.string().min(1).max(120) }),
 });

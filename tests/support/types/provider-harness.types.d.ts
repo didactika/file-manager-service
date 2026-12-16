@@ -7,4 +7,6 @@ export interface ContractOptions {
     readonly setup: () => Promise<{ provider: StorageProvider; library: LibraryContext }>;
     /** Whether an address signed by the provider can be fetched from the tests. */
     readonly signedUrlsReachable?: boolean;
+    /** Whether the module reads a file whole when asked for a range: those that always sign an address leave ranges to it. */
+    readonly wholeOnRange?: boolean;
 }

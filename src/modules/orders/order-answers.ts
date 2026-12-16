@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { PrismaService } from "../../database/prisma.service";
 import { activeClient, runTransaction } from "../../database/transaction-context";
+import StorableText from "../../shared/utils/storable-text.utils";
 import { EventOutbox } from "../events/event-outbox";
 import type { FileManagerEvent, OrderOriginBody } from "../../types/events/event.types";
 import type { OrderOriginDetails } from "../../types/queue/process-details.types";
@@ -93,6 +94,9 @@ export class OrderAnswers {
 
     /**
      * Writes the answer to an order, in the transaction open when there is one.
+     * What it echoes of the order has any NUL character or broken UTF-16
+     * replaced, so that the answer to an order refused for carrying one can
+     * still be stored and sent.
      *
      * @param orderUuid - The `uuid` of the order message.
      * @param event - The answer.
@@ -100,7 +104,7 @@ export class OrderAnswers {
      */
     public async answer(orderUuid: string, event: FileManagerEvent): Promise<void> {
         await runTransaction(async () => {
-            await this.outbox.record([{ ...event, uuid: OrderAnswers.uuidOf(orderUuid, "answer"), answer: true }]);
+            await this.outbox.record([{ ...StorableText.cleaned(event), uuid: OrderAnswers.uuidOf(orderUuid, "answer"), answer: true }]);
             await OrderAnswers.remember(orderUuid, event.name);
         });
     }

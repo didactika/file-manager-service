@@ -159,6 +159,8 @@ model Attachment {
   mediaType    String                 @map("media_type") @db.VarChar(255)
   sizeBytes    Int                    @map("size_bytes")
   providerRef  String                 @map("provider_ref") @db.VarChar(1024)
+  /// When the write it holds was asked for: the fired_at of its order, or when the API wrote it. Null for attachments written before it was kept.
+  firedAt      DateTime?              @map("fired_at") @db.Timestamptz(3)
   updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   file File @relation(fields: [fileId], references: [id], onDelete: Cascade)

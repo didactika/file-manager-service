@@ -23,6 +23,16 @@ export type Redemption =
     | { kind: "redirect"; url: string }
     | { kind: "stream"; content: ObjectContent; grant: { readonly id: bigint; readonly msUntilExpiry: number } };
 
+/** What a grant that works gives, as `HEAD` tells it without using the grant. */
+export interface GrantInspection {
+    /** The media type of the content, as the file declares it. */
+    readonly mediaType: string;
+    /** Its size, when the grant reads the original and its size is known. */
+    readonly sizeBytes: number | null;
+    /** Whether the service streams the content itself, and so serves ranges, instead of redirecting to the provider. */
+    readonly streamed: boolean;
+}
+
 /** What a grant is asked for, once the file and its rendition were checked. */
 export interface GrantIssue {
     /** The key of the rendition it reads. */

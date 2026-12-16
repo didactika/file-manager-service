@@ -1,4 +1,5 @@
 import { Controller, Headers, HttpCode, Post, Req } from "@nestjs/common";
+import { StreamBody } from "../../shared/http/stream-body.decorator";
 import { CurrentIdentity, RequireScope } from "../auth/auth.decorators";
 import { RouteLibrary } from "../libraries/library.decorators";
 import { FormUploadService } from "./form-upload.service";
@@ -27,6 +28,7 @@ export class FormUploadController {
     @Post("libraries/:provider/:external_id/files/upload")
     @HttpCode(201)
     @RequireScope("files:write")
+    @StreamBody()
     public async upload(@CurrentIdentity() identity: Identity, @RouteLibrary() library: LibraryName, @Headers("content-type") type: string | undefined, @Req() request: StreamRequest): Promise<Record<string, unknown>> {
         return await this.uploads.upload(identity, library, request.body, type);
     }

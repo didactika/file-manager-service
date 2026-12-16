@@ -1,12 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { Readable } from "node:stream";
 import { z } from "zod";
+import { KeyPrefix } from "../core/key-prefix";
 import { ProblemError } from "../../../shared/http/problem.error";
 import MediaTypes from "../core/media-types";
 import { ObjectStoreProvider } from "../core/object-store.provider";
 import type { KeyPage, ListedKey, StoredObject } from "../../../types/providers/object-store.types";
 import { ProviderCallsService } from "../core/provider-calls.service";
-import type { Capability, LibraryContext, ObjectContent, ProviderTerms } from "../../../types/providers/provider.types";
+import type { Capability, LibraryContext, ObjectContent, ProviderTerms, ResolvedRange } from "../../../types/providers/provider.types";
+import ByteRanges from "../../../shared/http/byte-ranges";
 
 /**
  * Any WebDAV server: Nextcloud, ownCloud, Apache, nginx, rclone… The library is
@@ -30,7 +32,7 @@ export class WebdavProvider extends ObjectStoreProvider {
     public readonly settingsSchema = z
         .object({
             base_url: z.url({ protocol: /^https?$/ }),
-            prefix: z.string().max(255).optional(),
+            prefix: KeyPrefix.optional(),
         })
         .strict();
 
@@ -57,17 +59,19 @@ export class WebdavProvider extends ObjectStoreProvider {
     }
 
     /** @inheritdoc */
-    protected async getObject(library: LibraryContext, key: string): Promise<ObjectContent> {
-        const response = await this.request(library, "get_object", key, key, { method: "GET", timeoutMs: null, accept: [404] } as RequestInit);
+    protected async getObject(library: LibraryContext, key: string, range?: ResolvedRange): Promise<ObjectContent> {
+        const response = await this.request(library, "get_object", key, key, { method: "GET", headers: range ? { range: ByteRanges.header(range) } : {}, timeoutMs: null, accept: [404] } as RequestInit);
 
         if (response.status === 404 || !response.body) throw ProblemError.notFound("Content");
 
         const length = response.headers.get("content-length");
+        const sent = response.status === 206 ? ByteRanges.readContentRange(response.headers.get("content-range")) : null;
 
         return {
             stream: Readable.fromWeb(response.body as never),
             sizeBytes: length ? Number(length) : null,
             mediaType: response.headers.get("content-type") ?? MediaTypes.fromName(key),
+            ...(sent ? { range: sent } : {}),
         };
     }
 

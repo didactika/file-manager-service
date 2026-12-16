@@ -1,8 +1,8 @@
 import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { ResilientEventPublisher } from "@resilientmq/core";
 import { EventStores } from "./event-stores";
 import { OutboxSettlement } from "./outbox-settlement";
+import { SteadyEventPublisher } from "./steady-event-publisher";
 import ResilientMqLoggingAdapter from "./resilient-mq-logging.adapter";
 
 /**
@@ -15,7 +15,7 @@ import ResilientMqLoggingAdapter from "./resilient-mq-logging.adapter";
 export class EventPublisherService implements OnApplicationShutdown {
     private readonly logger = new Logger(EventPublisherService.name);
 
-    private publisher?: ResilientEventPublisher;
+    private publisher?: SteadyEventPublisher;
 
     public constructor(
         private readonly config: ConfigService,
@@ -33,7 +33,7 @@ export class EventPublisherService implements OnApplicationShutdown {
         const stores = await this.stores.load();
         const url = new URL(this.config.getOrThrow<string>("RABBITMQ_URL"));
 
-        this.publisher = new ResilientEventPublisher({
+        this.publisher = new SteadyEventPublisher({
             connection: {
                 protocol: url.protocol.replace(":", "") as "amqp" | "amqps",
                 hostname: url.hostname,

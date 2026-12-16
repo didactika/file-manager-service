@@ -109,3 +109,58 @@ Las cifras respaldan los valores predeterminados. La memoria del proceso de la A
 La herramienta ejecuta, por orden: la creación de `BENCH_FILES` archivos en diez carpetas, la subida de 64 KiB a cada uno a través del servicio, 200 lecturas de una página de 50, 1000 lecturas de un archivo, 100 lecturas en lote de 100 archivos, la subida y la lectura del archivo grande, la creación y el uso de 200 permisos de un solo uso, una llamada con una clave incorrecta y 500 llamadas con la correcta. Imprime los resultados como JSON: para cada operación cronometrada, el número de operaciones, los segundos, el ritmo por segundo y p50, p95 y p99 en milisegundos; para el archivo grande, su tamaño, los segundos y los MiB/s.
 
 La herramienta no lee la memoria ni cronometra las sincronizaciones. Lea la memoria del proceso de la API durante la transferencia grande con las herramientas de su sistema, como `docker stats`. Para cronometrar una sincronización, cree archivos directamente en el directorio de una biblioteca local, pida `POST /v1/libraries/{provider}/{external_id}/sync` y compare `created_at` y `finished_at` de su tarea.
+
+## Un catálogo del tamaño de producción
+
+Medido el 16 de diciembre de 2026 en una estación de trabajo, con PostgreSQL 17 y RabbitMQ 4 en cuatro núcleos propios y el simulador de Bunny de las pruebas, nunca Bunny: lo que cuesta el servicio con un catálogo de miles de vídeos de Bunny Stream, cada uno con sus versiones, subtítulos y permisos de lectura.
+
+### Sincronizar una biblioteca que no cambió
+
+`tests/integration/sync-cost.spec.ts` (`SYNC_COST_VIDEOS` fija el tamaño de la biblioteca) sincroniza una biblioteca de Bunny Stream de vídeos con tres versiones MP4 y dos subtítulos cada uno, y luego la vuelve a sincronizar sin cambios.
+
+| Vídeos | Primera sincronización | Segunda, antes | Segunda, después |
+|---|---|---|---|
+| 300 | 0,9 s | 11,1 s, 300 archivos contados como actualizados | 0,2 s, ninguno actualizado |
+| 2 000 | 3,3 s | Más de 60 s | 0,8 s, ninguno actualizado |
+
+Antes, cada archivo de una biblioteca sin cambios se volvía a escribir en cada sincronización: sus versiones y los datos de su proveedor se comparaban, como texto JSON, con lo que devolvía PostgreSQL, y `jsonb` guarda las claves de un objeto en su propio orden. Ahora se comparan por su contenido. La segunda sincronización solo publica `library_synchronised`, así que un catálogo que no cambió nunca se vuelve a anunciar.
+
+### El contenido a través del servicio
+
+`tests/integration/stream-cost.spec.ts` (`STREAM_COST_MIB`, `STREAM_COST_STREAMS`) lee un archivo del disco local con permisos de lectura, la mitad entero y la otra mitad un rango de su mitad central, todos a la vez, en un servidor a la escucha.
+
+| Archivo | Lecturas a la vez | Bytes leídos | Velocidad | Memoria del proceso |
+|---|---|---|---|---|
+| 1 GiB | 16 (8 enteras, 8 rangos de 512 MiB) | 12 GiB | 310 MiB/s en total | 84 MiB más que sus 223 MiB en reposo |
+
+El contenido se pasa según llega; ninguna lectura guarda en memoria un archivo ni un rango.
+
+### Las sentencias de la base de datos
+
+`tools/bench-database.mjs` siembra una biblioteca de 2 000 o 50 000 archivos con sus versiones, tres subtítulos y dos permisos de lectura cada uno, 300 000 trabajos, 200 000 mensajes en el outbox, 150 000 en el inbox y las marcas de archivos borrados, y cronometra cada sentencia caliente con `EXPLAIN (ANALYZE, BUFFERS)`. Con 50 000 archivos:
+
+| Sentencia | ms |
+|---|---|
+| Primera página de archivos, página 100, un cursor en el medio | 0,2, 2,2, 5,3 |
+| Recuento de los archivos de una biblioteca | 3,6 |
+| Archivos de una carpeta, de un estado (con sus recuentos) | 0,7, 0,6 (0,3, 0,6) |
+| Búsqueda en cualquier parte del nombre con `pg_trgm` (página, recuento) | 0,5, 20 |
+| Búsqueda al principio del nombre | 3,7 |
+| Un archivo por uuid; un permiso por su token; contar un uso | 0,14, 0,14, 0,15 |
+| Borrar un archivo, con sus permisos, subidas y adjuntos | 14,2 antes, 0,7 después |
+| Marcar una página de 1 000 archivos de una sincronización | 65 |
+| Contar los archivos que una sincronización no listó | 19 |
+| Reclamar los trabajos de todos los tipos; reclamar un lote del outbox | 7,8, 6,3 |
+| Retención de permisos, trabajos terminados, mensajes, mensajes recibidos (5 000 filas) | 16, 44, 37, 30 |
+
+Borrar un archivo leía todos los permisos de lectura, porque `access_grant` no tenía índice sobre `file_id`; ahora lo tiene, y también `upload`. La retención lee tablas enteras una vez por hora; un índice para cada una costaría una escritura en cada mensaje para ahorrar eso, así que no se añadió ninguno.
+
+### El bus y la cola
+
+El outbox reclama un lote de mensajes con una sentencia y escribe juntas, en otra, las publicaciones confirmadas, en lugar de dos sentencias por mensaje; los eventos de métricas del bus se escriben en lotes; un worker reclama todos los tipos de trabajo con una sentencia y escribe juntos los trabajos que terminaron; y el publicador ya no se reconecta al broker por un mensaje que nadie escucha, lo que antes cerraba su conexión y hacía fallar todas las publicaciones en curso, una vez por cada mensaje de un catálogo anunciado entero.
+
+### Cómo repetirlo
+
+1. Una base de datos PostgreSQL propia, nunca la de un despliegue, con las migraciones: `DATABASE_URL=<base de datos> npx prisma migrate deploy`.
+2. `BENCH_DATABASE_URL=<base de datos> BENCH_FILES=50000 node tools/bench-database.mjs`. La base de datos se vacía, así que su nombre debe contener `bench`.
+3. Con los contenedores de `tests/compose.yaml`: `SYNC_COST_VIDEOS=2000 npx vitest run tests/integration/sync-cost.spec.ts --silent=false` y `STREAM_COST_MIB=1024 STREAM_COST_STREAMS=16 npx vitest run tests/integration/stream-cost.spec.ts --silent=false --testTimeout 600000`.

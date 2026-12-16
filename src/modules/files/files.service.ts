@@ -9,6 +9,7 @@ import { activeClient, runTransaction } from "../../database/transaction-context
 import { ProblemError } from "../../shared/http/problem.error";
 import { AddressGuard } from "../../shared/utils/address-guard";
 import CursorUtils from "../../shared/utils/cursor.utils";
+import JsonEquality from "../../shared/utils/json-equality.utils";
 import HashUtils from "../../shared/utils/hash.utils";
 import { Semaphore } from "../../shared/utils/semaphore";
 import { AuditService } from "../audit/audit.service";
@@ -649,7 +650,7 @@ export class FilesService {
             changes.folder = body.folder;
         }
 
-        if (body.metadata !== undefined && JSON.stringify(body.metadata) !== JSON.stringify(file.metadata)) {
+        if (body.metadata !== undefined && !JsonEquality.same(body.metadata, file.metadata)) {
             data.metadata = body.metadata;
             changes.metadata = body.metadata;
         }

@@ -109,3 +109,58 @@ The figures support the defaults. The memory of the API process streaming 1 GiB,
 The tool runs, in order: the creation of `BENCH_FILES` files in ten folders, the upload of 64 KiB to each through the service, 200 reads of a page of 50, 1000 reads of one file, 100 batch reads of 100 files, the upload and the read of the large file, the creation and use of 200 grants of one use each, one call with a wrong key and 500 calls with the right one. It prints the results as JSON: for each timed operation the count, the seconds, the rate per second and p50, p95 and p99 in milliseconds; for the large file its size, seconds and MiB/s.
 
 The tool does not read memory or time synchronisations. Read the memory of the API process during the large transfer with the tools of your system, such as `docker stats`. To time a synchronisation, create files directly in the directory of a local library, ask for `POST /v1/libraries/{provider}/{external_id}/sync` and compare `created_at` and `finished_at` of its task.
+
+## A production-sized catalogue
+
+Measured on 16 December 2026 on one workstation, with PostgreSQL 17 and RabbitMQ 4 on four cores of their own and the simulator of Bunny of the tests, never Bunny itself: what the service costs with a catalogue of thousands of Bunny Stream videos, each with its renditions, captions and read grants.
+
+### Synchronising a library that did not change
+
+`tests/integration/sync-cost.spec.ts` (`SYNC_COST_VIDEOS` sets the size of the library) synchronises a Bunny Stream library of videos with three MP4 renditions and two captions each, then synchronises it again unchanged.
+
+| Videos | First synchronisation | Second, before | Second, after |
+|---|---|---|---|
+| 300 | 0.9 s | 11.1 s, 300 files counted as updated | 0.2 s, none updated |
+| 2 000 | 3.3 s | Over 60 s | 0.8 s, none updated |
+
+Before, every file of an unchanged library was written again on every synchronisation: its renditions and the data of its provider were compared, as JSON text, with what PostgreSQL returned, and `jsonb` keeps the keys of an object in its own order. They are compared by content now. The second synchronisation publishes only `library_synchronised`, so a catalogue that did not change is never announced again.
+
+### Content through the service
+
+`tests/integration/stream-cost.spec.ts` (`STREAM_COST_MIB`, `STREAM_COST_STREAMS`) reads a file of the local disk through read grants, half of them whole and half a range of its middle half, all at once, on a listening server.
+
+| File | Reads at once | Bytes read | Speed | Memory of the process |
+|---|---|---|---|---|
+| 1 GiB | 16 (8 whole, 8 ranges of 512 MiB) | 12 GiB | 310 MiB/s in all | 84 MiB more than its 223 MiB at rest |
+
+The content is passed on as it arrives; no read holds a file or a range in memory.
+
+### The statements of the database
+
+`tools/bench-database.mjs` seeds a library of 2 000 or 50 000 files with their renditions, three captions and two read grants each, 300 000 jobs, 200 000 messages in the outbox, 150 000 in the inbox and the marks of deleted files, and times every hot statement with `EXPLAIN (ANALYZE, BUFFERS)`. With 50 000 files:
+
+| Statement | ms |
+|---|---|
+| First page of files, page 100, a cursor in the middle | 0.2, 2.2, 5.3 |
+| Count of the files of a library | 3.6 |
+| Files of a folder, of a status (with their counts) | 0.7, 0.6 (0.3, 0.6) |
+| Search anywhere in the name with `pg_trgm` (page, count) | 0.5, 20 |
+| Search at the start of the name | 3.7 |
+| One file by uuid; one grant by its token; counting a use | 0.14, 0.14, 0.15 |
+| Removing one file, with its grants, uploads and attachments | 14.2 before, 0.7 after |
+| Stamping a page of 1 000 files of a synchronisation | 65 |
+| Counting the files a synchronisation did not list | 19 |
+| Claiming the jobs of every kind; claiming a batch of the outbox | 7.8, 6.3 |
+| Retention of grants, finished jobs, messages, received messages (5 000 rows) | 16, 44, 37, 30 |
+
+Removing a file read every read grant, since `access_grant` had no index on `file_id`; it has one now, and so has `upload`. The retention reads whole tables once an hour; an index for each would cost a write on every message to save that, so none was added.
+
+### The bus and the queue
+
+The outbox claims a batch of messages in one statement and writes the publications confirmed together in one more, instead of two statements per message; the metric events of the bus are written in batches; a worker claims every kind of work in one statement and writes back the jobs that ended together; and the publisher no longer reconnects to the broker for a message nobody listens to, which before closed its connection and failed every publication in flight, once per message of a catalogue announced whole.
+
+### How to repeat it
+
+1. A PostgreSQL database of your own, never that of a deployment, with the migrations: `DATABASE_URL=<database> npx prisma migrate deploy`.
+2. `BENCH_DATABASE_URL=<database> BENCH_FILES=50000 node tools/bench-database.mjs`. The database is emptied, so its name must contain `bench`.
+3. With the containers of `tests/compose.yaml`: `SYNC_COST_VIDEOS=2000 npx vitest run tests/integration/sync-cost.spec.ts --silent=false` and `STREAM_COST_MIB=1024 STREAM_COST_STREAMS=16 npx vitest run tests/integration/stream-cost.spec.ts --silent=false --testTimeout 600000`.

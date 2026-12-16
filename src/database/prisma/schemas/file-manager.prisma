@@ -185,6 +185,7 @@ model Upload {
   file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+  @@index([fileId])
   @@map("upload")
   @@schema("file_manager")
 }
@@ -208,6 +209,7 @@ model AccessGrant {
   file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+  @@index([fileId])
   @@map("access_grant")
   @@schema("file_manager")
 }

@@ -8,11 +8,15 @@ export class ProblemError extends Error {
      * @param status - The HTTP status.
      * @param code - The stable, machine-readable code.
      * @param detail - What happened, for a person; never internal data.
+     * @param retryAfterSeconds - When trying again may work, written as `Retry-After`.
+     * @param extensions - Members the problem adds to the standard ones, such as the `reason` of a gone grant.
      */
     public constructor(
         public readonly status: number,
         public readonly code: string,
         public readonly detail?: string,
+        public readonly retryAfterSeconds?: number,
+        public readonly extensions?: Readonly<Record<string, unknown>>,
     ) {
         super(detail ?? code);
         this.name = "ProblemError";
@@ -37,6 +41,18 @@ export class ProblemError extends Error {
      */
     public static notFound(what: string): ProblemError {
         return new ProblemError(404, "not_found", `${what} not found.`);
+    }
+
+    /**
+     * The object existed and no longer works, or no longer exists.
+     *
+     * @param code - The stable code.
+     * @param reason - Why, as a short code the client can branch on.
+     * @param detail - Why, for a person.
+     * @returns The error.
+     */
+    public static gone(code: string, reason: string, detail: string): ProblemError {
+        return new ProblemError(410, code, detail, undefined, { reason });
     }
 
     /**

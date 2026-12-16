@@ -173,7 +173,8 @@ Cuando no se puede emitir ningún permiso:
 | `reason_code` | Reintentable | Significado |
 |---|---|---|
 | `file_not_found` | No | No existe ese archivo |
-| `file_not_available` | Sí | El contenido no ha llegado; envíe una orden nueva más tarde, o después de `file_available` |
+| `file_not_available` | No | El archivo falló o caducó. Una orden para un archivo cuyo contenido no ha llegado, o que su proveedor prepara, no se rechaza: espera, cada `ORDER_PENDING_RETRY_MS`, y se responde cuando se emite el permiso |
+| `invalid_order` | No | La orden no sigue su esquema |
 | `no_audio` | No | Ninguna variante del archivo tiene audio |
 | `rendition_not_found` | No | El archivo no tiene ninguna variante con esa clave |
 | `retries_exhausted` | Sí | La orden falló en todos sus intentos, por ejemplo porque el proveedor no respondió |
@@ -252,7 +253,7 @@ Cuando no se guarda:
 |---|---|
 | La orden es válida | El `subscriber` la guarda a través de la bandeja de entrada y pone en cola un trabajo para ella; el `worker` lo ejecuta y publica la respuesta en la misma transacción que el trabajo |
 | El mismo mensaje se entrega dos veces | La bandeja de entrada reconoce su `message_id`, y el trabajo y la respuesta se nombran según el `uuid` de la orden: se ejecuta y se responde una sola vez |
-| El mensaje no sigue su esquema | Se confirma y se registra como `Ignored the order <type> <id>: <problem>`; nunca se reintenta ni se responde |
+| El mensaje no sigue su esquema | Se confirma, nunca se reintenta, y se responde en el acto con su rechazo e `invalid_order` cuando nombra `uuid`, `request.uuid`, `requester` y `file.uuid`; si no, solo se registra como `Ignored the order <type> <id>: <problem>` |
 | Un `store_attachment` cuyo único fallo está en su `attachment` | Se responde en el acto con `attachment_refused` e `invalid_attachment`, para que usted sepa por qué |
 | Su firma o un campo sellado no pasan las comprobaciones | Se confirma y se registra como rechazado; nunca se reintenta y nada lo responde |
 | No se puede guardar, por ejemplo porque la base de datos no responde | Va a `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` por defecto) y vuelve tras `ORDER_RETRY_DELAY_MS` (10 segundos). Tras `ORDER_MAX_ATTEMPTS` (5), va a `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` por defecto) |
@@ -260,7 +261,9 @@ Cuando no se guarda:
 
 El `subscriber` lee de `ORDER_QUEUE` (`file-manager.orders` por defecto), vinculada al exchange con una clave de enrutamiento exacta por orden, y toma hasta `ORDER_PREFETCH` mensajes a la vez (16). Los mensajes de cualquier otro tipo en esa cola se ignoran. Los trabajos de las órdenes van antes que el resto del trabajo en segundo plano del `worker`.
 
-Una orden actúa en nombre de `order:<requester>`, o de la clave que la firmó cuando se comprueban las firmas, con `files:read`, `grants:create` y `attachments:write` sobre todas las bibliotecas. Se escribe en el registro de auditoría como una llamada a la API.
+Una orden actúa en nombre de `order:<requester>`, o de la clave que la firmó cuando se comprueban las firmas, solo con los ámbitos que necesita (`files:read`, más `grants:create` en `issue_read_grant` o `attachments:write` en `store_attachment`), sobre las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante; sin esa variable, sobre todas las bibliotecas. Se escribe en el registro de auditoría como una llamada a la API. Un `subscriber` desplegado no arranca con `EVENT_SIGNATURE_CHECK=off` salvo con `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
+
+La respuesta se conserva en el outbox, marcada como respuesta, hasta que una cola del solicitante la recoge: nunca se da por publicada como un hecho que nadie escucha. Tras `OUTBOX_ANSWER_ALERT_ATTEMPTS` devoluciones del broker, `notification_generated` (`order_answer_undeliverable`) lo indica.
 
 ## Orden y repetición
 

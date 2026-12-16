@@ -8,7 +8,8 @@ import ResilientMqLoggingAdapter from "../events/resilient-mq-logging.adapter";
 import { MessageGuard } from "../events/security/message-guard";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { OrderAnswers } from "./order-answers";
-import { IssueReadGrantOrderSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, OrderAddressSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
+import type { FileManagerEvent } from "../../types/events/event.types";
 import type { IssueReadGrantOrder, ReadAttachmentOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
 import type { OrderJobDetails } from "../../types/queue/process-details.types";
 
@@ -29,10 +30,12 @@ const ORDER_PRIORITY = 50;
  * and publishes the answer. Nothing here calls a provider.
  *
  * An order that does not validate is acknowledged and logged, never retried:
- * it would fail the same way again. The one exception is a `store_attachment`
- * that names its request, requester, file and attachment but whose attachment
- * does not validate: it is answered at once with `attachment_refused`
- * (`invalid_attachment`), so that the requester learns why. An order whose
+ * it would fail the same way again. When it still names its request, its
+ * requester and its file, it is answered at once with its refusal and the
+ * reason `invalid_order`, so that the requester learns why instead of
+ * waiting; a `store_attachment` whose only fault is its attachment is
+ * refused with `invalid_attachment`. An order that names none of them is
+ * only logged: there is nobody to answer. An order whose
  * storage fails goes to `ORDER_RETRY_QUEUE` and, after `ORDER_MAX_ATTEMPTS`,
  * to `ORDER_DEAD_LETTER_QUEUE`; unset, they are `<ORDER_QUEUE>.retry` and
  * `<ORDER_QUEUE>.dead`.
@@ -128,7 +131,10 @@ export class OrderSubscriberService implements OnApplicationShutdown {
             {
                 type: `${namespace}.issue_read_grant`,
                 handler: async (event: EventMessage) => {
-                    await this.queueGrant(this.parse(IssueReadGrantOrderSchema, event), event);
+                    const order = IssueReadGrantOrderSchema.safeParse(event.payload);
+
+                    if (order.success) await this.queueGrant(order.data, event);
+                    else await this.refuseInvalid("issue_read_grant", event, order.error);
                 },
             },
             {
@@ -140,7 +146,10 @@ export class OrderSubscriberService implements OnApplicationShutdown {
             {
                 type: `${namespace}.read_attachment`,
                 handler: async (event: EventMessage) => {
-                    await this.queueRead(this.parse(ReadAttachmentOrderSchema, event), event);
+                    const order = ReadAttachmentOrderSchema.safeParse(event.payload);
+
+                    if (order.success) await this.queueRead(order.data, event);
+                    else await this.refuseInvalid("read_attachment", event, order.error);
                 },
             },
         ];
@@ -167,7 +176,11 @@ export class OrderSubscriberService implements OnApplicationShutdown {
         const address = StoreAttachmentAddressSchema.safeParse(event.payload);
         const onlyTheAttachment = parsed.error.issues.every((issue) => issue.path[0] === "attachment");
 
-        if (!address.success || !onlyTheAttachment) this.ignore(event, parsed.error);
+        if (!address.success || !onlyTheAttachment) {
+            await this.refuseInvalid("store_attachment", event, parsed.error);
+
+            return;
+        }
 
         const order = address.data;
 
@@ -219,12 +232,48 @@ export class OrderSubscriberService implements OnApplicationShutdown {
         };
     }
 
-    private parse<T extends z.ZodType>(schema: T, event: EventMessage): z.infer<T> {
-        const parsed = schema.safeParse(event.payload);
+    /**
+     * Answers an order that does not follow its schema with its refusal and
+     * `invalid_order`, when it names its request, its requester and its file;
+     * ignores it otherwise.
+     *
+     * @param order - Which order it is.
+     * @param event - The message.
+     * @param error - Why it does not follow its schema.
+     */
+    private async refuseInvalid(order: "issue_read_grant" | "store_attachment" | "read_attachment", event: EventMessage, error: z.ZodError): Promise<void> {
+        const address = OrderAddressSchema.safeParse(event.payload);
 
-        if (parsed.success) return parsed.data;
+        if (!address.success) this.ignore(event, error);
+        if (await this.answers.answered(address.data.uuid)) return;
 
-        this.ignore(event, parsed.error);
+        const problem = OrderSubscriberService.describe(error);
+        const origin = { request: { uuid: address.data.request.uuid, reference: address.data.request.reference ?? null }, requester: address.data.requester, file: { uuid: address.data.file.uuid } };
+        const failure = { reason_code: "invalid_order" as const, message: `The order is not valid: ${problem}`, retryable: false };
+        const named = OrderSubscriberService.attachmentNamed(event.payload);
+        const refusal: FileManagerEvent = order === "issue_read_grant"
+            ? { name: "read_grant_refused", body: { ...origin, failure } }
+            : order === "store_attachment"
+                ? { name: "attachment_refused", body: { ...origin, attachment: { kind: named.kind, key: named.key ?? "" }, failure } }
+                : { name: "attachment_read_refused", body: { ...origin, attachment: named, failure } };
+
+        this.logger.warn(`Refused the order ${event.type ?? "(no type)"} ${event.messageId}: ${problem}`);
+        await this.answers.answer(address.data.uuid, refusal);
+    }
+
+    /**
+     * The attachment an invalid order names, as far as it can be read.
+     *
+     * @param payload - The body of the order.
+     * @returns The kind and the key or the language, empty when it names none.
+     */
+    private static attachmentNamed(payload: unknown): { kind: string; key?: string; language?: string } {
+        const attachment = (payload as { attachment?: Record<string, unknown> } | null)?.attachment ?? {};
+        const text = (value: unknown): string | undefined => (typeof value === "string" ? value.slice(0, 120) : undefined);
+        const key = text(attachment.key);
+        const language = text(attachment.language);
+
+        return { kind: text(attachment.kind)?.slice(0, 40) ?? "", ...(key !== undefined ? { key } : {}), ...(language !== undefined && key === undefined ? { language } : {}) };
     }
 
     private ignore(event: EventMessage, error: z.ZodError): never {

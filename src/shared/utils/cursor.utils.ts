@@ -24,13 +24,15 @@ export default class CursorUtils {
      * @throws ProblemError when the cursor was not written by this service.
      */
     public static decode<K extends string>(cursor: string, keys: readonly K[]): Record<K, string> {
-        try {
-            const value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as Record<string, unknown>;
+        let value: Record<string, unknown> | null;
 
-            if (keys.every((key) => typeof value[key] === "string")) return value as Record<K, string>;
+        try {
+            value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as Record<string, unknown> | null;
         } catch {
-            // Falls through to the error below.
+            throw ProblemError.invalid("cursor is not valid.");
         }
+
+        if (value && keys.every((key) => typeof value[key] === "string")) return value as Record<K, string>;
 
         throw ProblemError.invalid("cursor is not valid.");
     }

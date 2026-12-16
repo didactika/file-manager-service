@@ -7,6 +7,7 @@ import { StoreAttachmentRunner } from "../attachments/store-attachment.runner";
 import { EventOutbox } from "../events/event-outbox";
 import { IssueReadGrantRunner } from "../grants/issue-read-grant.runner";
 import { OrderAnswers } from "../orders/order-answers";
+import { ProviderCallDeadline } from "../providers/core/provider-call-deadline";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { RoutedWorker } from "../queue/routed.worker";
 import { TasksService } from "../tasks/tasks.service";
@@ -17,9 +18,10 @@ import { LibrarySyncRunner } from "./runners/library-sync.runner";
 import { ProviderNotificationRunner } from "./runners/provider-notification.runner";
 import { RetentionRunner } from "./runners/retention.runner";
 import { UploadVerificationRunner } from "./runners/upload-verification.runner";
+import { UndeliverableAnswers } from "./undeliverable-answers";
 import type { FileManagerEvent } from "../../types/events/event.types";
 import type { OrderJobDetails, ReadAttachmentDetails, RetentionCleanupDetails, StoreAttachmentDetails } from "../../types/queue/process-details.types";
-import type { ProcessRoutes, ProcessUpdate } from "../../types/queue/process-queue.types";
+import type { ProcessOutcome, ProcessRoutes, ProcessUpdate } from "../../types/queue/process-queue.types";
 
 const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
     "finished_job",
@@ -42,6 +44,13 @@ const RETENTION_TARGETS: readonly RetentionCleanupDetails["target"][] = [
  *
  * A job that ends in FAILED publishes `notification_generated` in the same
  * transaction that records the failure, and closes its task when it has one.
+ *
+ * Every job runs under a deadline of `JOB_MAX_RUNTIME_MS` for its calls to
+ * the providers: a call still going when it passes is aborted and the job is
+ * tried again, so that no job holds its slot on a provider that stopped
+ * answering. Once a minute, whichever replica claims it, the worker starts the
+ * synchronisations that are due; and it raises a notice for each answer to an
+ * order that keeps coming back from the broker.
  */
 @Injectable()
 export class FileManagerWorker extends RoutedWorker {
@@ -61,6 +70,8 @@ export class FileManagerWorker extends RoutedWorker {
 
     private lastScheduleAt = 0;
 
+    private readonly maxRuntimeMs: number;
+
     public constructor(
         queue: ProcessQueueService,
         private readonly config: ConfigService,
@@ -68,6 +79,7 @@ export class FileManagerWorker extends RoutedWorker {
         private readonly tasks: TasksService,
         private readonly answers: OrderAnswers,
         private readonly scheduler: LibrarySyncScheduler,
+        private readonly undeliverable: UndeliverableAnswers,
         notification: ProviderNotificationRunner,
         verification: UploadVerificationRunner,
         sync: LibrarySyncRunner,
@@ -84,6 +96,7 @@ export class FileManagerWorker extends RoutedWorker {
         const share = (part: number): number => Math.max(1, Math.round(concurrency * part));
 
         this.maxAttempts = config.getOrThrow<number>("WORKER_MAX_ATTEMPTS");
+        this.maxRuntimeMs = config.getOrThrow<number>("JOB_MAX_RUNTIME_MS");
         this.minIntervalMs = config.getOrThrow<number>("WORKER_POLL_MIN_MS");
         this.maxIntervalMs = config.getOrThrow<number>("WORKER_POLL_MAX_MS");
         this.routes = {
@@ -98,6 +111,31 @@ export class FileManagerWorker extends RoutedWorker {
             [ProcessType.STORE_ATTACHMENT]: { runner: attachment, concurrency: share(0.2) },
             [ProcessType.READ_ATTACHMENT]: { runner: reading, concurrency: share(0.2) },
         };
+    }
+
+    /**
+     * How long a job may wait for what it needs. The check of an upload, and
+     * an order for a grant of a file still arriving, wait as long as the
+     * content may take to arrive, `UPLOAD_VERIFICATION_MAX_HOURS`, and an hour
+     * more for the provider to prepare it; any other job, the default.
+     *
+     * @param type - The kind of work.
+     * @returns Milliseconds, or null for no ceiling.
+     */
+    protected override maxWaitMsFor(type: ProcessType): number | null {
+        if (type === ProcessType.UPLOAD_VERIFICATION || type === ProcessType.ISSUE_READ_GRANT) return (this.config.getOrThrow<number>("UPLOAD_VERIFICATION_MAX_HOURS") + 1) * 3_600_000;
+
+        return super.maxWaitMsFor(type);
+    }
+
+    /**
+     * Runs a job under the deadline of its provider calls.
+     *
+     * @param process - The job.
+     * @returns How it went.
+     */
+    protected override async runOne(process: ProcessQueue): Promise<ProcessOutcome> {
+        return await ProviderCallDeadline.within(this.maxRuntimeMs, async () => await super.runOne(process));
     }
 
     /**
@@ -136,7 +174,7 @@ export class FileManagerWorker extends RoutedWorker {
                 },
             }]);
 
-            if (typeof details.taskUuid === "string") await this.tasks.finish(details.taskUuid, "failed", { reason: "retries_exhausted" });
+            if (typeof details.taskUuid === "string") await this.tasks.finish(details.taskUuid, { status: "failed", reason: "retries_exhausted" });
             await this.answerExhausted(process);
         });
     }
@@ -188,12 +226,16 @@ export class FileManagerWorker extends RoutedWorker {
 
     /**
      * Queues the retention jobs once per `RETENTION_INTERVAL_MS`, and once a
-     * minute starts the library synchronisations that are due.
+     * minute starts the library synchronisations that are due and raises the
+     * notices of the answers nobody takes.
      */
     protected override async onIdle(): Promise<void> {
-        if (this.scheduler.enabled && Date.now() - this.lastScheduleAt >= 60_000) {
+        if (Date.now() - this.lastScheduleAt >= 60_000) {
             this.lastScheduleAt = Date.now();
-            await this.scheduler.startDue();
+
+            if (this.scheduler.enabled) await this.scheduler.startDueOncePerMinute();
+
+            await this.undeliverable.raise();
         }
 
         const every = this.config.getOrThrow<number>("RETENTION_INTERVAL_MS");

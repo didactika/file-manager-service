@@ -80,6 +80,10 @@ With `TRUST_PROXY=true`, the address of the client is read from `X-Forwarded-For
 
 Every call refused for lack of a credential or a scope is written to the audit log, with the route and the identity.
 
+### Notices of the providers
+
+The address that takes the notices of a library has no credential: its signature is checked against the body. One address may send `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute about one library, counted by each process, and is answered `429` past it before the signature is checked. A notice refused for its signature is not written to the audit log one by one, which a prober would flood: it is counted in `operations.notice_rejection`, per library, address and hour.
+
 ## What is checked on input
 
 | Check | Answer when it fails |
@@ -159,6 +163,8 @@ In the Compose file only the API publishes a port on the machine. In Kubernetes 
 
 Every container runs as a user that is not root, with a read-only root file system, no Linux capabilities, no way to gain privileges and, in Kubernetes, the default seccomp profile and no service account token.
 
+An address of `source_url` is checked when the file is created and fetched later by the provider: the name is resolved at the check, so a name whose answer changes in between (DNS rebinding) is only stopped by the network of the provider. Where that matters, list the hosts content may come from in `SOURCE_URL_ALLOWED_HOSTS`.
+
 ## Securing the messages
 
 Events and orders travel through the message bus. Whoever can publish on the exchange could send an order in the name of another service; whoever can read the traffic or a queue could read the address of a read grant. Four layers deal with that. Every one is optional and off by default, and each one is turned on by itself, so they can be adopted one system at a time.
@@ -187,6 +193,8 @@ The `subscriber` checks every order it takes:
 | `require` | Rejected | Taken | Rejected |
 
 `verify` is meant for the time while the requesters start signing; switch to `require` once all of them do. When a signature is checked and holds, the order acts in the name of the key that signed it.
+
+A deployed subscriber (`SERVICE_ENVIRONMENT` or `NODE_ENV` `production`) refuses to start while `EVENT_SIGNATURE_CHECK` is `off`: anybody who can publish to the exchange could then order grants of any file. Turn the check on, or set `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` to take unsigned orders on purpose. Each order also acts with only the scopes it needs (`files:read` and `grants:create` for `issue_read_grant`, `files:read` and `attachments:write` for `store_attachment`, `files:read` for `read_attachment`) and reaches only the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester.
 
 ### Sealed fields
 

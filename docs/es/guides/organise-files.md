@@ -34,7 +34,7 @@ curl -H "$AUTH" "$FM/v1/libraries/s3/media-example/files?folder=courses/2026&med
 | Parámetro | Significado |
 |---|---|
 | `folder` | Solo los archivos que están directamente en esta carpeta |
-| `status` | `pending` o `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` o `expired` |
 | `media_type` | Solo este tipo de medio; `video/*` abarca todos los subtipos |
 | `uuid` | Solo estos archivos; repítalo o separe los uuid con comas, hasta 200 |
 | `q` | Solo los archivos cuyo nombre contiene este texto, sin distinguir mayúsculas y minúsculas, o cuyo uuid o id en el proveedor (el id del vídeo en Bunny Stream) es este texto |

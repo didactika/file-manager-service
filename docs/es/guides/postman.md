@@ -81,7 +81,7 @@ Después envíe **Provider modules turned on and what each one takes**. Un `200`
    { "name": "lesson-01.mp4", "media_type": "video/mp4", "folder": "courses/2026" }
    ```
 
-   La respuesta es `201` con el archivo, `pending`, y `upload`. Guarde `file.uuid`.
+   La respuesta es `201` con el archivo, `pending_upload`, y `upload`. Guarde `file.uuid`.
 
 3. Envíe el contenido:
    - con el disco local, WebDAV o Bunny Storage, abra **Send the content of a file through the service**, fije `token` a la última parte de `upload.url`, elija **Body**, **binary**, seleccione el archivo y añada la cabecera `Content-Type` con su tipo de medio. La respuesta es `200` con `"status": "available"`;
@@ -95,8 +95,8 @@ Después envíe **Provider modules turned on and what each one takes**. Un `200`
 ## 6. Compartirlo y leerlo
 
 1. **Create a read grant for a rendition of a file**: fije `uuid` y envíe `{}` para el original, o un cuerpo con `rendition`, `expires_in_seconds` y `max_uses`. El cuerpo de ejemplo pide `play_360p`, una variante de Bunny Stream: use una variante que tenga su archivo, como las que lista **Read a file** con `include=renditions`, o la respuesta será `404`. La respuesta es `201` con `url`, que se muestra una sola vez.
-2. **Read the content a grant gives access to**: fije `token` a la última parte de `url`. Postman sigue la redirección de un proveedor que firma; con uno que no puede, la respuesta es el propio contenido. Cada envío gasta un uso; tras `max_uses`, la respuesta es `410 grant_exhausted`.
-3. **Revoke a read grant** con `uuid` fijado al permiso: `204`, y la lectura responde `410 grant_revoked`.
+2. **Read the content a grant gives access to**: fije `token` a la última parte de `url`. Postman sigue la redirección de un proveedor que firma; con uno que no puede, la respuesta es el propio contenido. Cada envío gasta un uso; tras `max_uses`, la respuesta es `410 grant_gone` con `reason: exhausted`.
+3. **Revoke a read grant** con `uuid` fijado al permiso: `204`, y la lectura responde `410 grant_gone` con `reason: revoked`.
 
 ## 7. Parámetros de consulta
 

@@ -121,3 +121,41 @@ model DeletedRecord {
   @@map("deleted_record")
   @@schema("operations")
 }
+
+/// The answer given to an order taken from the bus, kept apart from the outbox so
+/// that an order is answered once even after its message left the outbox.
+model OrderAnswer {
+  orderUuid  String   @id @map("order_uuid") @db.Uuid
+  answerUuid String   @map("answer_uuid") @db.Uuid
+  name       String   @db.VarChar(80)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("order_answer")
+  @@schema("operations")
+}
+
+/// Notices of a provider refused for their signature, counted per library, address and hour.
+model NoticeRejection {
+  id          BigInt   @id @default(autoincrement())
+  provider    String   @db.VarChar(40)
+  externalId  String   @map("external_id") @db.VarChar(255)
+  address     String   @db.VarChar(64)
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  count       Int      @default(0)
+  lastAt      DateTime @map("last_at") @db.Timestamptz(3)
+
+  @@unique([provider, externalId, address, windowStart])
+  @@index([windowStart])
+  @@map("notice_rejection")
+  @@schema("operations")
+}
+
+/// When a periodic piece of work last ran, whichever replica ran it.
+model ScheduledRun {
+  name      String   @id @db.VarChar(80)
+  lastRunAt DateTime @map("last_run_at") @db.Timestamptz(3)
+
+  @@map("scheduled_run")
+  @@schema("operations")
+}

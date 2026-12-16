@@ -92,6 +92,25 @@ export class ServiceKeyStore {
     }
 
     /**
+     * The entry of a key as the keys file says it now, for work asked for with
+     * the key and done later, which is checked again when it runs.
+     *
+     * @param id - The id of the key.
+     * @returns The entry; null when the key is no longer in the file, is disabled or has expired; undefined when the file could never be read, so nothing can be said.
+     */
+    public async entryOf(id: string): Promise<ServiceKeyEntry | null | undefined> {
+        await this.reloadIfChanged();
+
+        if (this.loadedMtime < 0) return undefined;
+
+        const entry = this.entries.get(id);
+
+        if (!entry || entry.disabled || (entry.expires_at && Date.parse(entry.expires_at) <= Date.now())) return null;
+
+        return entry;
+    }
+
+    /**
      * Reads the keys file again when it changed, at most once per
      * `AUTH_KEYS_RELOAD_SECONDS`. A file that does not parse leaves the keys as
      * they were and says so in the log.

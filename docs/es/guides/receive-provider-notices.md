@@ -91,7 +91,7 @@ El `worker` lee el vídeo de Bunny y aplica su estado, como en cualquier comprob
 
 | Qué encuentra | Qué ocurre |
 |---|---|
-| El vídeo está codificado y el archivo estaba `pending` | El archivo pasa a `available`; se publica `file_available` |
+| El vídeo está codificado y el archivo estaba `pending_upload` o `processing` | El archivo pasa a `available`; se publica `file_available` |
 | El tamaño o la duración han cambiado en un archivo disponible | Se publica `file_updated` con los nuevos valores |
 | Bunny ya no tiene el vídeo de un archivo disponible | Se elimina el archivo; se publica `file_deleted` |
 | El vídeo no es un archivo que conozca el servicio | Nada: lo adopta una sincronización |

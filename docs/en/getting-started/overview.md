@@ -13,7 +13,7 @@ The service keeps a record of every file: its `uuid`, name, folder, metadata and
 | You give | You get |
 |---|---|
 | A *library*: a container of files at a provider, such as a bucket or a video library, and its credentials | A library named by its provider and by what identifies it there, such as `s3/media-example` or `bunny-stream/100001`, and used through the same routes whatever its provider. The credentials are kept encrypted and never returned |
-| The name and media type of a new file | The record of the file, in the state `pending`, and an *upload grant*: where and how to send the content, valid for `UPLOAD_GRANT_SECONDS` |
+| The name and media type of a new file | The record of the file, in the state `pending_upload`, and an *upload grant*: where and how to send the content, valid for `UPLOAD_GRANT_SECONDS` |
 | The content, sent as the upload grant says | The file becomes `available`, and the event `file_available` is published |
 | Or an HTTPS address to copy the content from | The provider copies the content itself, for the providers that can |
 | A request to read a file | A *read grant*: an address of the service that works without a credential, for a time and a number of uses you choose |
@@ -44,7 +44,7 @@ Each provider is a *provider module* of the service. A deployment turns on the o
 
 ## What happens to a file
 
-1. A client asks for a new file in a library. The service reserves it at the provider, writes its record as `pending`, queues a first check and publishes `file_created`, all at once.
+1. A client asks for a new file in a library. The service writes its record as `pending_upload` with a first check queued, has the provider reserve it, and then publishes `file_created`.
 2. The client sends the content as the upload grant says: to the provider directly, or to the service, which passes it on as it arrives.
 3. The service learns that the content arrived: from the answer of the upload through the service, from a signed notice of the provider, or by checking the provider itself, every few seconds while the file is new. The file becomes `available` and `file_available` is published.
 4. Whoever needs to read it asks for a read grant. Each use of the grant redirects to an address the provider signed for `READ_URL_SECONDS`, or streams the content when the provider cannot sign.

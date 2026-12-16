@@ -5,7 +5,7 @@ import { PrismaService } from "../../database/prisma.service";
 const WINDOW_SECONDS = 3600;
 
 /** The audit results of a redemption refused because the grant no longer works. */
-const REFUSED_REDEMPTIONS = ["grant_expired", "grant_revoked", "grant_exhausted"] as const;
+const REFUSED_REDEMPTIONS = ["grant_expired", "grant_revoked", "grant_exhausted", "grant_file_unavailable"] as const;
 
 /**
  * What an operator needs to see without opening the database: the queue by type
@@ -44,7 +44,10 @@ export class OperationsService {
     }
 
     /**
-     * The figures of the last hour.
+     * The figures of the last hour. The provider calls are grouped in SQL,
+     * because Prisma cannot average a number inside the JSON details of a
+     * call. A refused redemption leaves no trace on the grant: the audit line
+     * written where it is refused is what counts it.
      *
      * @returns Messaging, queue, provider calls and grants.
      */
@@ -53,8 +56,6 @@ export class OperationsService {
         const [metricRows, queue, calls, grants, refused] = await Promise.all([
             this.prisma.resilientMqMetricEvent.groupBy({ by: ["name"], where: { timestamp: { gte: since } }, _count: { _all: true } }),
             this.queue(),
-            // Grouped in SQL because Prisma cannot average a number inside the
-            // JSON details of a call.
             this.prisma.$queryRaw<{ provider: string; total: bigint; failed: bigint; average_ms: number | null }[]>(Prisma.sql`
                 SELECT "provider",
                        count(*) AS "total",
@@ -65,8 +66,6 @@ export class OperationsService {
                 GROUP BY 1
                 ORDER BY 1`),
             this.prisma.accessGrant.aggregate({ where: { createdAt: { gte: since } }, _count: { _all: true }, _sum: { uses: true } }),
-            // A refused redemption leaves no trace on the grant; the audit line
-            // written where it is refused is what counts it.
             this.prisma.auditLog.count({ where: { createdAt: { gte: since }, action: "redeem_grant", result: { in: [...REFUSED_REDEMPTIONS] } } }),
         ]);
         const metric = (names: string[]): number => metricRows.filter((row) => names.some((name) => row.name.includes(name))).reduce((sum, row) => sum + row._count._all, 0);

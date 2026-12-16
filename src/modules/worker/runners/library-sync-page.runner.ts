@@ -1,22 +1,31 @@
 import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { ProcessType, type ProcessQueue } from "@prisma/client";
+import { ProcessType, type FileStatus, type Prisma, type ProcessQueue } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import DatabaseClock from "../../../database/database-clock";
 import { PrismaService } from "../../../database/prisma.service";
 import { runTransaction } from "../../../database/transaction-context";
+import { Semaphore } from "../../../shared/utils/semaphore";
 import { EventOutbox } from "../../events/event-outbox";
 import FileMapper from "../../files/file.mapper";
 import { FileStateService } from "../../files/file-state.service";
+import { RenditionsCache } from "../../files/renditions-cache";
 import { LibraryResolver } from "../../libraries/library.resolver";
 import type { OpenLibrary } from "../../../types/libraries/library-resolver.types";
 import { StorageProvider } from "../../providers/core/storage-provider";
 import { ProcessQueueService } from "../../queue/process-queue.service";
 import { TasksService } from "../../tasks/tasks.service";
-import type { FileManagerEvent } from "../../../types/events/event.types";
-import type { ListedObject } from "../../../types/providers/provider.types";
+import type { FileManagerEvent, ImportedStatus } from "../../../types/events/event.types";
+import type { ListedAttachment, ListedObject } from "../../../types/providers/provider.types";
 import type { LibrarySyncPageDetails } from "../../../types/queue/process-details.types";
 import type { ProcessOutcome, ProcessRunner } from "../../../types/queue/process-queue.types";
-import type { SyncCounts, SyncedFile } from "../../../types/worker/library-sync-page.types";
+import type { SyncCounts, SyncedFile, WithheldReason } from "../../../types/worker/library-sync-page.types";
+
+/** How many files not listed are confirmed with the provider at once. */
+const CONFIRM_BATCH = 200;
+
+/** How many confirmations go to the provider at the same time. */
+const CONFIRM_CONCURRENCY = 8;
 
 /**
  * One page of a library synchronisation, of the largest size the provider
@@ -25,11 +34,23 @@ import type { SyncCounts, SyncedFile } from "../../../types/worker/library-sync-
  * service deleted are not brought back. When the provider lists every
  * attachment, the attachments of a known file are brought in line too: new ones
  * are stored, changed ones updated and those the provider no longer has
- * removed. The last page removes what the provider no longer has and publishes
- * `library_synchronised`; a scheduled synchronisation that would remove more
- * than `LIBRARY_SYNC_MAX_DELETE_PERCENT` of the files removes none and raises
- * `notification_generated` instead, since that is more likely a fault of the
- * provider than a person deleting.
+ * removed.
+ *
+ * Every file a page lists is stamped with the task of the synchronisation,
+ * its generation, so that the last page knows which files were not listed
+ * without comparing the clocks of the replicas that ran the pages. Those files
+ * are removed only once the provider itself says it does not have them, one
+ * call per file and at most `LIBRARY_SYNC_MAX_CONFIRMATIONS` per
+ * synchronisation: a listing that pages by number over a list that changes
+ * can leave a file out. Nothing is removed when a library that has files is
+ * listed empty, nor when more than `LIBRARY_SYNC_MAX_DELETE_PERCENT` of its
+ * files would go, since both are more likely a fault of the provider than a
+ * person deleting: the removals are withheld and `notification_generated`
+ * says so. A file pending its upload is never removed here: the provider is
+ * not expected to have it yet, and the check of its upload decides.
+ *
+ * The counters of a page are kept as a part of the task, so a page that runs
+ * twice counts once.
  */
 @Injectable()
 export class LibrarySyncPageRunner implements ProcessRunner {
@@ -37,6 +58,7 @@ export class LibrarySyncPageRunner implements ProcessRunner {
         private readonly prisma: PrismaService,
         private readonly resolver: LibraryResolver,
         private readonly state: FileStateService,
+        private readonly renditions: RenditionsCache,
         private readonly queue: ProcessQueueService,
         private readonly tasks: TasksService,
         private readonly outbox: EventOutbox,
@@ -54,17 +76,16 @@ export class LibrarySyncPageRunner implements ProcessRunner {
         const library = await this.resolver.openById(BigInt(details.libraryId));
 
         if (!library) {
-            await this.tasks.finish(details.taskUuid, "failed", { reason: "the library was removed" });
+            await this.tasks.finish(details.taskUuid, { status: "failed", reason: "library_removed" });
 
             return { id: process.id, result: "skipped", reason: "the library was removed" };
         }
 
-        const listedAt = new Date();
+        const listedAt = await DatabaseClock.now(this.prisma);
         const page = await library.provider.list(library.context, details.cursor, library.provider.maxPageSize);
-        const counts = await this.applyPage(library, page.items, listedAt);
+        const counts = await this.applyPage(library, page.items, details.taskUuid, listedAt);
 
-        await this.tasks.progress(details.taskUuid, page.items.length, 0);
-        await this.addCounts(details.taskUuid, counts);
+        await this.tasks.recordPart(details.taskUuid, `page:${details.page}`, { done: page.items.length, failed: 0, counts: { created: counts.created, updated: counts.updated } });
 
         if (page.next) {
             await this.queue.enqueue(ProcessType.LIBRARY_SYNC_PAGE, { ...details, cursor: page.next, page: details.page + 1 });
@@ -78,42 +99,49 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     }
 
     /**
-     * Applies the files of a page.
+     * Applies the files of a page and stamps them with the generation.
      *
      * @param library - The open library.
      * @param items - The files the provider listed.
-     * @param listedAt - When the page was asked for: attachments written after it are left alone.
+     * @param generation - The task of the synchronisation.
+     * @param listedAt - When the page was asked for, by the database clock: attachments written after it are left alone.
      * @returns What changed.
      */
-    private async applyPage(library: OpenLibrary, items: readonly ListedObject[], listedAt: Date): Promise<SyncCounts> {
+    private async applyPage(library: OpenLibrary, items: readonly ListedObject[], generation: string, listedAt: Date): Promise<SyncCounts> {
         const counts: SyncCounts = { created: 0, updated: 0, deleted: 0 };
         const refs = items.map((item) => item.providerRef);
         const known = await this.prisma.file.findMany({ where: { libraryId: library.row.id, providerRef: { in: refs } }, include: { library: true, attachments: true } });
-        const marks = await this.prisma.deletedRecord.findMany({ where: { modelName: "file", key: { in: refs.map((ref) => FileStateService.markKey(library.row.id, ref)) } } });
+        const marks = await this.prisma.deletedRecord.findMany({ where: { modelName: "file", key: { in: refs.map((ref) => FileStateService.markKey(library.row.id, ref)) }, expiresAt: { gt: listedAt } } });
         const byRef = new Map(known.map((file) => [file.providerRef, file]));
         const deleted = new Set(marks.map((mark) => mark.key));
-
         const adopted: ListedObject[] = [];
 
         for (const item of items) {
             const file = byRef.get(item.providerRef);
 
             if (file) {
-                const outcome = await this.state.apply(library, file, item.state, item.name.slice(0, 1024));
+                const outcome = await this.state.apply(library, file, item.state, item.name.slice(0, 1024), item.renditions);
                 const attachmentsChanged = library.provider.listsAttachments
                     ? await this.reconcileAttachments(file, item, listedAt)
                     : await this.adoptAttachments(file.id, item);
 
-                if (outcome === "available" || outcome === "updated" || attachmentsChanged) counts.updated++;
+                if (item.renditions && outcome !== "available" && file.status === "available" && JSON.stringify(RenditionsCache.toRow(item.renditions)) !== JSON.stringify(file.renditions)) {
+                    await this.renditions.keep(file.id, item.renditions);
+                }
+
+                if (outcome === "available" || outcome === "updated" || outcome === "failed" || attachmentsChanged) counts.updated++;
             } else if (!deleted.has(FileStateService.markKey(library.row.id, item.providerRef))) {
                 adopted.push(item);
             }
         }
 
-        await this.adopt(library, adopted);
+        await this.adopt(library, adopted, generation, listedAt);
         counts.created += adopted.length;
 
-        await this.prisma.file.updateMany({ where: { libraryId: library.row.id, providerRef: { in: refs } }, data: { syncedAt: new Date() } });
+        await this.prisma.file.updateMany({
+            where: { libraryId: library.row.id, providerRef: { in: refs }, OR: [{ syncGeneration: null }, { syncGeneration: { not: generation } }] },
+            data: { syncGeneration: generation, syncedAt: listedAt },
+        });
 
         return counts;
     }
@@ -128,26 +156,37 @@ export class LibrarySyncPageRunner implements ProcessRunner {
      *
      * @param library - The open library.
      * @param items - The files as listed.
+     * @param generation - The task of the synchronisation.
+     * @param now - The time now, by the database.
      */
-    private async adopt(library: OpenLibrary, items: readonly ListedObject[]): Promise<void> {
+    private async adopt(library: OpenLibrary, items: readonly ListedObject[], generation: string, now: Date): Promise<void> {
         if (items.length === 0) return;
 
+        const pendingUntil = new Date(now.getTime() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_MAX_HOURS") * 3_600_000);
+
         await runTransaction(async (tx) => {
-            const now = new Date();
             const created = await tx.file.createManyAndReturn({
-                data: items.map((item) => ({
-                    uuid: randomUUID(),
-                    libraryId: library.row.id,
-                    folder: item.folder,
-                    name: item.name.slice(0, 1024),
-                    mediaType: item.mediaType,
-                    sizeBytes: item.sizeBytes === null ? null : BigInt(item.sizeBytes),
-                    durationSeconds: item.state.durationSeconds ?? null,
-                    status: item.state.ready ? ("available" as const) : ("pending" as const),
-                    providerRef: item.providerRef,
-                    providerData: (item.state.providerData ?? {}) as object,
-                    syncedAt: now,
-                })),
+                data: items.map((item) => {
+                    const status = LibrarySyncPageRunner.statusOf(item);
+
+                    return {
+                        uuid: randomUUID(),
+                        libraryId: library.row.id,
+                        folder: item.folder,
+                        name: item.name.slice(0, 1024),
+                        mediaType: item.mediaType,
+                        sizeBytes: item.sizeBytes === null ? null : BigInt(item.sizeBytes),
+                        durationSeconds: item.state.durationSeconds ?? null,
+                        status,
+                        ...(status === "failed" ? { failureReason: "provider_processing_failed" } : {}),
+                        ...(status === "pending_upload" ? { expiresAt: pendingUntil } : {}),
+                        providerRef: item.providerRef,
+                        providerData: (item.state.providerData ?? {}) as object,
+                        ...(status === "available" && item.renditions ? { renditions: RenditionsCache.toRow(item.renditions), renditionsAt: now } : {}),
+                        syncedAt: now,
+                        syncGeneration: generation,
+                    };
+                }),
                 include: { library: true },
             });
             const byRef = new Map(items.map((item) => [item.providerRef, item]));
@@ -165,7 +204,7 @@ export class LibrarySyncPageRunner implements ProcessRunner {
                 events.push({
                     name: "file_imported",
                     body: {
-                        file: { ...FileMapper.sheet(file), status: available ? "available" : "pending" },
+                        file: { ...FileMapper.sheet(file), status: file.status as ImportedStatus },
                         renditions: available ? renditions.slice(0, 16).map((one) => FileMapper.renditionSummary(one)) : [],
                         attachments: item.attachments.map((attachment) => FileMapper.attachmentReference(LibrarySyncPageRunner.attachmentRow(file.id, attachment))),
                     },
@@ -177,10 +216,24 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     }
 
     /**
+     * The status of a file adopted as the listing shows it.
+     *
+     * @param item - The file as listed.
+     * @returns Its status.
+     */
+    private static statusOf(item: ListedObject): FileStatus {
+        if (item.state.ready) return "available";
+        if (item.state.failed) return "failed";
+
+        return item.state.received ? "processing" : "pending_upload";
+    }
+
+    /**
      * Records the attachments the provider listed and the service did not know.
      *
      * @param fileId - The internal id of the file.
      * @param item - The file as listed.
+     * @returns Whether any was recorded.
      */
     private async adoptAttachments(fileId: bigint, item: ListedObject): Promise<boolean> {
         if (item.attachments.length === 0) return false;
@@ -247,20 +300,22 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     }
 
     /**
-     * The row of an attachment found while listing.
+     * The row of an attachment found while listing: its origin is what the
+     * provider told, and its content is unknown until the service reads it.
      *
      * @param fileId - The internal id of its file.
      * @param attachment - The attachment as listed.
      * @returns The row.
      */
-    private static attachmentRow(fileId: bigint, attachment: ListedObject["attachments"][number]): { fileId: bigint; kind: string; key: string; label: string | null; language: string | null; origin: "manual" | "generated"; sha256: string | null; mediaType: string; sizeBytes: number; providerRef: string } {
+    private static attachmentRow(fileId: bigint, attachment: ListedAttachment): Prisma.AttachmentCreateManyInput & { kind: string; key: string; language: string | null; origin: "manual" | "generated"; sha256: string | null } {
         return {
             fileId,
             kind: attachment.kind,
             key: attachment.key,
             label: attachment.label,
             language: attachment.language,
-            origin: attachment.key.endsWith("-auto") ? "generated" : "manual",
+            origin: attachment.origin,
+            contentState: attachment.sha256 ? "known" : "unknown",
             sha256: attachment.sha256,
             mediaType: attachment.mediaType,
             sizeBytes: attachment.sizeBytes,
@@ -269,64 +324,58 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     }
 
     /**
-     * Ends the synchronisation: removes the files the provider no longer has, in
-     * batches, and publishes `library_synchronised`. Only files whose content had
-     * arrived at the provider (`available`) are removed; a `pending` file is
-     * still arriving (an upload or a copy in progress), so the provider not
-     * listing it says nothing about it.
+     * Ends the synchronisation: removes the files the provider no longer has,
+     * once it confirmed each one, unless the removals look like a fault, and
+     * publishes `library_synchronised`.
      *
      * @param library - The open library.
      * @param details - The details of the last page.
      */
     private async finish(library: OpenLibrary, details: LibrarySyncPageDetails): Promise<void> {
-        const startedAt = new Date(details.startedAt);
-        const goneWhere = { libraryId: library.row.id, status: "available" as const, createdAt: { lt: startedAt }, OR: [{ syncedAt: null }, { syncedAt: { lt: startedAt } }] };
-        let deleted = 0;
+        const generation = details.taskUuid;
+        const notListed: Prisma.FileWhereInput = { libraryId: library.row.id, status: { not: "pending_upload" }, OR: [{ syncGeneration: null }, { syncGeneration: { not: generation } }] };
+        const task = await this.tasks.find(generation);
+        const listed = task?.done ?? 0;
+        const files = await this.prisma.file.count({ where: { libraryId: library.row.id, status: { not: "pending_upload" } } });
+        const candidates = await this.prisma.file.count({ where: notListed });
+        const percent = this.config.getOrThrow<number>("LIBRARY_SYNC_MAX_DELETE_PERCENT");
         let withheld = 0;
+        let reason: WithheldReason | null = null;
 
-        if (details.scheduled) {
-            const candidates = await this.prisma.file.count({ where: goneWhere });
-            const files = await this.prisma.file.count({ where: { libraryId: library.row.id, status: "available" } });
-            const percent = this.config.getOrThrow<number>("LIBRARY_SYNC_MAX_DELETE_PERCENT");
+        if (candidates > 0 && listed === 0) {
+            withheld = candidates;
+            reason = "empty_listing";
+        } else if (candidates > 0 && candidates * 100 > files * percent) {
+            withheld = candidates;
+            reason = "over_percent";
+        } else if (candidates > 0) {
+            await this.confirmAndRemove(library, notListed, generation);
 
-            if (candidates > 0 && candidates * 100 > files * percent) withheld = candidates;
+            withheld = await this.prisma.file.count({ where: notListed });
+            reason = withheld > 0 ? "confirmations_exhausted" : null;
         }
 
-        for (;;) {
-            if (withheld > 0) break;
-
-            const gone = await this.prisma.file.findMany({
-                where: goneWhere,
-                include: { library: true },
-                take: 500,
-            });
-
-            for (const file of gone) await this.state.forget(file);
-
-            deleted += gone.length;
-
-            if (gone.length < 500) break;
-        }
-
-        const task = await this.prisma.task.findUniqueOrThrow({ where: { uuid: details.taskUuid } });
-        const counts = { ...((task.result as unknown as SyncCounts | null) ?? { created: 0, updated: 0, deleted: 0 }) };
-
-        counts.deleted += deleted;
+        const parts = (await this.tasks.find(generation))?.parts as Record<string, { done: number; failed: number; counts: Record<string, number> }> | undefined;
+        const sums = TasksService.sum(parts ?? {});
+        const counts: SyncCounts = { created: sums.counts.created ?? 0, updated: sums.counts.updated ?? 0, deleted: sums.counts.deleted ?? 0 };
+        const outcome = reason === null ? "clean" : reason === "confirmations_exhausted" ? "partial" : "withheld";
 
         await runTransaction(async () => {
-            await this.tasks.finish(details.taskUuid, "completed", { ...counts, ...(withheld > 0 ? { deletions_withheld: withheld } : {}) });
+            const closed = await this.tasks.finish(generation, { status: "completed", outcome, result: { ...counts, ...(reason ? { deletions_withheld: withheld, withheld_reason: reason } : {}) } });
 
-            const events: FileManagerEvent[] = [{ name: "library_synchronised", body: { library: FileMapper.library(library.row), task: { uuid: details.taskUuid }, counts } }];
+            if (!closed) return;
 
-            if (withheld > 0) {
+            const events: FileManagerEvent[] = [{ name: "library_synchronised", body: { library: FileMapper.library(library.row), task: { uuid: generation, outcome }, counts } }];
+
+            if (reason) {
                 events.push({
                     name: "notification_generated",
                     body: {
                         notification: {
                             kind: "library_sync_deletions_withheld",
                             severity: "warning",
-                            details_version: 1,
-                            details: { library: FileMapper.library(library.row), task_uuid: details.taskUuid, files_not_listed: withheld, max_delete_percent: this.config.getOrThrow<number>("LIBRARY_SYNC_MAX_DELETE_PERCENT") },
+                            details_version: 2,
+                            details: { library: FileMapper.library(library.row), task_uuid: generation, files_not_listed: withheld, reason, files, max_delete_percent: percent, max_confirmations: this.config.getOrThrow<number>("LIBRARY_SYNC_MAX_CONFIRMATIONS") },
                         },
                     },
                 });
@@ -337,15 +386,41 @@ export class LibrarySyncPageRunner implements ProcessRunner {
     }
 
     /**
-     * Adds the counters of a page to the task.
+     * Asks the provider for each file the synchronisation did not list, at
+     * most `LIBRARY_SYNC_MAX_CONFIRMATIONS` of them: those it does not have are
+     * removed, one transaction per batch, and those it has are stamped with
+     * the generation, since only the listing missed them. Each batch is a part
+     * of the task, named after its first file, so that a batch done twice
+     * counts its removals once.
      *
-     * @param taskUuid - The task.
-     * @param counts - What the page changed.
+     * @param library - The open library.
+     * @param notListed - The files the synchronisation did not list.
+     * @param generation - The task of the synchronisation.
      */
-    private async addCounts(taskUuid: string, counts: SyncCounts): Promise<void> {
-        const task = await this.prisma.task.findUniqueOrThrow({ where: { uuid: taskUuid } });
-        const current = (task.result as unknown as SyncCounts | null) ?? { created: 0, updated: 0, deleted: 0 };
+    private async confirmAndRemove(library: OpenLibrary, notListed: Prisma.FileWhereInput, generation: string): Promise<void> {
+        const limit = this.config.getOrThrow<number>("LIBRARY_SYNC_MAX_CONFIRMATIONS");
+        const semaphore = new Semaphore(CONFIRM_CONCURRENCY);
+        let confirmed = 0;
+        let after = 0n;
 
-        await this.prisma.task.update({ where: { uuid: taskUuid }, data: { result: { created: current.created + counts.created, updated: current.updated + counts.updated, deleted: current.deleted + counts.deleted } } });
+        while (confirmed < limit) {
+            const batch = await this.prisma.file.findMany({ where: { AND: [notListed, { id: { gt: after } }] }, include: { library: true }, orderBy: { id: "asc" }, take: Math.min(CONFIRM_BATCH, limit - confirmed) });
+
+            if (batch.length === 0) return;
+
+            const states = await Promise.all(batch.map((file) => semaphore.run(() => library.provider.stat(library.context, file.providerRef))));
+            const gone = batch.filter((_, index) => states[index] === null);
+            const present = batch.filter((_, index) => states[index] !== null);
+
+            await runTransaction(async (tx) => {
+                await this.state.forgetMany(gone);
+
+                if (present.length > 0) await tx.file.updateMany({ where: { id: { in: present.map((file) => file.id) } }, data: { syncGeneration: generation } });
+            });
+            await this.tasks.recordPart(generation, `removed:${batch[0]!.uuid}`, { done: 0, failed: 0, counts: { deleted: gone.length } });
+
+            confirmed += batch.length;
+            after = batch.at(-1)!.id;
+        }
     }
 }

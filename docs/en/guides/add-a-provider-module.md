@@ -93,7 +93,9 @@ A module that is shipped but not in `PROVIDERS` is not loaded: a library of it c
 | Rule | Why |
 |---|---|
 | `verifyLibrary` makes one call that fails without access | Credentials are checked against it before they are kept |
-| `stat` returns `null` when the provider does not have the file, and `ready: false` while it processes it | A `pending` file is never taken for deleted, and an `available` one that is gone is removed |
+| `stat` returns `null` when the provider does not have the file, `ready: false` with `received: true` while it processes it, and `failed: true` when it gave up | A `pending_upload` file is never taken for deleted, any other that is gone is removed, and a failure is final |
+| `signedReadUrl` returns an address with a signature and an expiry, or `null` when the library cannot sign; never a plain address. `capabilitiesOf` leaves out `signed_urls` for a library without what signing needs | A grant never outlives its expiry or revocation |
+| A listed attachment says its `origin` | What is the provider's own (such as Bunny's `-auto` captions) stays in the module |
 | Deleting what is not there is not an error | Deletions are repeated after failures |
 | `listKeys` returns keys in a stable order, with a cursor for the next page | Synchronisations go page by page and resume |
 | A key never leaves the library | The local module, for example, refuses any path outside its directory |

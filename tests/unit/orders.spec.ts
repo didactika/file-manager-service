@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import OrderRequesterLibraries from "../../src/config/schemas/order-requester-libraries";
 import EnvironmentValidator from "../../src/config/environment.validator";
 import AttachmentChoice from "../../src/modules/attachments/attachment-choice";
 import AttachmentReplacePolicy from "../../src/modules/attachments/attachment-replace-policy";
@@ -75,10 +76,24 @@ describe("the orders", () => {
         expect(OrderAnswers.uuidOf("7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "answer")).not.toBe(answer);
     });
 
-    it("acts as the signing key when there is one and as the requester otherwise, on every library", () => {
-        expect(OrderIdentity.of({ requester: "captioning", signer: null })).toMatchObject({ subject: "order:captioning", method: "order", libraries: "*" });
-        expect(OrderIdentity.of({ requester: "captioning", signer: "captioning-key" }).subject).toBe("order:captioning-key");
-        expect([...OrderIdentity.of({ requester: "captioning", signer: null }).scopes].sort()).toEqual(["attachments:write", "files:read", "grants:create"]);
+    it("acts as the signing key when there is one and as the requester otherwise, with only the scopes of its order", () => {
+        expect(OrderIdentity.of({ requester: "captioning", signer: null }, "issue_read_grant", "*")).toMatchObject({ subject: "order:captioning", method: "order", libraries: "*" });
+        expect(OrderIdentity.of({ requester: "captioning", signer: "captioning-key" }, "read_attachment", "*").subject).toBe("order:captioning-key");
+        expect([...OrderIdentity.of({ requester: "captioning", signer: null }, "issue_read_grant", "*").scopes].sort()).toEqual(["files:read", "grants:create"]);
+        expect([...OrderIdentity.of({ requester: "captioning", signer: null }, "store_attachment", "*").scopes].sort()).toEqual(["attachments:write", "files:read"]);
+        expect([...OrderIdentity.of({ requester: "captioning", signer: null }, "read_attachment", "*").scopes]).toEqual(["files:read"]);
+    });
+
+    it("reads which libraries each requester reaches, and refuses a value it cannot read", () => {
+        const libraries = OrderRequesterLibraries.parse("captioning=bunny-stream/100001|s3,reports=*")!;
+
+        expect([...(libraries.get("captioning") as ReadonlySet<string>)]).toEqual(["bunny-stream/100001", "s3"]);
+        expect(libraries.get("reports")).toBe("*");
+        expect(libraries.get("other")).toBeUndefined();
+        expect(OrderRequesterLibraries.parse("")).toBeNull();
+        expect(OrderRequesterLibraries.problems("Captioning=s3")).toHaveLength(1);
+        expect(OrderRequesterLibraries.problems("captioning=s3 b")).toHaveLength(1);
+        expect(OrderRequesterLibraries.problems("a=s3,a=gcs")).toHaveLength(1);
     });
 
     it("validates the orders and tells an invalid attachment from an order that cannot be answered", () => {
@@ -118,6 +133,15 @@ describe("the orders", () => {
         const base = { DATABASE_URL: "postgresql://u:p@db.example.org:5432/service" };
 
         expect(() => EnvironmentValidator.validate("subscriber", base)).toThrow(/RABBITMQ_URL/);
-        expect(EnvironmentValidator.validate("subscriber", { ...base, RABBITMQ_URL: "amqp://broker.example.org" })).toMatchObject({ ORDER_QUEUE: "file-manager.orders", ORDER_PREFETCH: 16, ORDER_MAX_ATTEMPTS: 5, ORDER_RETRY_DELAY_MS: 10_000 });
+        expect(EnvironmentValidator.validate("subscriber", { ...base, SERVICE_ENVIRONMENT: "development", RABBITMQ_URL: "amqp://broker.example.org" })).toMatchObject({ ORDER_QUEUE: "file-manager.orders", ORDER_PREFETCH: 16, ORDER_MAX_ATTEMPTS: 5, ORDER_RETRY_DELAY_MS: 10_000 });
+    });
+
+    it("refuses to take unsigned orders in a deployed environment unless told to on purpose", () => {
+        const base = { DATABASE_URL: "postgresql://u:p@db.example.org:5432/service", RABBITMQ_URL: "amqp://broker.example.org" };
+
+        expect(() => EnvironmentValidator.validate("subscriber", base)).toThrow(/EVENT_SIGNATURE_CHECK is off in a deployed environment/);
+        expect(() => EnvironmentValidator.validate("subscriber", { ...base, SERVICE_ENVIRONMENT: "development", NODE_ENV: "production" })).toThrow(/EVENT_SIGNATURE_CHECK/);
+        expect(EnvironmentValidator.validate("subscriber", { ...base, EVENT_SIGNATURE_CHECK_OFF_ACCEPTED: "true" })).toMatchObject({ EVENT_SIGNATURE_CHECK: "off" });
+        expect(EnvironmentValidator.validate("subscriber", { ...base, EVENT_SIGNATURE_CHECK: "require", EVENT_TRUSTED_KEYS_FILE: "/run/secrets/trusted-keys.json" })).toMatchObject({ EVENT_SIGNATURE_CHECK: "require" });
     });
 });

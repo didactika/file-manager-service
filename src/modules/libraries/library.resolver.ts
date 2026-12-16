@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import type { Library, LibraryCredential } from "@prisma/client";
 import { activeClient } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
@@ -9,17 +10,32 @@ import type { Identity } from "../../types/auth/identity.types";
 import type { LibraryName } from "../../types/libraries/libraries.types";
 import type { OpenLibrary } from "../../types/libraries/library-resolver.types";
 
+/** How many open libraries a process keeps at most. */
+const CACHE_LIMIT = 1000;
+
 /**
  * Finds libraries and opens them: reads the row, picks the provider module and
- * resolves the credentials, which are decrypted only here and only for the call
- * that needs them.
+ * resolves the credentials, which are decrypted only here.
+ *
+ * An open library is kept for `LIBRARY_CACHE_SECONDS`, keyed by its row and
+ * by the time the row last changed, which setting a credential moves too: a
+ * list or a synchronisation that opens the same library for each of its files
+ * reads and decrypts its credentials once. A credential that is a reference to
+ * the secret directory is read again when the time is up.
  */
 @Injectable()
 export class LibraryResolver {
+    private readonly cacheMs: number;
+
+    private readonly opened = new Map<string, { version: number; until: number; library: OpenLibrary }>();
+
     public constructor(
+        config: ConfigService,
         private readonly providers: ProviderRegistry,
         private readonly secrets: SecretStore,
-    ) {}
+    ) {
+        this.cacheMs = config.getOrThrow<number>("LIBRARY_CACHE_SECONDS") * 1000;
+    }
 
     /**
      * Finds a library the identity may see, by its provider and by what
@@ -58,10 +74,31 @@ export class LibraryResolver {
      * @returns The open library.
      */
     public async openRow(row: Library): Promise<OpenLibrary> {
+        const key = row.id.toString();
+        const kept = this.opened.get(key);
+
+        if (kept && kept.version === row.updatedAt.getTime() && kept.until > Date.now()) return { ...kept.library, row };
+
         const provider = this.providers.get(row.provider);
         const credentials = await activeClient().libraryCredential.findMany({ where: { libraryId: row.id } });
+        const library: OpenLibrary = { row, provider, context: { externalId: row.externalId, settings: row.settings as Record<string, unknown>, credentials: await this.resolve(credentials) } };
 
-        return { row, provider, context: { externalId: row.externalId, settings: row.settings as Record<string, unknown>, credentials: await this.resolve(credentials) } };
+        if (this.cacheMs > 0) {
+            if (this.opened.size >= CACHE_LIMIT) this.opened.clear();
+
+            this.opened.set(key, { version: row.updatedAt.getTime(), until: Date.now() + this.cacheMs, library });
+        }
+
+        return library;
+    }
+
+    /**
+     * Forgets an open library, so that the next call opens it again.
+     *
+     * @param id - The internal id of the library.
+     */
+    public forget(id: bigint): void {
+        this.opened.delete(id.toString());
     }
 
     /**

@@ -5,8 +5,8 @@ import { OutboxSettlement } from "../../src/modules/events/outbox-settlement";
 const NAMESPACE = "file-manager";
 const NOW = Date.parse("2099-01-01T00:00:00.000Z");
 
-function request(type: string, error: Error): PublishTransitionRequest {
-    const event: EventMessage = { messageId: "6b0f6c3e-2d1a-4f0e-9a51-1f2e3d4c5b6a", type, payload: {} };
+function request(type: string, error: Error, headers: Record<string, unknown> = {}): PublishTransitionRequest {
+    const event: EventMessage = { messageId: "6b0f6c3e-2d1a-4f0e-9a51-1f2e3d4c5b6a", type, payload: {}, properties: { headers } };
 
     return { event, fencingToken: "1", serviceId: "service", instanceId: "instance", now: NOW, nextAttemptAt: NOW + 5000, error };
 }
@@ -57,6 +57,17 @@ describe("how the outbox settles what the broker returns", () => {
         await settled.releasePublishEvent(request("another-service.some_order", unroutable()));
 
         expect(inner.completePublishedEvent).not.toHaveBeenCalled();
+        expect(inner.releasePublishEvent).toHaveBeenCalledWith(expect.objectContaining({ nextAttemptAt: NOW + 60_000 }));
+    });
+
+    it("keeps an answer to an order, marked as one, until a queue takes it, whatever its name", async () => {
+        const { inner, settled } = stores();
+
+        await settled.releasePublishEvent(request(`${NAMESPACE}.read_grant_issued`, unroutable(), { "x-file-manager-answer": "true" }));
+        await settled.releasePublishEvent(request(`${NAMESPACE}.attachment_stored`, unroutable(), { "x-file-manager-answer": "true" }));
+
+        expect(inner.completePublishedEvent).not.toHaveBeenCalled();
+        expect(inner.releasePublishEvent).toHaveBeenCalledTimes(2);
         expect(inner.releasePublishEvent).toHaveBeenCalledWith(expect.objectContaining({ nextAttemptAt: NOW + 60_000 }));
     });
 

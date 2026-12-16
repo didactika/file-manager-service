@@ -57,8 +57,14 @@ describe("the scheduled library synchronisation", () => {
         expect((await request("PUT", `/v1/libraries/bunny-stream/${FAKE_BUNNY.libraryId}/credentials`, { credentials: { api_key: "secret:bunny-stream-key" } })).status).toBe(200);
     };
 
-    const scheduled = async (now: Date): Promise<number> => {
-        const started = await app.get(LibrarySyncScheduler).startDue(now);
+    const age = async (minutes: number): Promise<void> => {
+        await app.get(PrismaService).$executeRawUnsafe(`UPDATE "file_manager"."library" SET "last_sync_at" = "last_sync_at" - make_interval(mins => ${minutes})`);
+    };
+
+    const scheduled = async (minutesLater = 0): Promise<number> => {
+        await age(minutesLater);
+
+        const started = await app.get(LibrarySyncScheduler).startDue();
 
         await drainQueue(app);
 
@@ -69,18 +75,30 @@ describe("the scheduled library synchronisation", () => {
         await register();
         video(1, "Lesson 01");
 
-        const now = new Date();
-
-        expect(await app.get(LibrarySyncScheduler).startDue(now)).toBe(1);
-        expect(await app.get(LibrarySyncScheduler).startDue(now)).toBe(0);
+        expect(await app.get(LibrarySyncScheduler).startDue()).toBe(1);
+        expect(await app.get(LibrarySyncScheduler).startDue()).toBe(0);
         await drainQueue(app);
-        expect(await app.get(LibrarySyncScheduler).startDue(new Date(now.getTime() + 5 * 60_000))).toBe(0);
-        expect(await app.get(LibrarySyncScheduler).startDue(new Date(now.getTime() + 16 * 60_000))).toBe(1);
+        await age(5);
+        expect(await app.get(LibrarySyncScheduler).startDue()).toBe(0);
+        await age(11);
+        expect(await app.get(LibrarySyncScheduler).startDue()).toBe(1);
         await drainQueue(app);
 
         const tasks = await app.get(PrismaService).task.findMany({ where: { kind: "library_sync" } });
 
-        expect(tasks.map((task) => [task.createdBy, task.status])).toEqual([["scheduler", "completed"], ["scheduler", "completed"]]);
+        expect(tasks.map((task) => [task.createdBy, task.status, task.outcome])).toEqual([["scheduler", "completed", "clean"], ["scheduler", "completed", "clean"]]);
+    });
+
+    it("looks for due libraries once a minute whichever replica asks", async () => {
+        await register();
+        video(1, "Lesson 01");
+
+        expect(await app.get(LibrarySyncScheduler).startDueOncePerMinute()).toBe(1);
+        await drainQueue(app);
+        await age(16);
+        expect(await app.get(LibrarySyncScheduler).startDueOncePerMinute()).toBe(0);
+        await app.get(PrismaService).$executeRawUnsafe(`UPDATE "operations"."scheduled_run" SET "last_run_at" = "last_run_at" - interval '61 seconds'`);
+        expect(await app.get(LibrarySyncScheduler).startDueOncePerMinute()).toBe(1);
     });
 
     it("brings in what was changed at the provider by hand: titles, captions added, relabelled and deleted, and deleted videos", async () => {
@@ -90,7 +108,7 @@ describe("the scheduled library synchronisation", () => {
         const second = video(2, "Lesson 02");
 
         video(3, "Lesson 03");
-        expect(await scheduled(new Date())).toBe(1);
+        expect(await scheduled()).toBe(1);
 
         const before = (await outboxEvents(app)).length;
 
@@ -100,7 +118,7 @@ describe("the scheduled library synchronisation", () => {
         first.captions.get("es")!.label = "Español (revisado)";
         fake.videos.delete(second.guid);
 
-        expect(await scheduled(new Date(Date.now() + 16 * 60_000))).toBe(1);
+        expect(await scheduled(16)).toBe(1);
 
         const events = (await outboxEvents(app)).slice(before);
         const names = events.map((event) => event.name).sort();
@@ -116,37 +134,38 @@ describe("the scheduled library synchronisation", () => {
 
         const quiet = (await outboxEvents(app)).length;
 
-        expect(await scheduled(new Date(Date.now() + 32 * 60_000))).toBe(1);
+        expect(await scheduled(16)).toBe(1);
         expect((await outboxEvents(app)).slice(quiet).map((event) => event.name)).toEqual(["library_synchronised"]);
     });
 
-    it("removes nothing and raises a notice when a scheduled synchronisation would remove too much of the library", async () => {
+    it("removes nothing and raises a notice when any synchronisation would remove too much of the library", async () => {
         await register();
         video(1, "Lesson 01");
         video(2, "Lesson 02");
         video(3, "Lesson 03");
-        expect(await scheduled(new Date())).toBe(1);
+        expect(await scheduled()).toBe(1);
 
         const before = (await outboxEvents(app)).length;
 
         fake.videos.clear();
         video(3, "Lesson 03");
-        expect(await scheduled(new Date(Date.now() + 16 * 60_000))).toBe(1);
+        expect(await scheduled(16)).toBe(1);
 
         const events = (await outboxEvents(app)).slice(before);
 
         expect(events.map((event) => event.name)).toEqual(["library_synchronised", "notification_generated"]);
-        expect(events[1]!.payload).toMatchObject({ notification: { kind: "library_sync_deletions_withheld", severity: "warning", details: { files_not_listed: 2, max_delete_percent: 50 } } });
+        expect(events[1]!.payload).toMatchObject({ notification: { kind: "library_sync_deletions_withheld", severity: "warning", details: { files_not_listed: 2, reason: "over_percent", max_delete_percent: 50 } } });
         expect(await app.get(PrismaService).file.count()).toBe(3);
 
         const task = await app.get(PrismaService).task.findFirstOrThrow({ where: { kind: "library_sync" }, orderBy: { createdAt: "desc" } });
 
-        expect(task.result).toMatchObject({ deleted: 0, deletions_withheld: 2 });
+        expect(task).toMatchObject({ status: "completed", outcome: "withheld", result: { deleted: 0, deletions_withheld: 2, withheld_reason: "over_percent" } });
 
         const manual = await request("POST", `/v1/libraries/bunny-stream/${FAKE_BUNNY.libraryId}/sync`);
 
         expect(manual.status).toBe(202);
         await drainQueue(app);
-        expect(await app.get(PrismaService).file.count()).toBe(1);
+        expect(await app.get(PrismaService).file.count()).toBe(3);
+        expect((await request("GET", `/v1/tasks/${String(manual.body!.uuid)}`)).body).toMatchObject({ status: "completed", outcome: "withheld", result: { withheld_reason: "over_percent" } });
     });
 });

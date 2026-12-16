@@ -15,7 +15,8 @@ Un *adjunto* es un archivo pequeño guardado junto a otro archivo: una pista de 
 | `label` | Un nombre para las personas, como `Español (auto)`, hasta 255 caracteres, o `null` |
 | `language` | Una etiqueta BCP 47, `mul` cuando mezcla varios idiomas, o `null` |
 | `origin` | Quién lo produjo: `manual` para una persona, `generated` para un proceso automático. `manual` cuando no se indica |
-| `sha256` | La huella de su contenido, calculada por el servicio cuando se escribe |
+| `content_state` | `known` cuando el servicio escribió o leyó su contenido; `unknown` para uno adoptado del proveedor y nunca leído, o que quedó incierto por una escritura que el proveedor falló a medias. Leerlo lo vuelve `known` |
+| `sha256` | La huella de su contenido, calculada por el servicio cuando se escribe o se lee; `null` mientras `content_state` es `unknown` |
 | `media_type` | El tipo de medio de su contenido, como `text/vtt` o `image/jpeg` |
 | `size_bytes` | El tamaño de su contenido |
 | `updated_at` | Cuándo se escribió por última vez |
@@ -52,7 +53,7 @@ Una escritura puede llevar una condición, para que nadie sobrescriba lo que no 
 | `If-None-Match: *` | `if_none_match: "*"` | El adjunto todavía no existe |
 | `If-Match: "<etag>"` | `if_match: "<sha256>"` | El adjunto existe y su huella es esta, es decir, nadie lo ha cambiado desde que se leyó |
 
-El *ETag* de un adjunto es su `sha256` entre comillas dobles. Llega en la cabecera `ETag` de cada lectura y cada escritura. Una condición que no se cumple responde `412 precondition_failed` y no se escribe nada; en un lote, ese elemento se informa como `precondition_failed` y los demás se escriben.
+El *ETag* de un adjunto es su `sha256` entre comillas dobles. Llega en la cabecera `ETag` de cada lectura y cada escritura. Una condición que no se cumple responde `412 precondition_failed` y no se escribe nada; en un lote, ese elemento se informa como `precondition_failed` y los demás se escriben. Las condiciones se comprueban con la fila del archivo bloqueada, y el bloqueo se mantiene hasta que el contenido está en el proveedor y la ficha guardada: de dos escritores que piden `If-None-Match: *`, uno escribe y el otro recibe `412`. Si el proveedor falla a mitad de un lote, los adjuntos que acababa de crear se vuelven a eliminar, los que pudo sobrescribir pasan a `content_state: unknown` y ninguna otra ficha cambia.
 
 Así es como un proceso automático escribe sus propios adjuntos sin sustituir nunca el trabajo de una persona:
 

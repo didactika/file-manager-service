@@ -11,6 +11,7 @@ entity "library" as library {
   * external_id : varchar(255)
   * name : varchar(255)
   settings : jsonb
+  last_sync_at : timestamptz(3)
   created_at : timestamptz(3)
   updated_at : timestamptz(3)
 }
@@ -45,12 +46,17 @@ entity "file" as file {
   * media_type : varchar(255)
   size_bytes : bigint
   duration_seconds : float
-  * status : pending | available
+  * status : pending_upload | processing | available | failed | expired
+  failure_reason : varchar(60)
+  expires_at : timestamptz(3)
   sha256 : char(64)
   * provider_ref : varchar(1024)
   provider_data : jsonb
   metadata : jsonb
   synced_at : timestamptz(3)
+  sync_generation : uuid
+  renditions : jsonb
+  renditions_at : timestamptz(3)
   created_at : timestamptz(3)
   updated_at : timestamptz(3)
 }
@@ -64,6 +70,7 @@ entity "attachment" as attachment {
   label : varchar(255)
   language : varchar(35)
   origin : manual | generated
+  * content_state : unknown | known
   sha256 : char(64)
   * media_type : varchar(255)
   * size_bytes : int
@@ -78,6 +85,7 @@ entity "upload" as upload {
   * protocol : varchar(20)
   token_hash : char(64) <<unique>>
   * expires_at : timestamptz(3)
+  claimed_at : timestamptz(3)
   created_at : timestamptz(3)
 }
 
@@ -101,14 +109,19 @@ entity "task" as task {
   --
   * uuid : uuid <<unique>>
   * kind : library_sync | batch_update | batch_delete
-  * status : queued | running | completed | failed
+  * status : queued | running | completed | failed | cancelled
+  outcome : clean | partial | withheld
+  failure_reason : varchar(60)
   library_id : bigint
   total : int
   done : int
   failed : int
   result : jsonb
+  parts : jsonb
+  requester_access : jsonb
   * created_by : varchar(255)
   created_at : timestamptz(3)
+  started_at : timestamptz(3)
   updated_at : timestamptz(3)
   finished_at : timestamptz(3)
 }
@@ -126,6 +139,7 @@ end note
 
 note bottom of file
   Unique: library_id, provider_ref
+  Indexes: status, expires_at; trigram on name
   Removing a library or a file removes what hangs from it.
 end note
 

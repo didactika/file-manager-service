@@ -1,8 +1,7 @@
 import { Injectable } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
 import { createHash } from "node:crypto";
 import { PrismaService } from "../../database/prisma.service";
-import { activeClient } from "../../database/transaction-context";
+import { activeClient, runTransaction } from "../../database/transaction-context";
 import { EventOutbox } from "../events/event-outbox";
 import type { FileManagerEvent, OrderOriginBody } from "../../types/events/event.types";
 import type { OrderJobDetails } from "../../types/queue/process-details.types";
@@ -13,8 +12,11 @@ import type { OrderJobDetails } from "../../types/queue/process-details.types";
  * `attachment_read_refused`, written once per order however often its job runs.
  *
  * The `uuid` of the answer is derived from the `uuid` of the order, so the
- * outbox itself refuses a second answer, and a job that runs again after its
- * answer was saved finds it there and stops.
+ * outbox itself refuses a second answer. Every answer is also kept in
+ * `operations.order_answer`, in the same transaction: a job that runs again
+ * after its answer was saved finds it there and stops, even when the message
+ * has long left the outbox. Answers are marked as such in the outbox, so that
+ * the publisher keeps one nobody takes instead of settling it.
  */
 @Injectable()
 export class OrderAnswers {
@@ -22,7 +24,6 @@ export class OrderAnswers {
     private static readonly NAMESPACE = "6f1d2c4e-8b3a-4c57-9e21-0a7d5b9c3e18";
 
     public constructor(
-        private readonly config: ConfigService,
         private readonly prisma: PrismaService,
         private readonly outbox: EventOutbox,
     ) {}
@@ -31,10 +32,10 @@ export class OrderAnswers {
      * A name-based (version 5) UUID derived from an order.
      *
      * @param orderUuid - The `uuid` of the order message.
-     * @param purpose - What the identifier is for: the answer, or the grant it issues.
+     * @param purpose - What the identifier is for: the answer, the grant it issues, or the notice that its answer could not be delivered.
      * @returns The same UUID for the same order and purpose, every time.
      */
-    public static uuidOf(orderUuid: string, purpose: "answer" | "grant"): string {
+    public static uuidOf(orderUuid: string, purpose: "answer" | "grant" | "undeliverable"): string {
         const namespace = Buffer.from(OrderAnswers.NAMESPACE.replaceAll("-", ""), "hex");
         const bytes = createHash("sha1").update(namespace).update(`${purpose}:${orderUuid.toLowerCase()}`).digest().subarray(0, 16);
 
@@ -60,14 +61,23 @@ export class OrderAnswers {
      * Whether the order has been answered already.
      *
      * @param orderUuid - The `uuid` of the order message.
-     * @returns Whether its answer is in the outbox.
+     * @returns Whether its answer was written.
      */
     public async answered(orderUuid: string): Promise<boolean> {
-        const found = await activeClient(this.prisma).resilientMqOutboxEvent.count({
-            where: { namespace: this.config.getOrThrow<string>("EVENT_NAMESPACE"), messageId: OrderAnswers.uuidOf(orderUuid, "answer") },
-        });
+        const found = await activeClient(this.prisma).orderAnswer.count({ where: { orderUuid } });
 
         return found > 0;
+    }
+
+    /**
+     * Keeps that an order was answered, in the transaction open when there is
+     * one. Keeping it twice changes nothing.
+     *
+     * @param orderUuid - The `uuid` of the order message.
+     * @param name - The name of the answer.
+     */
+    public static async remember(orderUuid: string, name: string): Promise<void> {
+        await activeClient().orderAnswer.createMany({ data: [{ orderUuid, answerUuid: OrderAnswers.uuidOf(orderUuid, "answer"), name }], skipDuplicates: true });
     }
 
     /**
@@ -88,6 +98,9 @@ export class OrderAnswers {
      * @returns Resolves once it is in the outbox.
      */
     public async answer(orderUuid: string, event: FileManagerEvent): Promise<void> {
-        await this.outbox.record([{ ...event, uuid: OrderAnswers.uuidOf(orderUuid, "answer") }]);
+        await runTransaction(async () => {
+            await this.outbox.record([{ ...event, uuid: OrderAnswers.uuidOf(orderUuid, "answer"), answer: true }]);
+            await OrderAnswers.remember(orderUuid, event.name);
+        });
     }
 }

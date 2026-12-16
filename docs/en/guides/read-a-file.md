@@ -82,7 +82,7 @@ curl -H "$AUTH" -H "content-type: application/json" -X POST \
 
 The answer is `201`. The `url` is shown only here: the service keeps only the fingerprint of its token. Keep the `uuid` to revoke the grant later. The body may be empty (`{}`) for the original, for as long as the deployment allows, without a limit of uses.
 
-The grant needs `grants:create`, and the file must be `available`; a `pending` one answers `409 file_not_available`. A rendition the file does not have answers `404 not_found`.
+The grant needs `grants:create`, and the file must be `available`; one `pending_upload`, `processing`, `failed` or `expired` answers `409 file_not_available`. An order `issue_read_grant`, on the other hand, waits for a file whose content is still arriving. A rendition the file does not have answers `404 not_found`.
 
 ## Read the content
 
@@ -117,10 +117,11 @@ A service that works through the bus can ask for a grant with the order `issue_r
 
 | Answer | `code` | Cause | What to do |
 |---|---|---|---|
-| `404` | `not_found` | No grant has this token, or the file was deleted | Ask for a new grant |
-| `410` | `grant_expired` | `expires_at` has passed | Ask for a new grant |
-| `410` | `grant_revoked` | It was revoked | Ask for a new grant, if it should still be read |
-| `410` | `grant_exhausted` | It was read `max_uses` times | Ask for a new grant with more uses, or none |
+| `404` | `grant_not_found` | No grant has this token, or the file was deleted | Ask for a new grant |
+| `410` | `grant_gone`, `reason: expired` | `expires_at` has passed | Ask for a new grant |
+| `410` | `grant_gone`, `reason: revoked` | It was revoked | Ask for a new grant, if it should still be read |
+| `410` | `grant_gone`, `reason: exhausted` | It was read `max_uses` times | Ask for a new grant with more uses, or none |
+| `503` | `provider_unavailable` | The provider failed for a moment; no use was spent | Try again after `Retry-After` |
 | `422` | `library_setting_missing` | A Bunny Stream library without `cdn_hostname` | Set `cdn_hostname` in its `bunny_stream` block, with `PATCH /v1/libraries/{provider}/{external_id}` |
 | `502` | `provider_error` | The provider did not answer while signing or streaming | Try again |
 | `429` | `rate_limited` | Too many requests from this address | Wait and try again |

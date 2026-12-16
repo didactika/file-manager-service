@@ -54,6 +54,8 @@ La imagen de migración compone la misma dirección y, cuando existe un archivo 
 | `APP_PORT` | `3000` | `api` | De 1 a 65535 | Puerto en el que escucha la API. La comprobación de salud de la imagen llama a este puerto |
 | `CORS_ORIGINS` | Vacío | `api` | Orígenes separados por comas | Orígenes web cuyas páginas pueden llamar a la API desde un navegador. Vacío mantiene desactivado ese acceso |
 | `RATE_LIMIT_PER_MINUTE` | `600` | `api` | Número entero, al menos 1 | Peticiones por minuto permitidas en una ruta a una identidad, o a una dirección en las rutas sin credencial. Por encima, la API responde `429 rate_limited` |
+| `WEBHOOK_RATE_LIMIT_PER_MINUTE` | `60` | `api` | Número entero, al menos 1 | Avisos por minuto que una dirección puede enviar sobre una biblioteca, contados en cada proceso; por encima, el aviso responde `429` antes de comprobar su firma |
+| `GRANT_STREAM_CHECK_SECONDS` | `30` | `api` | De 1 a 3600 | Cada cuánto un contenido servido bajo un permiso de lectura vuelve a comprobar el permiso; un permiso revocado corta la transmisión en la siguiente comprobación |
 | `BODY_LIMIT_BYTES` | `16777216` | `api` | Número entero, al menos 1024 | Cuerpo JSON máximo, 16 MiB por defecto. Limita los adjuntos enviados en JSON; el contenido subido a través del servicio tiene su propio límite, `PROXY_UPLOAD_MAX_BYTES` |
 | `TRUST_PROXY` | `false` | `api` | `true`, `false` | Leer la dirección del cliente de `X-Forwarded-For`. Fíjela a `true` solo cuando la API esté detrás de un proxy que usted controle; si no, quien llama podría falsificar su dirección. El ejemplo de Kubernetes fija `true` |
 | `EXTENSION_MODULES` | Vacío | `api` | Nombres separados por comas | Módulos de extensión que se cargan de `src/modules/extensions/<name>/`. El servicio no incluye ninguno; un nombre que no está en la imagen detiene la API al arrancar |
@@ -88,7 +90,8 @@ El `worker` también valida este grupo, así que `PUBLIC_BASE_URL` es obligatori
 |---|---|---|---|---|
 | `PROVIDERS` | `local,s3,gcs,azure-blob,webdav,bunny-stream,bunny-storage` | `api`, `worker` | Nombres de módulos separados por comas, al menos uno | Los módulos de proveedor activados. Una biblioteca de un módulo que no figura responde `422 provider_not_available`. Active solo lo que use |
 | `PROVIDER_MAX_CONCURRENCY` | `8` | `api`, `worker` | De 1 a 256 | Llamadas simultáneas a un módulo de proveedor, en cada proceso. Bájelo cuando un proveedor responda `429` |
-| `PROVIDER_TIMEOUT_MS` | `30000` | `api`, `worker` | Número entero, al menos 100 | Duración máxima de una llamada HTTP de los módulos WebDAV y Bunny, en milisegundos; las transferencias de contenido no tienen límite |
+| `PROVIDER_TIMEOUT_MS` | `30000` | `api`, `worker` | Número entero, al menos 100 | Duración máxima de una llamada HTTP de los módulos WebDAV y Bunny sobre algo (un estado, un listado), en milisegundos |
+| `PROVIDER_IDLE_TIMEOUT_MS` | `120000` | `api`, `worker` | Número entero, al menos 1000 | Una transferencia de contenido de los módulos WebDAV y Bunny, que puede durar horas con razón, se aborta cuando no se mueve ningún byte en ningún sentido durante este tiempo, mientras envía y mientras se lee su respuesta |
 | `PROVIDER_MAX_ATTEMPTS` | `4` | `api`, `worker` | De 1 a 20 | Intentos totales de una llamada que falla con un error pasajero. Las escrituras de contenido se intentan una vez |
 | `LOCAL_STORAGE_ROOT` | `./data` | `api`, `worker` | Una ruta | El directorio de las bibliotecas del módulo local. El valor predeterminado es relativo al directorio de trabajo, que está en el sistema de archivos de solo lectura de la imagen: el archivo de Compose y la base de Kubernetes fijan `/data`. La API y el `worker` deben ver el mismo directorio |
 | `UPLOAD_GRANT_SECONDS` | `3600` | `api` | De 60 a 604800 | Vida de un permiso de subida, en segundos |
@@ -96,7 +99,11 @@ El `worker` también valida este grupo, así que `PUBLIC_BASE_URL` es obligatori
 | `READ_URL_SECONDS` | `300` | `api` | De 30 a 604800 | Vida de la dirección firmada del proveedor a la que redirige un permiso de lectura |
 | `PROXY_UPLOAD_MAX_BYTES` | `5368709120` | `api` | Número entero, al menos 1024 | Contenido máximo subido a través del servicio, 5 GiB por defecto; también se comprueba con `size_bytes` cuando se crea un archivo en una biblioteca sin subidas directas |
 | `SOURCE_URL_ALLOWED_HOSTS` | Vacío: cualquier host público | `api` | Nombres de host separados por comas | Los únicos hosts que puede nombrar `source_url`. Vacío permite cualquier host que se resuelva a direcciones públicas |
-| `ALLOW_PRIVATE_NETWORKS` | `false` | `api` | `true`, `false` | `true` permite que `source_url` sea HTTP sin cifrar y llegue a direcciones privadas, de loopback y reservadas. Pensada para pruebas; déjela en `false` |
+| `ALLOW_PRIVATE_NETWORKS` | `false` | `api` | `true`, `false` | `true` permite que `source_url` sea HTTP sin cifrar y llegue a direcciones privadas, de loopback y reservadas. Pensada para pruebas; déjela en `false`. El nombre se resuelve al comprobar la dirección y el proveedor la descarga después: un nombre cuya respuesta cambie entre medias solo lo detiene la red del proveedor; donde importe, liste los hosts en `SOURCE_URL_ALLOWED_HOSTS` |
+| `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `api`, `worker` | Número entero, al menos 1 | Cuánto se espera el contenido de un archivo nuevo (`expires_at`, según el reloj de la base de datos); pasado ese plazo el archivo queda `expired`, se elimina lo que el proveedor reservó y se publica `file_expired` |
+| `RETENTION_DELETED_RECORD_DAYS` | `30` | `api`, `worker` | Días, al menos 1 | Cuánto dura la marca de un archivo borrado, según el reloj de la base de datos (`expires_at` de la marca). Mientras dura, ni un aviso ni una sincronización traen de vuelta el archivo y el archivo responde `410`; después deja de contar y la retención la borra |
+| `RENDITIONS_CACHE_SECONDS` | `300` | `api`, `worker` | De 0 a 604800 | Cuánto se confía en las versiones que un proveedor indicó para un archivo antes de volver a preguntarlas; las listas de archivos nunca preguntan por las que siguen frescas |
+| `LIBRARY_CACHE_SECONDS` | `30` | `api`, `worker` | De 0 a 3600 | Cuánto mantiene un proceso abierta una biblioteca, con sus credenciales descifradas, según el último cambio de la biblioteca o de sus credenciales; `0` la abre en cada llamada |
 
 El `worker` valida todas las variables de este grupo, pero solo usa las que necesitan sus trabajos.
 
@@ -149,6 +156,7 @@ La `api`, el `worker` y el `subscriber` validan estas seis variables y cargan al
 | `ORDER_PREFETCH` | `16` | `subscriber` | De 1 a 1000 | Órdenes que se mantienen a la vez |
 | `ORDER_MAX_ATTEMPTS` | `5` | `subscriber` | De 1 a 100 | Entregas de una orden que no se pudo guardar antes de que vaya a `ORDER_DEAD_LETTER_QUEUE` |
 | `ORDER_RETRY_DELAY_MS` | `10000` | `subscriber` | Número entero, al menos 100 | Cuánto espera en `ORDER_RETRY_QUEUE` una orden que no se pudo guardar |
+| `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED` | `false` | `subscriber` | `true`, `false` | Un `subscriber` desplegado (`SERVICE_ENVIRONMENT` o `NODE_ENV` en `production`) no arranca mientras `EVENT_SIGNATURE_CHECK` sea `off`: cualquiera que pueda publicar en el exchange podría pedir permisos. `true` lo arranca igualmente, como una decisión escrita allí donde se despliega |
 
 ## Worker
 
@@ -159,17 +167,21 @@ La `api`, el `worker` y el `subscriber` validan estas seis variables y cargan al
 | `WORKER_POLL_MIN_MS` | `500` | `worker` | Número entero, al menos 50 | Primera espera, en milisegundos, después de encontrar la cola vacía |
 | `WORKER_POLL_MAX_MS` | `5000` | `worker` | Número entero, al menos 100 | Espera máxima entre consultas cuando la cola sigue vacía. También fija la reserva de un trabajo: diez veces este valor, y al menos cinco minutos |
 | `UPLOAD_VERIFICATION_INTERVAL_MS` | `5000` | `api`, `worker` | Número entero, al menos 500 | Cada cuánto busca el `worker` el contenido de un archivo nuevo durante sus dos primeros minutos. Después busca cada 3 intervalos hasta el cuarto de hora, cada 12 hasta la hora y cada 60 a partir de ahí |
-| `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | `worker` | Número entero, al menos 1 | Cuánto tiempo sigue el `worker` comprobando el contenido de un archivo nuevo antes de rendirse; el archivo se queda en `pending` |
 | `LIBRARY_SYNC_INTERVAL_MINUTES` | `0` | `worker` | De 0 a 10080 | Minutos entre las sincronizaciones que el `worker` inicia por su cuenta de cada biblioteca cuyo proveedor lista sus archivos; `0` las desactiva |
-| `LIBRARY_SYNC_MAX_DELETE_PERCENT` | `20` | `worker` | De 0 a 100 | Una sincronización programada que eliminaría más de esta parte de los archivos `available` de una biblioteca no elimina ninguno y publica `notification_generated`; una pedida por la API no se retiene |
+| `LIBRARY_SYNC_MAX_DELETE_PERCENT` | `20` | `worker` | De 0 a 100 | Una sincronización, programada o pedida, que eliminaría más de esta parte de los archivos de una biblioteca no elimina ninguno y publica `notification_generated`; tampoco elimina nada la que recibe un listado vacío de una biblioteca con archivos |
+| `LIBRARY_SYNC_MAX_CONFIRMATIONS` | `1000` | `worker` | De 0 a 1000000 | Un archivo que la sincronización no listó solo se elimina cuando su proveedor dice que no lo tiene, una llamada por archivo; pasado este número de llamadas, el resto se retiene y la tarea termina `partial` |
+| `JOB_MAX_RUNTIME_MS` | `900000` | `worker` | Número entero, al menos 1000 | Plazo de las llamadas a los proveedores de un trabajo: una llamada que sigue en curso cuando vence se aborta y el trabajo se reintenta |
+| `ORDER_REQUESTER_LIBRARIES` | Vacío | `worker` | `<requester>=<biblioteca>\|<biblioteca>,<requester>=*` | Qué bibliotecas alcanzan las órdenes de cada solicitante, siendo una biblioteca `<provider>` o `<provider>/<external id>`; un solicitante que no aparece no alcanza ninguna y sus órdenes se rechazan como `file_not_found`. Vacío deja que toda orden alcance toda biblioteca, y el `worker` lo avisa una vez |
+| `ORDER_PENDING_RETRY_MS` | `30000` | `worker` | Número entero, al menos 100 | Cada cuánto vuelve a mirar una orden de permiso para un archivo cuyo contenido no ha llegado, o que su proveedor prepara; se responde cuando se emite el permiso o el archivo falla o caduca |
+| `OUTBOX_ANSWER_ALERT_ATTEMPTS` | `10` | `worker` | De 1 a 1000 | Tras este número de devoluciones del broker, una respuesta a una orden que nadie recoge publica `notification_generated` (`order_answer_undeliverable`); la respuesta se queda y se sigue intentando |
+| `AUTH_KEYS_FILE`, `AUTH_KEYS_RELOAD_SECONDS` | Ninguno, `30` | `api`, `worker` | Como en [Acceso](#acceso) | El `worker` también lee el archivo de claves, para volver a comprobar al ejecutar un lote la clave que lo pidió: una clave retirada, desactivada o caducada hace fallar la tarea (`requester_revoked`), un ámbito retirado también (`scope_missing`). Sin él, un lote se ejecuta con el acceso que tenía al pedirse |
 | `RETENTION_INTERVAL_MS` | `3600000` | `worker` | Número entero, al menos 1000 | Cada cuánto pone en cola el `worker` el borrado de los registros antiguos |
 | `RETENTION_FINISHED_JOB_DAYS` | `7` | `worker` | Días, al menos 1 | Trabajos completados, cancelados u omitidos, desde su último cambio |
-| `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Días, al menos 1 | Trabajos fallidos, desde su último cambio |
+| `RETENTION_FAILED_JOB_DAYS` | `30` | `worker` | Días, al menos 1 | Trabajos fallidos, desde su último cambio, y las respuestas guardadas de las órdenes en `operations.order_answer`, que sobreviven a los mensajes del outbox y del inbox |
 | `RETENTION_PROVIDER_CALL_DAYS` | `30` | `worker` | Días, al menos 1 | Filas de `operations.provider_call` |
-| `RETENTION_AUDIT_DAYS` | `365` | `worker` | Días, al menos 1 | Líneas de `operations.audit_log` |
+| `RETENTION_AUDIT_DAYS` | `365` | `worker` | Días, al menos 1 | Líneas de `operations.audit_log`, y los recuentos de avisos rechazados de `operations.notice_rejection` |
 | `RETENTION_MESSAGE_DAYS` | `7` | `worker` | Días, al menos 1 | Eventos ya publicados, desde que se escribieron, y órdenes de la bandeja de entrada ya tratadas, desde que se recibieron |
 | `RETENTION_METRIC_DAYS` | `30` | `worker` | Días, al menos 1 | Métricas de la biblioteca de mensajería |
-| `RETENTION_DELETED_RECORD_DAYS` | `30` | `worker` | Días, al menos 1 | Marcas de archivos borrados, desde el borrado. Mientras exista una marca, ni un aviso ni una sincronización traen de vuelta el archivo |
 | `RETENTION_TASK_DAYS` | `30` | `worker` | Días, al menos 1 | Tareas, desde su final |
 | `RETENTION_GRANT_DAYS` | `7` | `worker` | Días, al menos 1 | Permisos de lectura, desde su revocación o su caducidad |
 

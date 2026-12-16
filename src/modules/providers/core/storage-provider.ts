@@ -34,7 +34,7 @@ export abstract class StorageProvider {
     /** The provider's own words for its block, its libraries and its files. */
     public abstract readonly terms: ProviderTerms;
 
-    /** What the module can do. */
+    /** What the module can do with a library that has every credential and setting it takes. */
     public abstract readonly capabilities: ReadonlySet<Capability>;
 
     /** Names of the credentials a library of this provider asks for. */
@@ -153,11 +153,17 @@ export abstract class StorageProvider {
     /**
      * An address of the provider that serves the content for a short time.
      *
+     * The address must carry a signature that stops working at `expiresAt`:
+     * a grant redirects to it, and an address that works for ever would outlive
+     * the expiry and the revocation of the grant. A module that cannot sign one
+     * for this library returns null, and the service streams the content itself,
+     * checking the grant as it goes; it never returns a plain address.
+     *
      * @param _library - The library.
      * @param _providerRef - Where the provider keeps the file.
      * @param _rendition - The rendition.
      * @param _expiresAt - When the address stops working.
-     * @returns The address, or null when the provider cannot sign one and the service streams the content.
+     * @returns The signed address, or null when the provider cannot sign one.
      */
     public async signedReadUrl(_library: LibraryContext, _providerRef: string, _rendition: string, _expiresAt: Date): Promise<string | null> {
         return null;
@@ -236,13 +242,38 @@ export abstract class StorageProvider {
     }
 
     /**
-     * Whether the module has a capability.
+     * What the module can do with one library, given the settings and the
+     * credentials it has: a capability that needs an optional credential or
+     * setting is only there when the library has it. By default, everything the
+     * module can do.
+     *
+     * @param _settings - The settings of the library.
+     * @param _credentialNames - The names of the credentials the library has.
+     * @returns The capabilities.
+     */
+    public capabilitiesOf(_settings: Readonly<Record<string, unknown>>, _credentialNames: ReadonlySet<string>): ReadonlySet<Capability> {
+        return this.capabilities;
+    }
+
+    /**
+     * Whether the module has a capability, whatever the library.
      *
      * @param capability - The capability.
      * @returns Whether it does.
      */
     public can(capability: Capability): boolean {
         return this.capabilities.has(capability);
+    }
+
+    /**
+     * Whether the module has a capability with an open library.
+     *
+     * @param library - The library, with its settings and credentials.
+     * @param capability - The capability.
+     * @returns Whether it does.
+     */
+    public canIn(library: LibraryContext, capability: Capability): boolean {
+        return this.capabilitiesOf(library.settings, new Set(Object.keys(library.credentials).filter((name) => Boolean(library.credentials[name])))).has(capability);
     }
 
     /**

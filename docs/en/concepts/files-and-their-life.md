@@ -16,13 +16,15 @@ A *file* is the record the service keeps of one piece of content at a provider: 
 | `name` | Its name for people, at most 1024 characters |
 | `media_type` | The media type of the content, such as `video/mp4` |
 | `size_bytes` | The size, as given when it was created and then as the provider tells it; `null` while unknown |
-| `status` | `pending` or `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` or `expired`; see [States](#states) |
+| `failure_reason` | Only while `failed`: `provider_processing_failed` or `upload_rejected` |
+| `expires_at` | Only while `pending_upload`: until when the content is waited for |
 | `metadata` | Up to 64 pairs of a key and a text value, 4 KiB in total. Keys use letters, digits, `_`, `.`, `:` and `-`, up to 128 characters; values up to 1024 |
 | `sha256` | The fingerprint of the content, when the provider gives one (Bunny Storage); `null` otherwise |
 | `media` | Only for audio and video, once the provider has told something of it: `duration_seconds` (Bunny Stream). Absent otherwise |
 | The block of the provider | What is the provider's own, under the name of the provider: where the file is there (`bunny_stream.video_id`, `s3.key`, `gcs.object`, `azure_blob.blob`, `path` for the others) and whatever else the module shows, such as Bunny's status and resolutions. A client may ignore it |
 | `created_at`, `updated_at` | When it was created and last changed |
-| `renditions` | Only with `include=renditions`: the versions the provider offers, read from the provider at that moment |
+| `renditions` | Only with `include=renditions`, and only for an `available` file: the versions the provider offers, as it last told them; they are asked again after `RENDITIONS_CACHE_SECONDS` |
 | `attachments` | Only with `include=attachments`: the sheets of its attachments |
 
 No internal database identifier is ever returned; every identifier that is a uuid is called `uuid`.
@@ -52,31 +54,41 @@ An address to copy from must be HTTPS, carry no user or password, resolve to pub
 | The check of the `worker` | Every file: an `UPLOAD_VERIFICATION` job, every `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds) for the first two minutes, then every 15 seconds until a quarter of an hour, every minute until an hour and every five minutes after that, for up to `UPLOAD_VERIFICATION_MAX_HOURS` |
 | `POST /v1/files/{uuid}/refresh` | Any file, when asked: one call to the provider |
 
-Whichever path it is, the service reads the state from the provider and applies it. When the content is there and complete, the file becomes `available` and `file_available` is published. When the provider says the size or the duration changed, they are saved; `file_updated` is published only for a file that was already available.
+Whichever path it is, the service reads the state from the provider and applies it. When the content arrived and the provider still prepares it (Bunny Stream encoding), the file becomes `processing`. When it is complete, the file becomes `available` and `file_available` is published, with the renditions read before anything is written: if the provider cannot tell them, nothing changes and the check tries again, so no file is ever announced without them. When the provider gave up on the content, the file becomes `failed` for good and `file_failed` is published. When the provider says the size or the duration changed, they are saved; `file_updated` is published only for a file that was already available. Each move of status is written only if the file still is where it was read, so two workers that read the same provider apart publish one fact.
 
 ## States
 
 ```text
-              POST …/files
-                   │
-                   ▼
-              ┌─────────┐  content at the provider   ┌───────────┐
-              │ pending │ ─────────────────────────► │ available │
-              └─────────┘                            └───────────┘
-                   │                                       │
-                   └──────── DELETE, or gone at ───────────┘
-                             the provider (available only)
-                                     │
-                                     ▼
-                         record removed, mark left
+   POST …/files
+        │
+        ▼
+ ┌────────────────┐ content arrived ┌────────────┐ ready ┌───────────┐
+ │ pending_upload │ ───────────────►│ processing │──────►│ available │
+ └────────────────┘                 └────────────┘       └───────────┘
+   │        │  ready at once (object stores)  ▲              │
+   │        └─────────────────────────────────┘              │
+   │ expires_at passed        provider gave up               │
+   ▼                          (from either waiting state)    │
+ ┌─────────┐                  ┌────────┐                     │
+ │ expired │                  │ failed │                     │
+ └─────────┘                  └────────┘                     │
+                    DELETE, or gone at the provider ─────────┘
+                                   │
+                                   ▼
+                        record removed, marks left
 ```
 
 | State | Meaning | Read grants |
 |---|---|---|
-| `pending` | The content has not arrived, or the provider has not finished processing it | Refused: `409 file_not_available` |
+| `pending_upload` | The content has not arrived; it is waited for until `expires_at`, `UPLOAD_VERIFICATION_MAX_HOURS` after creation by the database clock | An order waits for it; the API answers `409 file_not_available` |
+| `processing` | The content arrived and the provider is preparing it | An order waits for it; the API answers `409 file_not_available` |
 | `available` | The content is at the provider and can be read | Allowed |
+| `failed` | The provider refused the content (`upload_rejected`) or gave up preparing it (`provider_processing_failed`). Final: nothing tries it again | Refused |
+| `expired` | The content did not arrive in time; what the provider reserved was removed | Refused |
 
-A `pending` file is never taken for deleted because the provider does not have its content yet: that is the normal state before the upload. An `available` file that the provider no longer has is removed when the service finds out, with `file_deleted`.
+A `pending_upload` file is never taken for deleted because the provider does not have its content yet: that is the normal state before the upload. A file in any other state that the provider no longer has is removed when the service finds out, with `file_deleted`.
+
+The record of a new file is written before the provider reserves anything, with the check of its upload already queued. When the provider fails, what it reserved and the record are removed and the call fails; a process that stops half way leaves a record the check of its upload removes. A request that sends the content through the service claims the upload first: a second one gets `409 upload_in_progress`, and one that fails hands the upload back so that the content can be sent again, unless the provider refused it for good.
 
 ## Changing a file
 
@@ -90,11 +102,11 @@ There is no route to replace the content of a file. To store a new version, crea
 
 ## Deleting a file
 
-`DELETE /v1/files/{uuid}` deletes the content and every attachment at the provider (the whole video at Bunny Stream), then removes the record, its attachments, uploads and read grants, and publishes `file_deleted`. Its read grants stop working at once.
+`DELETE /v1/files/{uuid}` deletes the content and every attachment at the provider (the whole video at Bunny Stream), then removes the record, its attachments, uploads and read grants, and publishes `file_deleted`. Its read grants stop working at once. When the provider removed it and the record could not be removed, the call fails and can be repeated; a synchronisation that does not find it removes the record as well.
 
-The service leaves a *deletion mark*: the library and the provider reference of the file. While the mark exists, a late notice of the provider is ignored and a synchronisation does not adopt the file again. Marks are kept `RETENTION_DELETED_RECORD_DAYS` (30 days by default) and then swept by the date of the deletion. Creating a new file with the same provider reference removes the mark.
+The service leaves *deletion marks*: one by the library and the provider reference of the file, and one by its `uuid`. While they last, a late notice of the provider is ignored, a synchronisation does not adopt the file again and asking for the file answers `410 file_deleted` instead of `404`. A mark lasts `RETENTION_DELETED_RECORD_DAYS` (30 days by default) by the database clock: past its `expires_at` it no longer counts and retention sweeps it. Creating a new file with the same provider reference removes the mark.
 
-A file also disappears without a call when its provider no longer has it: a refresh, a notice or a synchronisation that finds an `available` file missing removes it in the same way. A synchronisation removes, at its end, every `available` file created before it started that the provider did not list, and keeps the `pending` ones; see [Synchronise a library](page:guides/synchronise-a-library).
+A file also disappears without a call when its provider no longer has it: a refresh, a notice or a synchronisation that finds a file missing removes it in the same way, whatever its status but `pending_upload`, whose content is not expected yet. A synchronisation removes a file it did not list only once the provider confirms it does not have it; see [Synchronise a library](page:guides/synchronise-a-library).
 
 ## What each event says
 
@@ -103,6 +115,8 @@ A file also disappears without a call when its provider no longer has it: a refr
 | `file_imported` | A synchronisation finds a file that was already at the provider | The sheet with its `status`, and the renditions and attachments when it is `available` |
 | `file_created` | A file is created through the API | The sheet of the file: `uuid`, `library`, `folder`, `name`, `media_type`, `size_bytes`, `metadata`, and `media` once the provider has told it |
 | `file_available` | The content is at the provider and can be read | The sheet, up to 16 renditions (`key`, `kind`, `has_audio`, `has_video`, `size_bytes`) and the attachments (`kind`, `key`, `language`, `origin`) |
+| `file_failed` | The provider refused the content or gave up preparing it | The sheet and `failure` (`reason_code`, `message`) |
+| `file_expired` | The content did not arrive before `expires_at` | The `uuid` and `library` of the file and `expired_at` |
 | `file_updated` | A change through the API, or a new size or duration from the provider for an available file | The `uuid` and `library` of the file and `changes`: only what changed, with its new value |
 | `file_deleted` | The file was deleted, through the API, a batch or because the provider no longer has it | The `uuid` and `library` of the file |
 

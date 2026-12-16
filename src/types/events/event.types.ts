@@ -1,4 +1,5 @@
 import type { NamedAttachment } from "../attachments/attachments.types";
+import type { FileFailureReason } from "../files/file-state.types";
 
 /** A library named by the provider that holds it and by what identifies it there. */
 export interface LibraryReferenceBody {
@@ -46,6 +47,8 @@ export interface AttachmentReferenceBody {
 
 /** The whole sheet of an attachment, as `attachment_read` carries it beside its content. */
 export interface AttachmentSheetBody extends AttachmentReferenceBody {
+    /** Whether the service knows the content: `unknown` while `sha256` is null. */
+    content_state: "unknown" | "known";
     label: string | null;
     sha256: string | null;
     media_type: string;
@@ -73,13 +76,16 @@ export interface OrderFailureBody<Code extends string> {
 }
 
 /** Why `issue_read_grant` was refused. */
-export type ReadGrantRefusalCode = "file_not_found" | "file_not_available" | "no_audio" | "rendition_not_found" | "retries_exhausted";
+export type ReadGrantRefusalCode = "file_not_found" | "file_not_available" | "no_audio" | "rendition_not_found" | "invalid_order" | "retries_exhausted";
 
 /** Why `store_attachment` was refused. */
-export type AttachmentRefusalCode = "manual_exists" | "exists" | "file_not_found" | "invalid_attachment" | "retries_exhausted";
+export type AttachmentRefusalCode = "manual_exists" | "exists" | "file_not_found" | "invalid_attachment" | "invalid_order" | "retries_exhausted";
 
 /** Why `read_attachment` was refused. */
-export type AttachmentReadRefusalCode = "attachment_not_found" | "attachment_too_large" | "attachment_not_text" | "file_not_found" | "retries_exhausted";
+export type AttachmentReadRefusalCode = "attachment_not_found" | "attachment_too_large" | "attachment_not_text" | "file_not_found" | "invalid_order" | "retries_exhausted";
+
+/** Where an adopted file is in its life when a synchronisation finds it. */
+export type ImportedStatus = "pending_upload" | "processing" | "available" | "failed";
 
 /** A read grant, as `read_grant_issued` carries it; `url` is sealed for the requester when its key is known. */
 export interface IssuedGrantBody {
@@ -96,8 +102,10 @@ export type FileManagerEvent =
     | { name: "library_updated"; body: { library: LibraryReferenceBody; changes: { name?: string; capabilities?: string[] } } }
     | { name: "library_removed"; body: { library: LibraryReferenceBody } }
     | { name: "file_created"; body: { file: FileSheetBody } }
-    | { name: "file_imported"; body: { file: FileSheetBody & { status: "pending" | "available" }; renditions: RenditionSummaryBody[]; attachments: AttachmentReferenceBody[] } }
+    | { name: "file_imported"; body: { file: FileSheetBody & { status: ImportedStatus }; renditions: RenditionSummaryBody[]; attachments: AttachmentReferenceBody[] } }
     | { name: "file_available"; body: { file: FileSheetBody; renditions: RenditionSummaryBody[]; attachments: AttachmentReferenceBody[] } }
+    | { name: "file_failed"; body: { file: FileSheetBody; failure: { reason_code: FileFailureReason; message: string } } }
+    | { name: "file_expired"; body: { file: FileReferenceBody; expired_at: string } }
     | { name: "file_updated"; body: { file: FileReferenceBody; changes: Partial<Omit<FileSheetBody, "uuid" | "library">> } }
     | { name: "file_deleted"; body: { file: FileReferenceBody } }
     | { name: "attachment_stored"; body: { file: FileReferenceBody; attachment: AttachmentReferenceBody & { sha256: string | null } } & Partial<OrderOriginBody> }
@@ -107,12 +115,13 @@ export type FileManagerEvent =
     | { name: "attachment_read"; body: OrderOriginBody & { file: { uuid: string }; attachment: AttachmentSheetBody; content: string } }
     | { name: "attachment_read_refused"; body: OrderOriginBody & { file: { uuid: string }; attachment: NamedAttachment; failure: OrderFailureBody<AttachmentReadRefusalCode> } }
     | { name: "attachment_removed"; body: { file: FileReferenceBody; attachment: AttachmentReferenceBody } }
-    | { name: "library_synchronised"; body: { library: LibraryReferenceBody; task: { uuid: string }; counts: { created: number; updated: number; deleted: number } } }
+    | { name: "library_synchronised"; body: { library: LibraryReferenceBody; task: { uuid: string; outcome: "clean" | "partial" | "withheld" }; counts: { created: number; updated: number; deleted: number } } }
     | { name: "notification_generated"; body: { notification: { kind: string; severity: "warning" | "error"; details_version: number; details: Record<string, unknown> } } };
 
 /**
  * A fact to write to the outbox, with the `uuid` of its message when it must
  * be the same however often it is written: the answer to an order, so that
- * the order is answered once.
+ * the order is answered once. An answer is marked as one: a requester waits
+ * for it, so it is never settled as published while no queue takes it.
  */
-export type OutboxEntry = FileManagerEvent & { uuid?: string };
+export type OutboxEntry = FileManagerEvent & { uuid?: string; answer?: boolean };

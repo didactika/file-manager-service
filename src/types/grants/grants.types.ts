@@ -1,8 +1,27 @@
-import type { AccessGrant } from "@prisma/client";
+import type { EventEmitter } from "node:events";
 import type { ObjectContent } from "../providers/provider.types";
 
-/** What redeeming a grant gives: an address of the provider, or the content itself. */
-export type Redemption = { kind: "redirect"; url: string } | { kind: "stream"; content: ObjectContent };
+/** Where a grant is: it works, or it no longer does and why. Computed from its columns and the database clock. */
+export type GrantStatus = "active" | "revoked" | "expired" | "exhausted";
+
+/** A grant as the service reads it, with its status. */
+export interface GrantSheet {
+    readonly id: bigint;
+    readonly uuid: string;
+    readonly fileId: bigint;
+    readonly rendition: string;
+    readonly expiresAt: Date;
+    readonly maxUses: number | null;
+    readonly uses: number;
+    readonly revokedAt: Date | null;
+    readonly createdAt: Date;
+    readonly status: GrantStatus;
+}
+
+/** What redeeming a grant gives: an address of the provider, or the content itself with the grant it is read under. */
+export type Redemption =
+    | { kind: "redirect"; url: string }
+    | { kind: "stream"; content: ObjectContent; grant: { readonly id: bigint; readonly msUntilExpiry: number } };
 
 /** What a grant is asked for, once the file and its rendition were checked. */
 export interface GrantIssue {
@@ -18,6 +37,9 @@ export interface GrantIssue {
 
 /** A grant just created, with the address that is never shown again. */
 export interface IssuedGrant {
-    readonly grant: AccessGrant;
+    readonly grant: GrantSheet;
     readonly url: string;
 }
+
+/** The connection a streamed read goes out on: it says when the client went away. */
+export type ClientConnection = Pick<EventEmitter, "once" | "off">;

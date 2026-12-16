@@ -61,6 +61,7 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | `DELETE /v1/files/{uuid}/attachments/{kind}/{key}` | `attachments:write` | Eliminar un adjunto |
 | `POST /v1/files/{uuid}/attachments/batch` | `attachments:write` | Guardar varios adjuntos de un archivo |
 | `POST /v1/files/{uuid}/grants` | `grants:create` | Crear un permiso de lectura |
+| `GET /v1/grants/{uuid}` | `grants:create` | Leer un permiso de lectura y su estado |
 | `DELETE /v1/grants/{uuid}` | `grants:create` | Revocar un permiso de lectura |
 | `GET /v1/content/{token}` | Ninguno: el token | Leer el contenido al que da acceso un permiso |
 | `POST /v1/providers/{provider}/webhooks/{external_id}` | Ninguno: la firma | Recibir un aviso de un proveedor |
@@ -187,7 +188,7 @@ Cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`. `
 
 ### `POST /v1/libraries/{provider}/{external_id}/files/upload`
 
-`multipart/form-data` con `name`, `media_type`, `folder` y `metadata` (un objeto JSON), todos opcionales y en cualquier orden alrededor de `file`, el contenido; solo `media_type` tiene que ir antes. `name` y `media_type` toman por defecto los del archivo enviado. `201` con `{ "file": … }` cuando el contenido ya está en el proveedor (`available`, o `pending` mientras el proveedor lo procesa). Errores: `400 invalid_request` (no es un formulario, falta `file`, un campo después de él, un campo incorrecto), `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; el archivo se borra cuando la subida falla. Publica `file_created`, y `file_available` cuando el contenido se puede leer. Véase [Subir un archivo](page:guides/upload-a-file).
+`multipart/form-data` con `name`, `media_type`, `folder` y `metadata` (un objeto JSON), todos opcionales y en cualquier orden alrededor de `file`, el contenido; solo `media_type` tiene que ir antes. `name` y `media_type` toman por defecto los del archivo enviado. `201` con `{ "file": … }` cuando el contenido ya está en el proveedor (`available`, o `processing` mientras el proveedor lo prepara). Errores: `400 invalid_request` (no es un formulario, falta `file`, un campo después de él, un campo incorrecto), `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `502 provider_error`; el archivo se borra cuando la subida falla. Publica `file_created`, y `file_available` cuando el contenido se puede leer. Véase [Subir un archivo](page:guides/upload-a-file).
 
 ### El archivo
 
@@ -197,7 +198,7 @@ Cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`. `
 | `folder`, `name`, `media_type` | Dónde está, su nombre, su tipo de medio |
 | `size_bytes` | Cuando se conoce |
 | `metadata` | Tal como se fijaron |
-| `status` | `pending` o `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` o `expired`; `failure_reason` mientras está `failed`, `expires_at` mientras está `pending_upload` |
 | `sha256` | Cuando el proveedor lo da |
 | `media` | Solo en audio o vídeo, cuando el proveedor ya lo ha dicho: `duration_seconds` |
 | El bloque del proveedor, como `bunny_stream` | Dónde está el archivo en el proveedor, con el nombre que le da el módulo (`key`, `object`, `blob`, `path`, `video_id`), y lo que muestra el módulo, como `status`, `available_resolutions` y `mp4_fallback` de Bunny |
@@ -210,19 +211,19 @@ Cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`. `
 | Parámetro | Significado |
 |---|---|
 | `folder` | Solo los archivos que están directamente en esta carpeta |
-| `status` | `pending` o `available` |
+| `status` | `pending_upload`, `processing`, `available`, `failed` o `expired` |
 | `media_type` | Un tipo de medio; `type/*` abarca todos los subtipos |
 | `uuid` | Uno de estos uuid: el parámetro repetido o una lista separada por comas, hasta 200 |
-| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas, o el uuid o el id en el proveedor es este texto |
+| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas (lo sirve un índice de trigramas), o el uuid o el id en el proveedor es este texto |
 | `updated_since` | Cambiado en esta hora ISO 8601 con zona horaria, o después |
 | `include` | `renditions`, `attachments`, separados por comas |
-| `page`, `limit`, `cursor` | Paginación, por página o por cursor; no `page` junto con `cursor` |
+| `page`, `limit`, `cursor` | Paginación, por cursor salvo que se dé `page`; no `page` junto con `cursor` |
 
-`200` con una página HAL, primero los más recientes. Los filtros se combinan.
+`200` con una página HAL, primero los más recientes, leída por cursor por defecto, de modo que una lista larga cuesta lo mismo al final que al principio. Los filtros se combinan. Las variantes salen de lo que guarda cada archivo, y solo se vuelven a preguntar al proveedor pasados `RENDITIONS_CACHE_SECONDS`.
 
 ### `GET /v1/files/{uuid}`
 
-Admite `include`. `200` con el archivo. Con `renditions`, se pregunta al proveedor en ese momento.
+Admite `include`. `200` con el archivo. Con `renditions`, se pregunta al proveedor cuando lo que guarda el archivo tiene más de `RENDITIONS_CACHE_SECONDS`. `410 file_deleted` mientras dura la marca de un archivo borrado.
 
 ### `PATCH /v1/files/{uuid}`
 
@@ -230,7 +231,7 @@ Al menos uno de `name`, `folder` (o `null`), `metadata` (se sustituye entero); c
 
 ### `DELETE /v1/files/{uuid}`
 
-`204`. Borra el contenido y los adjuntos en el proveedor, el registro, sus adjuntos, sus subidas y sus permisos; deja una marca de borrado. Publica `file_deleted`.
+`204`. Borra el contenido y los adjuntos en el proveedor, el registro, sus adjuntos, sus subidas y sus permisos; deja marcas de borrado, durante las que el archivo responde `410 file_deleted`. Publica `file_deleted`.
 
 ### `POST /v1/files/{uuid}/refresh`
 
@@ -302,15 +303,19 @@ Cuerpo `{ "items": [...] }`, de 1 a 64 elementos, cada uno el cuerpo de un `PUT`
 | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | Al menos 60; se recorta a `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | `null` | De 1 a 1,000,000, o `null` para no poner límite |
 
-`201` con `uuid`, `file_uuid`, `rendition`, `url` (que solo se muestra aquí), `expires_at`, `max_uses`, `uses`. Errores: `409 file_not_available`, `404` para una variante que el archivo no tiene, `422 no_audio` cuando se pide `audio` y ninguna variante tiene audio. Una variante se nombra por su clave, como `play_720p`, o con la palabra clave `audio`, la variante más ligera con audio; la respuesta da la clave de la variante que se lee.
+`201` con `uuid`, `file_uuid`, `rendition`, `status`, `url` (que solo se muestra aquí), `expires_at` (según el reloj de la base de datos), `max_uses`, `uses`, `revoked_at`, `created_at`. Errores: `409 file_not_available`, `404` para una variante que el archivo no tiene, `422 no_audio` cuando se pide `audio` y ninguna variante tiene audio. Una variante se nombra por su clave, como `play_720p`, o con la palabra clave `audio`, la variante más ligera con audio; la respuesta da la clave de la variante que se lee.
+
+### `GET /v1/grants/{uuid}`
+
+`200` con el permiso y su `status` (`active`, `revoked`, `expired`, `exhausted`), calculado por la base de datos; nunca su dirección. `404 grant_not_found` cuando el permiso no existe o su archivo no es visible.
 
 ### `DELETE /v1/grants/{uuid}`
 
-`204`; la dirección deja de funcionar en el acto. `404` cuando el permiso no existe o su archivo no es visible.
+`204`; la dirección deja de funcionar en el acto, y una transmisión bajo él se corta en su siguiente comprobación. Revocar de nuevo conserva la primera revocación. `404 grant_not_found` cuando el permiso no existe o su archivo no es visible.
 
 ### `GET /v1/content/{token}`
 
-Sin credencial: el token. Cuenta un uso y después responde `302` con `Location`, una dirección del proveedor firmada para `READ_URL_SECONDS`, o `200` con el contenido transmitido cuando el módulo no puede firmar. Errores: `404` (token desconocido), `410 grant_expired`, `grant_revoked`, `grant_exhausted`, `422 library_setting_missing`, `502 provider_error`.
+Sin credencial: el token. Prepara la respuesta y después cuenta un uso: `302` con `Location`, una dirección del proveedor firmada para `READ_URL_SECONDS` y nunca más allá de la caducidad del permiso, o `200` con el contenido transmitido cuando la biblioteca no puede firmar, cortado cuando el cliente se va y cuando el permiso caduca o se revoca. Errores: `404 grant_not_found`, `410 grant_gone` con `reason` (`expired`, `revoked`, `exhausted`, `file_unavailable`), `422 library_setting_missing`, `502 provider_error`, `503 provider_unavailable` con `Retry-After`; un fallo del proveedor no gasta ningún uso.
 
 ## Avisos de los proveedores
 

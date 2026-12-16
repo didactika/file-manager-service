@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../../../database/prisma.service";
 import { ProblemError } from "../../../shared/http/problem.error";
 import { Semaphore } from "../../../shared/utils/semaphore";
+import { ProviderCallDeadline } from "./provider-call-deadline";
 import { ProviderError } from "./provider.error";
 import type { ProviderCall, ProviderFetchInit } from "../../../types/providers/provider-calls.types";
 
@@ -13,11 +14,21 @@ const FLUSH_INTERVAL_MS = 1000;
 
 const BASE_DELAY_MS = 250;
 
+/** Bodies of these statuses carry nothing, and a response with one cannot be rebuilt around a body. */
+const BODILESS_STATUSES = new Set([101, 204, 205, 304]);
+
 /**
  * Every call to a provider goes through here: at most a number at once per
  * provider, tried again with growing waits when the failure is passing, and
  * written to `operations.provider_call` with its result and duration. The rows
  * are written in batches so that logging never slows the call down.
+ *
+ * No call waits for ever. A call about something (a listing, a state) is
+ * aborted after `PROVIDER_TIMEOUT_MS`. A call that moves content, which can
+ * rightly last hours, opts out of that limit and is aborted instead when no
+ * byte moves either way for `PROVIDER_IDLE_TIMEOUT_MS`, while it sends its body
+ * and while its answer is read. Any call made inside a
+ * {@link ProviderCallDeadline} is also aborted when that deadline passes.
  */
 @Injectable()
 export class ProviderCallsService implements OnApplicationShutdown {
@@ -50,6 +61,8 @@ export class ProviderCallsService implements OnApplicationShutdown {
             const startedAt = Date.now();
 
             try {
+                ProviderCallDeadline.signal()?.throwIfAborted();
+
                 const result = await limit.run(task);
 
                 this.record(call, "completed", startedAt, attempt);
@@ -74,30 +87,99 @@ export class ProviderCallsService implements OnApplicationShutdown {
     }
 
     /**
-     * Makes an HTTP call to a provider, with a timeout, and fails on any status
-     * that is not a success or one of `accept`.
+     * Makes an HTTP call to a provider and fails on any status that is not a
+     * success or one of `accept`. A call with `timeoutMs` null moves content
+     * and is bounded by the idle timeout instead of the total one.
      *
      * @param call - What the call is.
      * @param url - The address.
      * @param init - The request.
-     * @returns The response.
+     * @returns The response; its body, when it streams, is still under the idle timeout.
      */
     public async fetch(call: ProviderCall, url: string, init: ProviderFetchInit = {}): Promise<Response> {
         const timeoutMs = init.timeoutMs === undefined ? this.config.getOrThrow<number>("PROVIDER_TIMEOUT_MS") : init.timeoutMs;
+        const idleMs = timeoutMs === null ? this.config.getOrThrow<number>("PROVIDER_IDLE_TIMEOUT_MS") : null;
 
         return await this.run(call, async () => {
-            const response = await fetch(url, {
-                ...init,
-                redirect: "manual",
-                signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : init.signal,
-            });
+            const idle = idleMs === null ? null : ProviderCallsService.idleWatch(idleMs, `${call.provider} ${call.operation}`);
+            const signals = [timeoutMs ? AbortSignal.timeout(timeoutMs) : null, idle?.signal, init.signal, ProviderCallDeadline.signal()].filter((one): one is AbortSignal => Boolean(one));
+            const body = idle && init.body instanceof ReadableStream ? init.body.pipeThrough(idle.meter()) : init.body;
+            let response: Response;
 
-            if (response.ok || init.accept?.includes(response.status)) return response;
+            try {
+                response = await fetch(url, { ...init, body, redirect: "manual", signal: signals.length > 0 ? AbortSignal.any(signals) : null });
+            } catch (error) {
+                idle?.stop();
 
-            const body = await response.text().catch(() => "");
+                throw error;
+            }
 
-            throw new ProviderError(call.provider, call.operation, ProviderError.retryableStatus(response.status), new Error(`HTTP ${response.status}: ${body.slice(0, 300)}`), response.status);
+            if (response.ok || init.accept?.includes(response.status)) return idle ? ProviderCallsService.watched(response, idle) : response;
+
+            const text = await response.text().catch(() => "");
+
+            idle?.stop();
+
+            throw new ProviderError(call.provider, call.operation, ProviderError.retryableStatus(response.status), new Error(`HTTP ${response.status}: ${text.slice(0, 300)}`), response.status);
         });
+    }
+
+    /**
+     * A watch that aborts a call when no byte has moved for a while.
+     *
+     * @param idleMs - How long without a byte is too long.
+     * @param what - What the call is, for the reason of the abort.
+     * @returns The signal it aborts, a meter that resets it on every chunk, and a way to stop it.
+     */
+    private static idleWatch(idleMs: number, what: string): { signal: AbortSignal; meter: () => TransformStream<Uint8Array, Uint8Array>; touch: () => void; stop: () => void } {
+        const controller = new AbortController();
+        let timer: NodeJS.Timeout | null = null;
+        const stop = (): void => {
+            if (timer) clearTimeout(timer);
+
+            timer = null;
+        };
+        const touch = (): void => {
+            stop();
+            timer = setTimeout(() => controller.abort(new DOMException(`${what}: no byte moved for ${idleMs} ms`, "TimeoutError")), idleMs);
+            timer.unref();
+        };
+        const meter = (): TransformStream<Uint8Array, Uint8Array> => new TransformStream<Uint8Array, Uint8Array>({
+            transform(chunk, stream) {
+                touch();
+                stream.enqueue(chunk);
+            },
+        });
+
+        touch();
+
+        return { signal: controller.signal, meter, touch, stop };
+    }
+
+    /**
+     * The response with its body under the idle watch, which stops once the body
+     * has been read whole.
+     *
+     * @param response - The response.
+     * @param idle - The watch of the call.
+     * @returns The response to hand over.
+     */
+    private static watched(response: Response, idle: { meter: () => TransformStream<Uint8Array, Uint8Array>; touch: () => void; stop: () => void }): Response {
+        if (!response.body || BODILESS_STATUSES.has(response.status)) {
+            idle.stop();
+
+            return response;
+        }
+
+        idle.touch();
+
+        const finish = new TransformStream<Uint8Array, Uint8Array>({
+            flush() {
+                idle.stop();
+            },
+        });
+
+        return new Response(response.body.pipeThrough(idle.meter()).pipeThrough(finish), { status: response.status, statusText: response.statusText, headers: response.headers });
     }
 
     /**

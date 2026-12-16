@@ -14,7 +14,7 @@ export interface ProviderCall {
 
 /** Options of an HTTP call to a provider. */
 export interface ProviderFetchInit extends RequestInit {
-    /** Abort after this long; none for transfers of content. */
+    /** Abort after this long; null for transfers of content, which are aborted after `PROVIDER_IDLE_TIMEOUT_MS` without a byte instead. */
     readonly timeoutMs?: number | null;
     /** Statuses that are an answer, not an error (a 404 when looking for something). */
     readonly accept?: readonly number[];

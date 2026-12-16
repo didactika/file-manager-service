@@ -18,6 +18,9 @@ import type { OutboxEntry } from "../../types/events/event.types";
  */
 @Injectable()
 export class EventOutbox {
+    /** The header that marks an answer to an order, which the publisher must not settle while nobody takes it. */
+    public static readonly ANSWER_HEADER = "x-file-manager-answer";
+
     private readonly logger = new Logger(EventOutbox.name);
 
     public constructor(
@@ -34,9 +37,10 @@ export class EventOutbox {
      *
      * @param events - The facts, with their name and their domain objects.
      * @param firedAt - When they happened; now when omitted.
+     * @param options - `skipDuplicates` writes nothing for a fact whose `uuid` is already in the outbox, instead of failing.
      * @returns Resolves once they are in the outbox.
      */
-    public async record(events: readonly OutboxEntry[], firedAt: Date = new Date()): Promise<void> {
+    public async record(events: readonly OutboxEntry[], firedAt: Date = new Date(), options: { skipDuplicates?: boolean } = {}): Promise<void> {
         if (events.length === 0 || !this.config.getOrThrow<boolean>("EVENTS_ENABLED")) return;
 
         const namespace = this.config.getOrThrow<string>("EVENT_NAMESPACE");
@@ -61,13 +65,13 @@ export class EventOutbox {
                     timestamp: firedAt.getTime(),
                     deliveryMode: 2,
                     contentType: "application/json",
-                    headers: { type, content_type: "application/json", ...this.signer.headersFor({ type, messageId: uuid, payload }) },
+                    headers: { type, content_type: "application/json", ...(event.answer ? { [EventOutbox.ANSWER_HEADER]: "true" } : {}), ...this.signer.headersFor({ type, messageId: uuid, payload }) },
                 },
                 payloadJson: payload as Prisma.InputJsonValue,
             };
         });
 
-        await activeClient().resilientMqOutboxEvent.createMany({ data: rows });
+        await activeClient().resilientMqOutboxEvent.createMany({ data: rows, ...(options.skipDuplicates ? { skipDuplicates: true } : {}) });
         this.logger.debug(`Recorded ${rows.length} events`);
     }
 

@@ -91,7 +91,7 @@ The worker reads the video from Bunny and applies its state, as for any check:
 
 | What it finds | What happens |
 |---|---|
-| The video is encoded and the file was `pending` | The file becomes `available`; `file_available` is published |
+| The video is encoded and the file was `pending_upload` or `processing` | The file becomes `available`; `file_available` is published |
 | The size or the duration changed on an available file | `file_updated` is published with the new values |
 | Bunny no longer has the video of an available file | The file is removed; `file_deleted` is published |
 | The video is not a file the service knows | Nothing: a synchronisation adopts it |

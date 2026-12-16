@@ -20,19 +20,17 @@ export class UploadsController {
      * @param length - The `Content-Length` header.
      * @param type - The `Content-Type` header.
      * @param request - The request, whose body is the content.
-     * @returns The `uuid` of the file.
+     * @returns The `uuid` of the file and its status: `available`, or `processing` while the provider prepares the content.
      */
     @Put(":token")
     @HttpCode(200)
     @PublicRoute()
-    public async receive(@Param("token") token: string, @Headers("content-length") length: string | undefined, @Headers("content-type") type: string | undefined, @Req() request: StreamRequest): Promise<{ uuid: string; status: "available" }> {
+    public async receive(@Param("token") token: string, @Headers("content-length") length: string | undefined, @Headers("content-type") type: string | undefined, @Req() request: StreamRequest): Promise<{ uuid: string; status: string }> {
         const body = request.body;
         const stream = body && typeof (body as Readable).pipe === "function" ? (body as Readable) : null;
 
         if (!stream) throw ProblemError.unprocessable("upload_body_not_raw", "Send the content as the raw body of the request, not as JSON.");
 
-        const result = await this.uploads.receive(token, stream, length ? Number(length) : null, type);
-
-        return { uuid: result.uuid, status: "available" };
+        return await this.uploads.receive(token, stream, length ? Number(length) : null, type);
     }
 }

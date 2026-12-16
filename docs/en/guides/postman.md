@@ -81,7 +81,7 @@ Then send **Provider modules turned on and what each one takes**. A `200` confir
    { "name": "lesson-01.mp4", "media_type": "video/mp4", "folder": "courses/2026" }
    ```
 
-   The answer is `201` with the file, `pending`, and `upload`. Keep `file.uuid`.
+   The answer is `201` with the file, `pending_upload`, and `upload`. Keep `file.uuid`.
 
 3. Send the content:
    - with the local disk, WebDAV or Bunny Storage, open **Send the content of a file through the service**, set `token` to the last part of `upload.url`, choose **Body**, **binary**, select the file, and add the header `Content-Type` with its media type. The answer is `200` with `"status": "available"`;
@@ -95,8 +95,8 @@ Then send **Provider modules turned on and what each one takes**. A `200` confir
 ## 6. Share and read it
 
 1. **Create a read grant for a rendition of a file**: set `uuid` and send `{}` for the original, or a body with `rendition`, `expires_in_seconds` and `max_uses`. The example body asks for `play_360p`, a rendition of Bunny Stream: use a rendition your file has, as listed by **Read a file** with `include=renditions`, or the answer is `404`. The answer is `201` with `url`, shown only once.
-2. **Read the content a grant gives access to**: set `token` to the last part of `url`. Postman follows the redirect of a provider that signs; with one that cannot, the answer is the content itself. Each send spends one use; after `max_uses` the answer is `410 grant_exhausted`.
-3. **Revoke a read grant** with `uuid` set to the grant: `204`, and the read answers `410 grant_revoked`.
+2. **Read the content a grant gives access to**: set `token` to the last part of `url`. Postman follows the redirect of a provider that signs; with one that cannot, the answer is the content itself. Each send spends one use; after `max_uses` the answer is `410 grant_gone` with `reason: exhausted`.
+3. **Revoke a read grant** with `uuid` set to the grant: `204`, and the read answers `410 grant_gone` with `reason: revoked`.
 
 ## 7. Query parameters
 

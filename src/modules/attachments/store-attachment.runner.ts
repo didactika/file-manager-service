@@ -4,7 +4,7 @@ import { ProblemError } from "../../shared/http/problem.error";
 import { AuditService } from "../audit/audit.service";
 import { ProviderError } from "../providers/core/provider.error";
 import { OrderAnswers } from "../orders/order-answers";
-import OrderIdentity from "../orders/order-identity";
+import { OrderAccess } from "../orders/order-access";
 import AttachmentReplacePolicy from "./attachment-replace-policy";
 import { AttachmentsService } from "./attachments.service";
 import type { AttachmentRefusalCode } from "../../types/events/event.types";
@@ -31,6 +31,7 @@ export class StoreAttachmentRunner implements ProcessRunner {
         private readonly attachments: AttachmentsService,
         private readonly answers: OrderAnswers,
         private readonly audit: AuditService,
+        private readonly access: OrderAccess,
     ) {}
 
     /**
@@ -44,7 +45,7 @@ export class StoreAttachmentRunner implements ProcessRunner {
 
         if (await this.answers.answered(details.orderUuid)) return { id: process.id, result: "succeeded", reason: "already answered" };
 
-        const identity = OrderIdentity.of(details);
+        const identity = this.access.identityOf(details, "store_attachment");
         const { kind, key } = details.attachment;
 
         for (let decision = 0; decision < DECISIONS; decision++) {
@@ -55,6 +56,7 @@ export class StoreAttachmentRunner implements ProcessRunner {
 
                 const stored = await this.attachments.storeForOrder(identity, details.fileUuid, details.attachment, verdict.conditions, {
                     ...OrderAnswers.originOf(details),
+                    orderUuid: details.orderUuid,
                     answerUuid: OrderAnswers.uuidOf(details.orderUuid, "answer"),
                 });
 
@@ -65,7 +67,7 @@ export class StoreAttachmentRunner implements ProcessRunner {
                 }
 
                 if (error.status === 412) continue;
-                if (error.status === 404) return await this.refuse(process, details, "file_not_found", "The file does not exist.");
+                if (error.status === 404 || error.status === 410) return await this.refuse(process, details, "file_not_found", "The file does not exist.");
 
                 return await this.refuse(process, details, "invalid_attachment", error.detail ?? "The attachment cannot be stored.");
             }
@@ -85,7 +87,7 @@ export class StoreAttachmentRunner implements ProcessRunner {
             },
         });
 
-        this.audit.record({ subject: OrderIdentity.of(details).subject, action: "put_attachment", target: `${details.attachment.kind}/${details.attachment.key}`, targetUuid: details.fileUuid, result: code });
+        this.audit.record({ subject: this.access.identityOf(details, "store_attachment").subject, action: "put_attachment", target: `${details.attachment.kind}/${details.attachment.key}`, targetUuid: details.fileUuid, result: code });
 
         return { id: process.id, result: "succeeded", reason: `refused: ${code}` };
     }

@@ -35,10 +35,13 @@ La llamada que inicia una tarea responde `202 Accepted` con la tarea:
 |---|---|
 | `queued` | Espera a un `worker` |
 | `running` | Un `worker` la ha empezado |
-| `completed` | Ha terminado; `result` contiene su resumen |
-| `failed` | No pudo terminar: su trabajo agotó sus intentos (`result.reason` es `retries_exhausted`), o se eliminó su biblioteca |
+| `completed` | Ha terminado; `outcome` indica cómo: `clean` (todo hecho), `partial` (algunos elementos sin hacer, `result` dice cuáles) o `withheld` (una sincronización retuvo sus eliminaciones); `result` contiene su resumen |
+| `failed` | Se detuvo; `failure_reason` indica por qué: `retries_exhausted` (su trabajo agotó sus intentos), `library_removed`, `requester_revoked` (la clave que pidió un lote ya no funciona) o `scope_missing` (ya no tiene el ámbito que el lote necesita) |
+| `cancelled` | Se detuvo antes de ejecutarse, por una decisión posterior |
 
-`progress.total` es el número de elementos cuando se conoce de antemano (un lote), y `null` en una sincronización. `done` y `failed` crecen a medida que avanza el trabajo. En una sincronización, `result` contiene `created`, `updated` y `deleted`; en un lote, el recuento de cada resultado (`updated`, `deleted`, `not_found`, `rejected`).
+`progress.total` es el número de elementos cuando se conoce de antemano (un lote), y `null` en una sincronización. `done` y `failed` crecen a medida que avanza el trabajo, parte a parte (una página, un bloque de 100): una parte hecha dos veces, porque su trabajo se reintentó, cuenta una sola vez y no se vuelve a hacer. En una sincronización, `result` contiene `created`, `updated` y `deleted`; en un lote, el recuento de cada resultado (`updated`, `deleted`, `not_found`, `rejected`). Todas las horas de una tarea (`created_at`, `started_at`, `finished_at`) son las de la base de datos.
+
+Un lote guarda los ámbitos y las bibliotecas de quien lo pidió, y se ejecuta con ellos, no con todos los ámbitos: `files:write` para cambiar, `files:delete` para borrar. Al ejecutarse, el `worker` vuelve a leer el archivo de claves: una clave retirada, desactivada o caducada hace fallar la tarea, y el lote solo conserva las bibliotecas que la clave sigue teniendo. Un lote pedido con un token se ejecuta con el acceso que tenía el token.
 
 Una tarea la puede leer la identidad que la inició, o cualquier identidad que vea todas las bibliotecas, con `files:read`. Una segunda sincronización de una biblioteca pedida mientras hay una `queued` o `running` responde con la que ya existe. Las tareas se conservan `RETENTION_TASK_DAYS` (30 días) después de terminar.
 
@@ -72,9 +75,9 @@ Cuando la cola está vacía, un `worker` espera `WORKER_POLL_MIN_MS` (0.5 segund
 | Resultado | Cuándo | Gasta un intento | Qué sigue |
 |---|---|---|---|
 | Completado | El trabajo está hecho, o no había nada que hacer | Sí | El trabajo se conserva `RETENTION_FINISHED_JOB_DAYS` |
-| Omitido | El trabajo ya no tiene sentido: se eliminó el archivo o la biblioteca, o el contenido no llegó dentro de `UPLOAD_VERIFICATION_MAX_HOURS` | No | Se conserva como uno completado; el motivo figura en sus detalles |
-| Todavía no | Una comprobación de subida encontró que el contenido todavía falta | No | El trabajo vuelve tras una espera aleatoria que crece desde un máximo de 2 segundos hasta un máximo de 15 minutos; tras 400 esperas de este tipo, se omite |
-| Reintento | Una llamada a un proveedor falló tras sus propios reintentos, Bunny Stream no consiguió codificar un vídeo, un adjunto siguió cambiando mientras se escribía, o cualquier otro error | Sí | El trabajo vuelve tras una espera aleatoria: hasta 2 segundos después del primer intento, hasta 4 después del segundo, hasta 8 después del tercero, duplicándose cada vez |
+| Omitido | El trabajo ya no tiene sentido: se eliminó el archivo o la biblioteca | No | Se conserva como uno completado; el motivo figura en sus detalles |
+| Todavía no | Una comprobación de subida encontró que el contenido todavía falta o se sigue preparando, o una orden de permiso encontró su archivo todavía no disponible | No | El trabajo vuelve a su propio ritmo; una comprobación de subida y una orden esperan tanto como `UPLOAD_VERIFICATION_MAX_HOURS` y una hora más, cualquier otro trabajo seis horas, y después falla |
+| Reintento | Una llamada a un proveedor falló tras sus propios reintentos, un adjunto siguió cambiando mientras se escribía, o cualquier otro error | Sí | El trabajo vuelve tras una espera aleatoria: hasta 2 segundos después del primer intento, hasta 4 después del segundo, hasta 8 después del tercero, duplicándose cada vez |
 | Fallido | Falló el intento que alcanza `WORKER_MAX_ATTEMPTS` (10 por defecto) | Sí | El trabajo termina en `FAILED` |
 
 Con el valor predeterminado de diez intentos, las esperas entre ellos suben hasta 2, 4, 8 … 512 segundos, unos 17 minutos en total como máximo, de modo que un trabajo aguanta un proveedor que se reinicia o se actualiza.
@@ -82,7 +85,7 @@ Con el valor predeterminado de diez intentos, las esperas entre ellos suben hast
 Cuando un trabajo termina en `FAILED`, en la misma transacción:
 
 - se publica `notification_generated`, con el tipo del trabajo, el `uuid` de su archivo o su tarea cuando lo tiene, `reason_code: retries_exhausted` y el número de intentos;
-- su tarea, si la tiene, se cierra como `failed` con `reason: retries_exhausted`;
+- su tarea, si la tiene, se cierra como `failed` con `failure_reason: retries_exhausted`;
 - el trabajo de una orden publica la respuesta `read_grant_refused` o `attachment_refused` con `retries_exhausted` (reintentable), salvo que la orden ya se hubiera respondido, para que su solicitante no espere para siempre.
 
 ## Llamadas a los proveedores
@@ -90,7 +93,7 @@ Cuando un trabajo termina en `FAILED`, en la misma transacción:
 Toda llamada a un proveedor, desde la `api` o desde el `worker`, pasa por un único punto que:
 
 - deja que se ejecuten a la vez como máximo `PROVIDER_MAX_CONCURRENCY` llamadas (8) por módulo de proveedor en cada proceso; las demás esperan su turno;
-- detiene una llamada HTTP de los módulos `webdav`, `bunny-storage` y `bunny-stream` tras `PROVIDER_TIMEOUT_MS` (30 segundos), salvo las transferencias de contenido, que no tienen límite de tiempo; los módulos `s3`, `gcs` y `azure-blob` llaman a través de las bibliotecas cliente de sus proveedores, con los reintentos de esas bibliotecas desactivados;
+- detiene una llamada HTTP de los módulos `webdav`, `bunny-storage` y `bunny-stream` tras `PROVIDER_TIMEOUT_MS` (30 segundos), salvo las transferencias de contenido, que se detienen en cambio cuando no se mueve ningún byte en ningún sentido durante `PROVIDER_IDLE_TIMEOUT_MS` (dos minutos); los módulos `s3`, `gcs` y `azure-blob` llaman a través de las bibliotecas cliente de sus proveedores, con los reintentos de esas bibliotecas desactivados;
 - repite una llamada que falló con un error pasajero, hasta `PROVIDER_MAX_ATTEMPTS` (4) intentos en total, con una espera aleatoria de alrededor de 0.25, 0.5, 1 … segundos, y de al menos un segundo tras un `429`;
 - nunca repite una escritura de contenido, porque su flujo no se puede enviar dos veces;
 - escribe cada intento en `operations.provider_call`: el módulo y la operación, la biblioteca, sobre qué era, el resultado, la duración y, en caso de fallo, una descripción breve y el estado del proveedor.
@@ -101,14 +104,15 @@ Toda llamada a un proveedor, desde la `api` o desde el `worker`, pasa por un ún
 | `408`, `425`, `429`, `5xx` | Sí |
 | Cualquier otro `4xx` | No |
 
-Una llamada que sigue fallando se convierte en `502 provider_error` en la API, sin el mensaje propio del proveedor, que puede contener direcciones o identificadores; un trabajo gasta un intento y lo vuelve a intentar más tarde.
+Una llamada que sigue fallando se convierte, en la API, en `503 provider_unavailable` con `Retry-After` cuando el fallo es pasajero, y en `502 provider_error` en los demás casos, sin el mensaje propio del proveedor, que puede contener direcciones o identificadores; un trabajo gasta un intento y lo vuelve a intentar más tarde.
 
 ## Cuando falla un proveedor
 
 | Qué ocurre | Efecto |
 |---|---|
-| El proveedor está lento o caído durante un momento | Las llamadas se repiten; la API responde `502` solo cuando han fallado todos los intentos. Los trabajos se reintentan durante los minutos siguientes |
+| El proveedor está lento o caído durante un momento | Las llamadas se repiten; la API responde `503` solo cuando han fallado todos los intentos. Los trabajos se reintentan durante los minutos siguientes |
 | El proveedor está caído durante mucho tiempo | Las llamadas a la API que lo necesitan responden `502 provider_error`; las lecturas de los registros propios del servicio siguen funcionando. Los trabajos gastan sus intentos y terminan en `FAILED` con `notification_generated` |
 | El proveedor rechaza las credenciales | Cada llamada responde `502 provider_error`; el registro de llamadas a los proveedores muestra el estado. Vuelva a fijar las credenciales |
 | El proveedor perdió un archivo que estaba disponible | La siguiente actualización, aviso o sincronización lo elimina y publica `file_deleted` |
-| Bunny Stream no consigue codificar un vídeo | El archivo se queda en `pending`; su comprobación termina en `FAILED` tras sus intentos y se publica `notification_generated` |
+| Bunny Stream no consigue codificar un vídeo | El archivo pasa a `failed` (`provider_processing_failed`) y se publica `file_failed`; nada vuelve a intentarlo |
+| Una transferencia de contenido se atasca | Se aborta tras `PROVIDER_IDLE_TIMEOUT_MS` sin ningún byte; una subida a través del servicio se puede volver a enviar |

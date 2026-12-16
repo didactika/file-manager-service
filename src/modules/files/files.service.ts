@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Prisma, ProcessType } from "@prisma/client";
 import { randomUUID } from "node:crypto";
+import DatabaseClock from "../../database/database-clock";
 import { PrismaService } from "../../database/prisma.service";
 import { activeClient, runTransaction } from "../../database/transaction-context";
 import { ProblemError } from "../../shared/http/problem.error";
@@ -22,6 +23,7 @@ import { TasksService } from "../tasks/tasks.service";
 import FileMapper from "./file.mapper";
 import type { FileWithLibrary, Include, NewFileFields } from "../../types/files/files.types";
 import { FileStateService } from "./file-state.service";
+import { RenditionsCache } from "./renditions-cache";
 import type { BatchDeleteSchema, BatchGetSchema, BatchUpdateSchema, FileCreateSchema, FileListQuerySchema, FileUpdateSchema } from "../../types/api/api.schemas";
 import type { Identity } from "../../types/auth/identity.types";
 import type { NewObject, Rendition, ReservedObject, UploadGrant } from "../../types/providers/provider.types";
@@ -32,12 +34,17 @@ import type { CreatedForUpload } from "../../types/uploads/uploads.types";
 /** Batches up to this size are done inside the call; larger ones become a task. */
 export const BATCH_SYNC_LIMIT = 100;
 
+/** What a file not reserved at its provider yet is kept under. */
+const PLACEHOLDER_PREFIX = "reserved:";
+
 /**
  * Files: create them and hand out the upload grant, read, list, change, delete
  * and refresh them, one by one and in batches.
  */
 @Injectable()
 export class FilesService {
+    private readonly logger = new Logger(FilesService.name);
+
     private readonly guard: AddressGuard;
 
     public constructor(
@@ -50,6 +57,7 @@ export class FilesService {
         private readonly audit: AuditService,
         private readonly queue: ProcessQueueService,
         private readonly tasks: TasksService,
+        private readonly renditions: RenditionsCache,
     ) {
         this.guard = new AddressGuard(config.getOrThrow<string[]>("SOURCE_URL_ALLOWED_HOSTS"), config.getOrThrow<boolean>("ALLOW_PRIVATE_NETWORKS"));
     }
@@ -57,6 +65,13 @@ export class FilesService {
     /**
      * Creates a file and hands out the permission to upload its content, or asks
      * the provider to copy it from an address.
+     *
+     * The row of the file is written first, before anything exists at the
+     * provider, with the check of its upload already queued; then the provider
+     * reserves the file; then the row is finished. A failure after the provider
+     * reserved removes what it reserved and the row, and says so in the log when
+     * that cleaning fails too; a process that stops half way leaves a row the
+     * check of its upload removes.
      *
      * @param identity - The caller.
      * @param libraryName - The library.
@@ -77,27 +92,33 @@ export class FilesService {
             throw ProblemError.unprocessable("upload_too_large", "The content is larger than this deployment accepts through the service.");
         }
 
-        const reserved = await library.provider.reserve(library.context, object);
-        const expiresAt = new Date(Date.now() + this.config.getOrThrow<number>("UPLOAD_GRANT_SECONDS") * 1000);
         let upload: UploadGrant | null = null;
-        let proxyToken: string | null = null;
+        const file = await this.reserveAndRecord(library, object, body, async (reserved, expiresAt) => {
+            if (body.source_url) {
+                await library.provider.copyFrom(library.context, reserved.providerRef, body.source_url);
 
-        if (body.source_url) {
-            await library.provider.copyFrom(library.context, reserved.providerRef, body.source_url);
-        } else if (library.provider.can("direct_upload")) {
-            upload = await library.provider.uploadGrant(library.context, reserved.providerRef, object, expiresAt);
-        } else {
-            proxyToken = HashUtils.token();
+                return { protocol: "copy", proxyToken: null };
+            }
+
+            if (library.provider.can("direct_upload")) {
+                upload = await library.provider.uploadGrant(library.context, reserved.providerRef, object, expiresAt);
+
+                return { protocol: upload.protocol, proxyToken: null };
+            }
+
+            const proxyToken = HashUtils.token();
+
             upload = { protocol: "put", url: `${this.config.getOrThrow<string>("PUBLIC_BASE_URL")}/v1/uploads/${proxyToken}`, headers: { "content-type": body.media_type }, expiresAt };
-        }
 
-        const file = await this.record(library, uuid, body, reserved, upload?.protocol ?? "copy", proxyToken, expiresAt);
+            return { protocol: "put", proxyToken };
+        });
+        const granted = upload as UploadGrant | null;
 
         this.audit.record({ subject: identity.subject, action: "create_file", target: LibraryNames.path(libraryName), targetUuid: uuid, result: "ok" });
 
         return {
             file: this.view(file),
-            upload: upload ? { protocol: upload.protocol, url: upload.url, headers: upload.headers, expires_at: upload.expiresAt.toISOString() } : null,
+            upload: granted ? { protocol: granted.protocol, url: granted.url, headers: granted.headers, expires_at: granted.expiresAt.toISOString() } : null,
         };
     }
 
@@ -114,9 +135,7 @@ export class FilesService {
     public async createForUpload(identity: Identity, libraryName: LibraryName, fields: NewFileFields): Promise<CreatedForUpload> {
         const library = await this.resolver.open(identity, libraryName);
         const uuid = randomUUID();
-        const reserved = await library.provider.reserve(library.context, { uuid, name: fields.name, mediaType: fields.media_type, folder: fields.folder ?? null });
-        const expiresAt = new Date(Date.now() + this.config.getOrThrow<number>("UPLOAD_GRANT_SECONDS") * 1000);
-        const file = await this.record(library, uuid, fields, reserved, "multipart", null, expiresAt);
+        const file = await this.reserveAndRecord(library, { uuid, name: fields.name, mediaType: fields.media_type, folder: fields.folder ?? null }, fields, async () => ({ protocol: "multipart", proxyToken: null }));
 
         this.audit.record({ subject: identity.subject, action: "create_file", target: LibraryNames.path(libraryName), targetUuid: uuid, result: "ok" });
 
@@ -124,20 +143,49 @@ export class FilesService {
     }
 
     /**
-     * Records a new file, pending its content, with its upload, its first check
-     * and `file_created`, all in one transaction.
+     * Reserves a new file: its row first, then the provider, then the rest of
+     * the row with its upload and `file_created`; on a failure after the
+     * provider reserved, undoes both.
+     *
+     * @param library - The open library.
+     * @param object - The file to reserve.
+     * @param fields - The file as asked for.
+     * @param prepare - How the content arrives, once the provider reserved: the protocol and the token of an upload through the service.
+     * @returns The file with its library.
+     */
+    private async reserveAndRecord(library: OpenLibrary, object: NewObject, fields: NewFileFields, prepare: (reserved: ReservedObject, expiresAt: Date) => Promise<{ protocol: string; proxyToken: string | null }>): Promise<FileWithLibrary> {
+        const placeholder = await this.reserveRow(library, object.uuid, fields);
+        let reserved: ReservedObject | null = null;
+
+        try {
+            reserved = await library.provider.reserve(library.context, object);
+
+            const expiresAt = await DatabaseClock.after(this.config.getOrThrow<number>("UPLOAD_GRANT_SECONDS") * 1000, this.prisma);
+            const how = await prepare(reserved, expiresAt);
+
+            return await this.finishRow(library, placeholder, reserved, how.protocol, how.proxyToken, expiresAt);
+        } catch (error) {
+            await this.undoReservation(library, placeholder, reserved);
+
+            throw error;
+        }
+    }
+
+    /**
+     * Writes the row of a new file before the provider knows it: pending its
+     * upload, under a placeholder of where the provider will keep it, with the
+     * check of its upload queued, which removes the row if nothing finishes it.
+     * Nothing is published yet.
      *
      * @param library - The open library.
      * @param uuid - The `uuid` of the file.
      * @param fields - The file.
-     * @param reserved - What the provider reserved.
-     * @param protocol - How the content arrives.
-     * @param proxyToken - The token of an upload through the service, if any.
-     * @param expiresAt - When the upload expires.
-     * @returns The file with its library.
+     * @returns The row.
      */
-    private async record(library: OpenLibrary, uuid: string, fields: NewFileFields, reserved: ReservedObject, protocol: string, proxyToken: string | null, expiresAt: Date): Promise<FileWithLibrary> {
+    private async reserveRow(library: OpenLibrary, uuid: string, fields: NewFileFields): Promise<FileWithLibrary> {
         return await runTransaction(async (tx) => {
+            const now = await DatabaseClock.now();
+
             if (fields.folder) await tx.folder.createMany({ data: [{ libraryId: library.row.id, path: fields.folder }], skipDuplicates: true });
 
             const created = await tx.file.create({
@@ -149,26 +197,100 @@ export class FilesService {
                     mediaType: fields.media_type,
                     sizeBytes: fields.size_bytes === undefined ? null : BigInt(fields.size_bytes),
                     metadata: fields.metadata,
-                    providerRef: reserved.providerRef,
-                    providerData: (reserved.providerData ?? {}) as object,
+                    providerRef: FilesService.placeholderOf(uuid),
+                    expiresAt: new Date(now.getTime() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_MAX_HOURS") * 3_600_000),
                 },
                 include: { library: true },
             });
 
-            await tx.upload.create({ data: { fileId: created.id, protocol, tokenHash: proxyToken ? HashUtils.sha256(proxyToken) : null, expiresAt } });
-            await tx.deletedRecord.deleteMany({ where: { modelName: "file", key: FileStateService.markKey(library.row.id, reserved.providerRef) } });
-            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: new Date().toISOString() }, { availableAt: new Date(Date.now() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS")) });
-            await this.outbox.record([{ name: "file_created", body: { file: FileMapper.sheet(created) } }]);
+            await this.queue.enqueue(ProcessType.UPLOAD_VERIFICATION, { fileUuid: uuid, since: now.toISOString() }, { availableAt: new Date(now.getTime() + this.config.getOrThrow<number>("UPLOAD_VERIFICATION_INTERVAL_MS")) });
 
             return created;
         });
     }
 
     /**
+     * Finishes the row of a new file once the provider reserved it: where the
+     * provider keeps it, its upload and `file_created`, in one transaction.
+     *
+     * @param library - The open library.
+     * @param file - The row written before the provider.
+     * @param reserved - What the provider reserved.
+     * @param protocol - How the content arrives.
+     * @param proxyToken - The token of an upload through the service, if any.
+     * @param expiresAt - When the upload expires.
+     * @returns The file with its library.
+     */
+    private async finishRow(library: OpenLibrary, file: FileWithLibrary, reserved: ReservedObject, protocol: string, proxyToken: string | null, expiresAt: Date): Promise<FileWithLibrary> {
+        return await runTransaction(async (tx) => {
+            const saved = await tx.file.update({
+                where: { id: file.id },
+                data: { providerRef: reserved.providerRef, providerData: (reserved.providerData ?? {}) as object },
+                include: { library: true },
+            });
+
+            await tx.upload.create({ data: { fileId: file.id, protocol, tokenHash: proxyToken ? HashUtils.sha256(proxyToken) : null, expiresAt } });
+            await tx.deletedRecord.deleteMany({ where: { modelName: "file", key: FileStateService.markKey(library.row.id, reserved.providerRef) } });
+            await this.outbox.record([{ name: "file_created", body: { file: FileMapper.sheet(saved) } }]);
+
+            return saved;
+        });
+    }
+
+    /**
+     * Undoes a reservation that could not be finished: what the provider
+     * reserved, then the row. Neither failure hides the one that caused the
+     * undoing; both are written to the log, and the check of the upload
+     * removes a row left behind.
+     *
+     * @param library - The open library.
+     * @param file - The row written before the provider.
+     * @param reserved - What the provider reserved, when it did.
+     */
+    private async undoReservation(library: OpenLibrary, file: FileWithLibrary, reserved: ReservedObject | null): Promise<void> {
+        if (reserved) {
+            await library.provider.remove(library.context, reserved.providerRef).catch((error: unknown) => {
+                this.logger.error(`Could not remove what ${library.provider.name} reserved for the file ${file.uuid} that could not be created: ${error instanceof Error ? error.message : String(error)}`);
+            });
+        }
+
+        await this.prisma.file.deleteMany({ where: { id: file.id } }).catch((error: unknown) => {
+            this.logger.error(`Could not remove the row of the file ${file.uuid} that could not be created; the check of its upload will: ${error instanceof Error ? error.message : String(error)}`);
+        });
+    }
+
+    /**
+     * The placeholder of where the provider keeps a file it has not reserved yet.
+     *
+     * @param uuid - The `uuid` of the file.
+     * @returns The placeholder.
+     */
+    public static placeholderOf(uuid: string): string {
+        return `${PLACEHOLDER_PREFIX}${uuid}`;
+    }
+
+    /**
+     * Whether a file has not been reserved at its provider yet.
+     *
+     * @param file - The file.
+     * @returns Whether it has not.
+     */
+    public static isPlaceholder(file: Pick<FileWithLibrary, "providerRef">): boolean {
+        return file.providerRef.startsWith(PLACEHOLDER_PREFIX);
+    }
+
+    /**
      * One page of the files of a library, newest first. Filters: uuids (any of
      * them), folder (exact), status (exact), media type (exact or `type/*`),
-     * `q` (the name contains it, whatever the case, or it is the uuid of the
-     * file or its id at the provider) and the last change.
+     * `q` (the name contains it, whatever the case, which a trigram index
+     * serves, or it is the uuid of the file or its id at the provider) and the
+     * last change.
+     *
+     * Read by key, newest first, unless a `page` is asked for: the first page
+     * and each one after it continue from the last file of the one before, so
+     * a long list costs the same at its end as at its start. The renditions of
+     * each file come from what its row keeps; only those older than
+     * `RENDITIONS_CACHE_SECONDS` are asked of the provider again.
      *
      * @param identity - The caller.
      * @param libraryName - The library.
@@ -196,6 +318,7 @@ export class FilesService {
         if (query.media_type) where.mediaType = query.media_type.endsWith("/*") ? { startsWith: query.media_type.slice(0, -1) } : query.media_type;
 
         const after = query.cursor ? CursorUtils.decode(query.cursor, ["created_at", "uuid"]) : null;
+        const cursorMode = query.page === undefined;
         const page = query.page ?? 1;
         const [total, rows] = await Promise.all([
             this.prisma.file.count({ where }),
@@ -209,10 +332,10 @@ export class FilesService {
         ]);
         const kept = rows.slice(0, query.limit);
         const last = kept.at(-1);
-        const cursorMode = query.cursor !== undefined;
+        const now = await DatabaseClock.now(this.prisma);
 
         return {
-            data: await Semaphore.map(kept, 8, (file) => this.withExtras(library, file, include)),
+            data: await Semaphore.map(kept, 8, (file) => this.withExtras(library, file, include, now)),
             total,
             page: cursorMode ? 1 : page,
             limit: query.limit,
@@ -234,7 +357,7 @@ export class FilesService {
         const include = FilesService.include(includeParam);
         const library = include.has("renditions") ? await this.resolver.openRow(file.library) : null;
 
-        return await this.withExtras(library, file, include);
+        return await this.withExtras(library, file, include, await DatabaseClock.now(this.prisma));
     }
 
     /**
@@ -256,7 +379,10 @@ export class FilesService {
     }
 
     /**
-     * Deletes a file, at the provider too.
+     * Deletes a file, at the provider first and then here. When the provider
+     * removed it and the row could not be removed, the call fails and can be
+     * repeated: removing what the provider no longer has is not an error, and a
+     * synchronisation that does not find it removes the row as well.
      *
      * @param identity - The caller.
      * @param uuid - The file.
@@ -265,7 +391,8 @@ export class FilesService {
         const file = await this.find(identity, uuid);
         const library = await this.resolver.openRow(file.library);
 
-        await library.provider.remove(library.context, file.providerRef);
+        if (!FilesService.isPlaceholder(file)) await library.provider.remove(library.context, file.providerRef);
+
         await this.state.forget(file);
 
         this.audit.record({ subject: identity.subject, action: "delete_file", target: LibraryNames.path(file.library), targetUuid: uuid, result: "ok" });
@@ -280,6 +407,9 @@ export class FilesService {
      */
     public async refresh(identity: Identity, uuid: string): Promise<Record<string, unknown>> {
         const file = await this.find(identity, uuid);
+
+        if (FilesService.isPlaceholder(file)) return this.view(file);
+
         const library = await this.resolver.openRow(file.library);
         const outcome = await this.state.apply(library, file, await library.provider.stat(library.context, file.providerRef));
 
@@ -306,7 +436,8 @@ export class FilesService {
         }
 
         const found = new Set(rows.map((file) => file.uuid));
-        const items = await Semaphore.map(rows, 8, (file) => this.withExtras(libraries.get(file.libraryId) ?? null, file, include));
+        const now = await DatabaseClock.now(this.prisma);
+        const items = await Semaphore.map(rows, 8, (file) => this.withExtras(libraries.get(file.libraryId) ?? null, file, include, now));
 
         return { items, not_found: body.uuids.filter((uuid) => !found.has(uuid)) };
     }
@@ -322,7 +453,7 @@ export class FilesService {
     public async batchUpdate(identity: Identity, body: z.infer<typeof BatchUpdateSchema>): Promise<{ status: 200 | 202; body: Record<string, unknown> }> {
         if (body.items.length > BATCH_SYNC_LIMIT) {
             const task = await runTransaction(async () => {
-                const created = await this.tasks.create("batch_update", identity.subject, null, body.items.length);
+                const created = await this.tasks.create("batch_update", identity.subject, null, body.items.length, TasksService.accessOf(identity));
 
                 await this.tasks.enqueue(ProcessType.BATCH_UPDATE, { taskUuid: created.uuid, subject: identity.subject, libraries: FilesService.librariesOf(identity), items: body.items });
 
@@ -346,7 +477,7 @@ export class FilesService {
     public async batchDelete(identity: Identity, body: z.infer<typeof BatchDeleteSchema>): Promise<{ status: 200 | 202; body: Record<string, unknown> }> {
         if (body.uuids.length > BATCH_SYNC_LIMIT) {
             const task = await runTransaction(async () => {
-                const created = await this.tasks.create("batch_delete", identity.subject, null, body.uuids.length);
+                const created = await this.tasks.create("batch_delete", identity.subject, null, body.uuids.length, TasksService.accessOf(identity));
 
                 await this.tasks.enqueue(ProcessType.BATCH_DELETE, { taskUuid: created.uuid, subject: identity.subject, libraries: FilesService.librariesOf(identity), uuids: body.uuids });
 
@@ -360,28 +491,33 @@ export class FilesService {
     }
 
     /**
-     * Changes several files; used by the API and by the batch task.
+     * Changes several files in one transaction; used by the API and, chunk by
+     * chunk, by the batch task.
      *
      * @param identity - The caller.
      * @param items - The changes.
      * @returns The result of each one.
      */
     public async updateMany(identity: Identity, items: readonly { uuid: string; changes: Record<string, unknown> }[]): Promise<{ uuid: string; status: string; code?: string }[]> {
-        const rows = await this.prisma.file.findMany({ where: { uuid: { in: items.map((item) => item.uuid) } }, include: { library: true } });
-        const byUuid = new Map(rows.map((file) => [file.uuid, file]));
-        const results: { uuid: string; status: string; code?: string }[] = [];
+        const results = await runTransaction(async (tx) => {
+            const rows = await tx.file.findMany({ where: { uuid: { in: items.map((item) => item.uuid) } }, include: { library: true } });
+            const byUuid = new Map(rows.map((file) => [file.uuid, file]));
+            const done: { uuid: string; status: string; code?: string }[] = [];
 
-        for (const item of items) {
-            const file = byUuid.get(item.uuid);
+            for (const item of items) {
+                const file = byUuid.get(item.uuid);
 
-            if (!file || !LibraryAccess.allows(identity, file.library)) {
-                results.push({ uuid: item.uuid, status: "not_found" });
-                continue;
+                if (!file || !LibraryAccess.allows(identity, file.library)) {
+                    done.push({ uuid: item.uuid, status: "not_found" });
+                    continue;
+                }
+
+                await this.applyChanges(file, item.changes as z.infer<typeof FileUpdateSchema>);
+                done.push({ uuid: item.uuid, status: "updated" });
             }
 
-            await this.applyChanges(file, item.changes as z.infer<typeof FileUpdateSchema>);
-            results.push({ uuid: item.uuid, status: "updated" });
-        }
+            return done;
+        }, { timeout: 60_000 });
 
         this.audit.record({ subject: identity.subject, action: "batch_update_files", target: "files", result: "ok" });
 
@@ -407,15 +543,16 @@ export class FilesService {
             const library = await this.resolver.openRow(files[0]!.library);
 
             try {
-                await library.provider.removeMany(library.context, files.map((file) => file.providerRef));
-
-                for (const file of files) {
-                    await this.state.forget(file);
-                    results.set(file.uuid, { uuid: file.uuid, status: "deleted" });
-                }
+                await library.provider.removeMany(library.context, files.filter((file) => !FilesService.isPlaceholder(file)).map((file) => file.providerRef));
             } catch (error) {
                 for (const file of files) results.set(file.uuid, { uuid: file.uuid, status: "rejected", code: error instanceof ProblemError ? error.code : "provider_error" });
+
+                continue;
             }
+
+            await this.state.forgetMany(files);
+
+            for (const file of files) results.set(file.uuid, { uuid: file.uuid, status: "deleted" });
         }
 
         this.audit.record({ subject: identity.subject, action: "batch_delete_files", target: "files", result: "ok" });
@@ -429,13 +566,15 @@ export class FilesService {
      * @param identity - The caller.
      * @param uuid - The file.
      * @returns The file with its library.
+     * @throws ProblemError 404 when it never existed or may not be seen, 410 `file_deleted` while the mark of its deletion lasts.
      */
     public async find(identity: Identity, uuid: string): Promise<FileWithLibrary> {
         const file = await activeClient().file.findUnique({ where: { uuid }, include: { library: true } });
 
-        if (!file || !LibraryAccess.allows(identity, file.library)) throw ProblemError.notFound("File");
+        if (file && LibraryAccess.allows(identity, file.library)) return file;
+        if (!file && await FileStateService.wasDeleted(uuid)) throw ProblemError.gone("file_deleted", "deleted", "The file was deleted.");
 
-        return file;
+        throw ProblemError.notFound("File");
     }
 
     /**
@@ -479,16 +618,18 @@ export class FilesService {
     }
 
     /**
-     * A file with the extras asked for.
+     * A file with the extras asked for. Renditions are told only of a file
+     * whose content is available, from what its row keeps while it is fresh.
      *
      * @param library - The open library, needed for renditions.
      * @param file - The file, with its attachments when asked for.
      * @param include - The extras.
+     * @param now - The time now, by the database, to judge the age of what the row keeps.
      * @returns The file as the API answers it.
      */
-    private async withExtras(library: OpenLibrary | null, file: FileWithLibrary & { attachments?: Prisma.AttachmentGetPayload<object>[] }, include: ReadonlySet<Include>): Promise<Record<string, unknown>> {
+    private async withExtras(library: OpenLibrary | null, file: FileWithLibrary & { attachments?: Prisma.AttachmentGetPayload<object>[] }, include: ReadonlySet<Include>, now: Date): Promise<Record<string, unknown>> {
         const renditions = include.has("renditions") && library
-            ? await library.provider.renditions(library.context, file.providerRef, file.mediaType, file.sizeBytes === null ? null : Number(file.sizeBytes))
+            ? file.status === "available" ? await this.renditions.of(library, file, now) : []
             : undefined;
         const attachments = include.has("attachments")
             ? file.attachments ?? await this.prisma.attachment.findMany({ where: { fileId: file.id }, orderBy: [{ kind: "asc" }, { key: "asc" }] })

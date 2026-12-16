@@ -128,6 +128,8 @@ with their defaults.
 | `APP_PORT` | `3000` | Port of the API |
 | `CORS_ORIGINS` | none | Browser origins allowed, comma-separated |
 | `RATE_LIMIT_PER_MINUTE` | `600` | Requests per identity, or per address for anonymous routes |
+| `WEBHOOK_RATE_LIMIT_PER_MINUTE` | `60` | Notices one address may send about one library a minute |
+| `GRANT_STREAM_CHECK_SECONDS` | `30` | How often a streamed read checks its grant again |
 | `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` |
 | `AUTH_KEYS_FILE` | | File of service keys; read again when it changes |
 | `AUTH_JWT_ISSUER`, `AUTH_JWT_AUDIENCE` | | Trusted issuer of tokens and the audience they must name |
@@ -137,6 +139,9 @@ with their defaults.
 | `SECRETS_DIR` | | Directory of mounted secrets, for credentials given as `secret:<name>` |
 | `PROVIDERS` | all | Provider modules turned on |
 | `PROVIDER_MAX_CONCURRENCY` | `8` | Calls at once per provider |
+| `PROVIDER_TIMEOUT_MS`, `PROVIDER_IDLE_TIMEOUT_MS` | `30000`, `120000` | Longest call about something; longest time a transfer of content may move no byte |
+| `UPLOAD_VERIFICATION_MAX_HOURS` | `48` | How long the content of a new file is waited for before the file expires |
+| `RENDITIONS_CACHE_SECONDS`, `LIBRARY_CACHE_SECONDS` | `300`, `30` | How long renditions told by a provider, and an open library, are kept |
 | `UPLOAD_GRANT_SECONDS` | `3600` | Life of an upload grant |
 | `READ_GRANT_MAX_SECONDS` | `86400` | Longest life of a read grant |
 | `READ_URL_SECONDS` | `300` | Life of the provider address a read grant redirects to |
@@ -149,7 +154,7 @@ with their defaults.
 | `EVENT_MAX_BYTES` | 1 MiB | Largest event written |
 | `RABBITMQ_URL`, `EVENT_EXCHANGE` | `events` | Broker and topic exchange of the publisher and the subscriber |
 | `EVENT_SIGNING_KEY_FILE` | none | Ed25519 key that signs every message written; `node dist/main.keys.js --event-keys --namespace file-manager` creates the keys |
-| `EVENT_SIGNATURE_CHECK`, `EVENT_TRUSTED_KEYS_FILE` | `off` | Whether the subscriber checks the signature of the orders (`off`, `verify`, `require`) and the keys it trusts |
+| `EVENT_SIGNATURE_CHECK`, `EVENT_TRUSTED_KEYS_FILE` | `off` | Whether the subscriber checks the signature of the orders (`off`, `verify`, `require`) and the keys it trusts. A deployed subscriber does not start with `off` unless `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` |
 | `EVENT_ENCRYPTION_KEY_FILE`, `EVENT_ENCRYPTION_CHECK` | `off` | X25519 keys that open fields sealed for the service, and whether a field expected sealed may come in clear |
 | `EVENT_RECIPIENT_KEYS_FILE` | none | X25519 keys of other services, by namespace: the address of `read_grant_issued` is sealed for its requester |
 | `ORDER_QUEUE` | `file-manager.orders` | Queue of the subscriber |
@@ -157,6 +162,10 @@ with their defaults.
 | `ORDER_DEAD_LETTER_QUEUE` | `<ORDER_QUEUE>.dead` | Queue of the orders that ran out of attempts; it can be shared with other services |
 | `ORDER_PREFETCH`, `ORDER_MAX_ATTEMPTS`, `ORDER_RETRY_DELAY_MS` | `16`, `5`, `10000` | Orders held at once, and how an order that could not be stored is retried |
 | `WORKER_CONCURRENCY` | `8` | Jobs at once per worker |
+| `JOB_MAX_RUNTIME_MS` | `900000` | Deadline of the provider calls of one job |
+| `LIBRARY_SYNC_MAX_DELETE_PERCENT`, `LIBRARY_SYNC_MAX_CONFIRMATIONS` | `20`, `1000` | Share of a library a synchronisation may remove, and how many removals it confirms with the provider |
+| `ORDER_REQUESTER_LIBRARIES` | empty: every library | Libraries the orders of each requester reach, `<requester>=<library>\|<library>,…` |
+| `ORDER_PENDING_RETRY_MS`, `OUTBOX_ANSWER_ALERT_ATTEMPTS` | `30000`, `10` | How often an order for a file still arriving looks again; returns of an answer before it raises a notice |
 | `RETENTION_*` | | Days each kind of record is kept: finished and failed jobs, provider calls, audit lines, messages (`RETENTION_MESSAGE_DAYS`: published ones and received ones already handled), metrics, marks of deleted files, tasks and grants |
 | `EXTENSION_MODULES` | none | Extra API modules under `src/modules/extensions/<name>` |
 

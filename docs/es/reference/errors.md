@@ -12,11 +12,12 @@ Toda llamada rechazada responde con el tipo de contenido `application/problem+js
 
 ```json
 {
-  "type": "https://files.example.org/problems/grant-expired",
+  "type": "https://files.example.org/problems/grant-gone",
   "title": "Gone",
   "status": 410,
-  "code": "grant_expired",
-  "detail": "The read grant expired at 2026-12-11T15:00:01.000Z."
+  "code": "grant_gone",
+  "detail": "The read grant expired.",
+  "reason": "expired"
 }
 ```
 
@@ -27,6 +28,9 @@ Toda llamada rechazada responde con el tipo de contenido `application/problem+js
 | `status` | El estado HTTP |
 | `code` | Un código estable, pensado para los programas. Decida a partir de este campo |
 | `detail` | Lo que ocurrió, con palabras. Puede cambiar entre versiones, y se omite cuando no hay nada que añadir |
+| `reason` | Solo en algunos `410`: por qué el objeto ya no funciona, como un código breve con el que decidir |
+
+Un `503` y un `429` llevan además la cabecera `Retry-After`, en segundos.
 
 | Estado | `title` |
 |---|---|
@@ -57,15 +61,16 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 401 | `invalid_signature` | Un aviso de un proveedor cuya firma no corresponde a su cuerpo | No | Compruebe el `webhook_secret` de la biblioteca y la cabecera |
 | 403 | `insufficient_scope` | A la credencial le falta el ámbito de la ruta, que nombra `detail` | No | Use una credencial con ese ámbito |
 | 403 | `forbidden` | Rechazada por el framework antes de llegar al servicio | No | Compruebe la llamada |
-| 404 | `not_found` | La biblioteca, el archivo, la carpeta, el adjunto, la variante, el permiso, la tarea, la subida o el contenido no existen, o la credencial no puede verlos; también una ruta desconocida | No | Compruebe el identificador y las bibliotecas de la credencial |
+| 404 | `not_found` | La biblioteca, el archivo, la carpeta, el adjunto, la variante, la tarea, la subida o el contenido no existen, o la credencial no puede verlos; también una ruta desconocida | No | Compruebe el identificador y las bibliotecas de la credencial |
+| 404 | `grant_not_found` | Ningún permiso de lectura tiene este token o este `uuid`, o su archivo no se puede ver | No | Compruebe el token |
 | 405 | `method_not_allowed` | La ruta no admite ese método | No | Use el método del contrato |
 | 409 | `library_exists` | Ese bucket, contenedor, zona, carpeta o biblioteca de vídeo del proveedor ya está registrado | No | Cámbiela con `PATCH` |
 | 409 | `file_not_available` | Un permiso de lectura para un archivo cuyo contenido no ha llegado | Sí, más tarde | Espere a `file_available` |
 | 409 | `file_already_available` | Una subida a través del servicio para un archivo cuyo contenido ya había llegado | No | Cree un archivo nuevo para un contenido nuevo |
+| 409 | `upload_in_progress` | Una subida a través del servicio mientras otra petición envía la misma | Sí, cuando termine la otra | Envíela desde un solo sitio; si la otra falla, vuelva a enviarla |
 | 409 | `folder_not_empty` | Una carpeta que todavía contiene archivos, directamente o por debajo | No | Mueva o borre antes sus archivos |
-| 410 | `grant_expired` | El permiso de lectura caducó | No | Pida un permiso nuevo |
-| 410 | `grant_revoked` | El permiso de lectura se revocó | No | Pida un permiso nuevo |
-| 410 | `grant_exhausted` | Al permiso de lectura no le quedan usos | No | Pida un permiso nuevo |
+| 410 | `grant_gone` | El permiso de lectura ya no funciona; `reason` es `expired`, `revoked`, `exhausted` o `file_unavailable` | No | Pida un permiso nuevo |
+| 410 | `file_deleted` | El archivo se borró, dentro de `RETENTION_DELETED_RECORD_DAYS`; `reason` es `deleted` | No | Nada: ya no existe |
 | 412 | `precondition_failed` | No se cumplió el `If-Match` o el `If-None-Match` de un adjunto | No | Vuelva a leerlo y decida |
 | 413 | `payload_too_large` | Una subida a través del servicio por encima de `PROXY_UPLOAD_MAX_BYTES`, o un cuerpo JSON por encima de `BODY_LIMIT_BYTES` | No | Envíe menos, o suba el límite |
 | 415 | `unsupported_media_type` | Un cuerpo de un tipo que la ruta no lee | No | Envíe JSON |
@@ -86,10 +91,11 @@ Un problema nunca lleva una traza de pila, datos internos ni el mensaje de un pr
 | 422 | `library_place_fixed` | Un cambio de una biblioteca cuyo bloque nombra otro bucket, contenedor, zona, carpeta o biblioteca de vídeo | No | Registre otra biblioteca |
 | 422 | `attachment_too_large` | Un adjunto de más de 5 MiB una vez decodificado | No | Redúzcalo |
 | 422 | `attachment_kind_not_supported` | Bunny Stream y un adjunto de un tipo distinto de `caption` | No | Use `caption`, u otra biblioteca |
-| 429 | `rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en la ruta | Sí | Espere y vuelva a intentarlo |
+| 429 | `rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en la ruta, o más de `WEBHOOK_RATE_LIMIT_PER_MINUTE` avisos por minuto desde una dirección sobre una biblioteca | Sí | Espere `Retry-After` y vuelva a intentarlo |
 | 500 | `internal_error` | Un error que el servicio no esperaba; se escribe en el registro de la API | Quizá | Consulte el registro; informe del error |
 | 501 | `not_supported` | Al módulo de la biblioteca le falta la capacidad que nombra `detail` | No | Use otra biblioteca, u otra forma |
-| 502 | `provider_error` | El proveedor falló o rechazó la llamada después de que el servicio lo intentara `PROVIDER_MAX_ATTEMPTS` veces; `detail` nombra la operación | Sí, cuando el proveedor se recupere | Consulte `operations.provider_call`; compruebe las credenciales y la red |
+| 502 | `provider_error` | El proveedor rechazó la llamada de un modo que reintentar no cambia, como un 403 o un 400; `detail` nombra la operación | No | Consulte `operations.provider_call`; compruebe las credenciales y los ajustes |
+| 503 | `provider_unavailable` | El proveedor falló de un modo que puede pasar (un tiempo agotado, una transferencia atascada, un 429, un 5xx) después de que el servicio lo intentara `PROVIDER_MAX_ATTEMPTS` veces | Sí, tras `Retry-After` | Vuelva a intentarlo; consulte `operations.provider_call` si persiste |
 
 En un lote, un archivo que el proveedor no consigue borrar se notifica con `status: rejected` y su `code`, normalmente `provider_error`, y la llamada responde `200`. Un adjunto de un lote cuya condición no se cumple se notifica con `status: precondition_failed`.
 
@@ -102,7 +108,8 @@ Las respuestas a las órdenes llevan `failure` con `reason_code`, `message` (par
 | `reason_code` | Reintentable | Significado | Qué hacer |
 |---|---|---|---|
 | `file_not_found` | No | No existe ese archivo | Compruebe el `uuid` |
-| `file_not_available` | Sí | Su contenido no ha llegado | Envíe una orden nueva después de `file_available` |
+| `file_not_available` | No | El archivo falló o caducó; su contenido no estará disponible. Una orden para un archivo cuyo contenido no ha llegado, o que su proveedor prepara, no se rechaza: espera | Vuelva a subir el contenido como un archivo nuevo |
+| `invalid_order` | No | La orden no sigue su esquema; `message` nombra los primeros problemas | Corrija la orden |
 | `no_audio` | No | `rendition: audio` y ninguna variante del archivo tiene audio | Pida `original` |
 | `rendition_not_found` | No | El archivo no tiene ninguna variante con esa clave | Pida `original`, o `audio` |
 | `retries_exhausted` | Sí | El trabajo falló en todos sus intentos, por ejemplo porque el proveedor no respondió | Envíe una orden nueva más tarde |
@@ -115,6 +122,7 @@ Las respuestas a las órdenes llevan `failure` con `reason_code`, `message` (par
 | `exists` | No | `replace: never` y ya hay uno | Nada, u otro `replace` |
 | `file_not_found` | No | No existe ese archivo | Compruebe el `uuid` |
 | `invalid_attachment` | No | El adjunto no sigue su esquema, ocupa más de 5 MiB o la biblioteca no puede guardarlo, como un tipo distinto de `caption` en Bunny Stream; `message` indica cuál | Corrija el adjunto |
+| `invalid_order` | No | La orden en sí no sigue su esquema | Corrija la orden |
 | `retries_exhausted` | Sí | El trabajo falló en todos sus intentos | Envíe una orden nueva más tarde |
 
 ## Código de motivo de las alertas
@@ -123,7 +131,7 @@ Las respuestas a las órdenes llevan `failure` con `reason_code`, `message` (par
 
 | `job_type` | Causa habitual |
 |---|---|
-| `UPLOAD_VERIFICATION` | Bunny Stream no consiguió codificar el vídeo, o el proveedor no respondió a las comprobaciones |
+| `UPLOAD_VERIFICATION` | El proveedor no respondió a las comprobaciones, o un archivo siguió `processing` más de `UPLOAD_VERIFICATION_MAX_HOURS` y una hora |
 | `PROVIDER_NOTIFICATION` | El proveedor no respondió cuando se leyó el estado del archivo |
 | `LIBRARY_SYNC`, `LIBRARY_SYNC_PAGE` | El proveedor no respondió a un listado; la tarea termina en `failed` |
 | `BATCH_UPDATE`, `BATCH_DELETE` | La base de datos o el proveedor fallaron durante el lote; la tarea termina en `failed` |

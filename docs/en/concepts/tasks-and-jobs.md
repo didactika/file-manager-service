@@ -35,10 +35,13 @@ The call that starts a task answers `202 Accepted` with the task:
 |---|---|
 | `queued` | Waiting for a worker |
 | `running` | A worker has started it |
-| `completed` | It ended; `result` holds its summary |
-| `failed` | It could not end: its job ran out of attempts (`result.reason` is `retries_exhausted`), or its library was removed |
+| `completed` | It ended; `outcome` says how: `clean` (everything done), `partial` (some items not done, `result` says which) or `withheld` (a synchronisation held its removals back); `result` holds its summary |
+| `failed` | It stopped; `failure_reason` says why: `retries_exhausted` (its job ran out of attempts), `library_removed`, `requester_revoked` (the key that asked for a batch no longer works) or `scope_missing` (it no longer holds the scope the batch needs) |
+| `cancelled` | It was stopped before it ran, by a later decision |
 
-`progress.total` is the number of items when it is known in advance (a batch), and `null` for a synchronisation. `done` and `failed` grow as the work goes. For a synchronisation, `result` holds `created`, `updated` and `deleted`; for a batch, the count of each outcome (`updated`, `deleted`, `not_found`, `rejected`).
+`progress.total` is the number of items when it is known in advance (a batch), and `null` for a synchronisation. `done` and `failed` grow as the work goes, part by part (a page, a chunk of 100): a part done twice, because its job was tried again, counts once and is not done again. For a synchronisation, `result` holds `created`, `updated` and `deleted`; for a batch, the count of each outcome (`updated`, `deleted`, `not_found`, `rejected`). Every time of a task (`created_at`, `started_at`, `finished_at`) is the database's.
+
+A batch keeps the scopes and libraries of whoever asked for it, and runs with them, not with every scope: `files:write` to change, `files:delete` to delete. When it runs, the worker reads the keys file again: a key removed, disabled or expired fails the task, and the batch keeps only the libraries the key still has. A batch asked for with a token runs with the access the token had.
 
 A task can be read by the identity that started it, or by any identity that sees every library, with `files:read`. A second synchronisation of a library asked for while one is `queued` or `running` answers with the one already there. Tasks are kept `RETENTION_TASK_DAYS` (30 days) after they end.
 
@@ -72,9 +75,9 @@ When the queue is empty, a worker waits `WORKER_POLL_MIN_MS` (0.5 seconds) befor
 | Outcome | When | Attempt spent? | What follows |
 |---|---|---|---|
 | Completed | The work is done, or there was nothing to do | Yes | The job is kept `RETENTION_FINISHED_JOB_DAYS` |
-| Skipped | The work no longer makes sense: the file or library was removed, or the content did not arrive within `UPLOAD_VERIFICATION_MAX_HOURS` | No | Kept like a completed one; the reason is in its details |
-| Not yet | An upload check found the content still missing | No | The job comes back after a random wait that grows from up to 2 seconds to up to 15 minutes; after 400 such waits it is skipped |
-| Retry | A call to a provider failed after its own retries, Bunny Stream failed to encode a video, an attachment kept changing while it was written, or any other error | Yes | The job comes back after a random wait: up to 2 seconds after the first attempt, up to 4 after the second, up to 8 after the third, doubling each time |
+| Skipped | The work no longer makes sense: the file or library was removed | No | Kept like a completed one; the reason is in its details |
+| Not yet | An upload check found the content still missing or still prepared, or an order for a grant found its file not available yet | No | The job comes back at its own rhythm; an upload check and an order wait as long as `UPLOAD_VERIFICATION_MAX_HOURS` and an hour more, any other job six hours, then it fails |
+| Retry | A call to a provider failed after its own retries, an attachment kept changing while it was written, or any other error | Yes | The job comes back after a random wait: up to 2 seconds after the first attempt, up to 4 after the second, up to 8 after the third, doubling each time |
 | Failed | The attempt that reaches `WORKER_MAX_ATTEMPTS` (10 by default) failed | Yes | The job ends `FAILED` |
 
 With the default of ten attempts, the waits between them go up to 2, 4, 8 … 512 seconds, about 17 minutes in all at most, so a job rides out a provider that restarts or is updated.
@@ -82,7 +85,7 @@ With the default of ten attempts, the waits between them go up to 2, 4, 8 … 51
 When a job ends `FAILED`, in the same transaction:
 
 - `notification_generated` is published, with the type of the job, the `uuid` of its file or task when it has one, `reason_code: retries_exhausted` and the number of attempts;
-- its task, if any, closes `failed` with `reason: retries_exhausted`;
+- its task, if any, closes `failed` with `failure_reason: retries_exhausted`;
 - the job of an order publishes the answer `read_grant_refused` or `attachment_refused` with `retries_exhausted` (retryable), unless the order was already answered, so its requester does not wait for ever.
 
 ## Calls to providers
@@ -90,7 +93,8 @@ When a job ends `FAILED`, in the same transaction:
 Every call to a provider, from the `api` or the `worker`, goes through one place that:
 
 - lets at most `PROVIDER_MAX_CONCURRENCY` calls (8) run at once per provider module in each process; the others wait their turn;
-- stops an HTTP call of the `webdav`, `bunny-storage` and `bunny-stream` modules after `PROVIDER_TIMEOUT_MS` (30 seconds), except the transfers of content, which have no time limit; the `s3`, `gcs` and `azure-blob` modules call through the client libraries of their providers, with the retries of those libraries turned off;
+- stops an HTTP call of the `webdav`, `bunny-storage` and `bunny-stream` modules after `PROVIDER_TIMEOUT_MS` (30 seconds), except the transfers of content, which are stopped instead when no byte moves either way for `PROVIDER_IDLE_TIMEOUT_MS` (two minutes); the `s3`, `gcs` and `azure-blob` modules call through the client libraries of their providers, with the retries of those libraries turned off;
+- stops every call a job of the worker makes once the job has run `JOB_MAX_RUNTIME_MS` (15 minutes), and the job is tried again;
 - tries a call that failed with a passing error again, up to `PROVIDER_MAX_ATTEMPTS` (4) attempts in all, with a random wait around 0.25, 0.5, 1 … seconds, and at least one second after a `429`;
 - never tries a write of content again, because its stream cannot be sent twice;
 - writes each attempt to `operations.provider_call`: the module and operation, the library, what it was about, the result, the duration and, for a failure, a short description and the status of the provider.
@@ -101,14 +105,15 @@ Every call to a provider, from the `api` or the `worker`, goes through one place
 | `408`, `425`, `429`, `5xx` | Yes |
 | Any other `4xx` | No |
 
-A call that still fails becomes `502 provider_error` in the API, without the provider's own message, which may hold addresses or identifiers; a job spends an attempt and tries again later.
+A call that still fails becomes, in the API, `503 provider_unavailable` with `Retry-After` when the failure is passing, and `502 provider_error` otherwise, never with the provider's own message, which may hold addresses or identifiers; a job spends an attempt and tries again later.
 
 ## When a provider fails
 
 | What happens | Effect |
 |---|---|
-| The provider is slow or down for a moment | Calls are tried again; the API answers `502` only when every attempt failed. Jobs retry over the following minutes |
-| The provider is down for long | API calls that need it answer `502 provider_error`; reads of the service's own records go on. Jobs spend their attempts and end `FAILED` with `notification_generated` |
+| The provider is slow or down for a moment | Calls are tried again; the API answers `503` only when every attempt failed. Jobs retry over the following minutes |
+| The provider is down for long | API calls that need it answer `503 provider_unavailable`; reads of the service's own records go on. Jobs spend their attempts and end `FAILED` with `notification_generated` |
 | The provider refuses the credentials | Each call answers `502 provider_error`; the log of provider calls shows the status. Set the credentials again |
 | The provider lost a file that was available | The next refresh, notice or synchronisation removes it and publishes `file_deleted` |
-| Bunny Stream fails to encode a video | The file stays `pending`; its check ends `FAILED` after its attempts and `notification_generated` is published |
+| Bunny Stream fails to encode a video | The file becomes `failed` (`provider_processing_failed`) and `file_failed` is published; nothing tries it again |
+| A transfer of content stalls | It is aborted after `PROVIDER_IDLE_TIMEOUT_MS` without a byte; an upload through the service can be sent again |

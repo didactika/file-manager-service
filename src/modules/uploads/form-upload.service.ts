@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import type { Readable } from "node:stream";
 import type { z } from "zod";
-import { MultipartError, MultipartReader } from "../../shared/http/multipart-reader";
+import { MultipartError } from "../../shared/http/multipart-error";
+import { MultipartReader } from "../../shared/http/multipart-reader";
 import { ProblemError } from "../../shared/http/problem.error";
 import { FileUpdateSchema, FileUploadFormSchema } from "../../types/api/api.schemas";
 import { FilesService } from "../files/files.service";
@@ -29,6 +30,8 @@ const HEADER_BYTES = 16 * 1024;
  */
 @Injectable()
 export class FormUploadService {
+    private readonly logger = new Logger(FormUploadService.name);
+
     public constructor(
         private readonly files: FilesService,
         private readonly uploads: UploadsService,
@@ -82,7 +85,13 @@ export class FormUploadService {
         } catch (error) {
             const failed = created as CreatedForUpload | null;
 
-            if (failed) await this.files.delete(identity, failed.file.uuid).catch(() => undefined);
+            if (failed) {
+                await this.files.delete(identity, failed.file.uuid).catch((cleanup: unknown) => {
+                    if (cleanup instanceof ProblemError && (cleanup.status === 404 || cleanup.status === 410)) return;
+
+                    this.logger.error(`Could not remove the file ${failed.file.uuid} of a form that failed; a synchronisation or the check of its upload removes it: ${cleanup instanceof Error ? cleanup.message : String(cleanup)}`);
+                });
+            }
 
             throw FormUploadService.problem(error);
         }

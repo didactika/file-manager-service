@@ -2,21 +2,25 @@
 /// It is named outside by its provider and by what identifies it there, which
 /// routes, events and access lists write as two pieces.
 model Library {
-  id         BigInt   @id @default(autoincrement())
-  provider   String   @db.VarChar(40)
+  id         BigInt    @id @default(autoincrement())
+  provider   String    @db.VarChar(40)
   /// What identifies it at the provider: a bucket, a container, a library id. Without spaces or slashes.
-  externalId String   @map("external_id") @db.VarChar(255)
-  name       String   @db.VarChar(255)
+  externalId String    @map("external_id") @db.VarChar(255)
+  name       String    @db.VarChar(255)
   /// Settings of the provider module for this library. Never a credential.
-  settings   Json     @default("{}")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  settings   Json      @default("{}")
+  /// When its last synchronisation was asked for, by the database clock; the scheduler finds the due libraries by it.
+  lastSyncAt DateTime? @map("last_sync_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Moves on every change of the library or of its credentials: it keys the libraries a process keeps open.
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   credentials LibraryCredential[]
   files       File[]
   folders     Folder[]
 
   @@unique([provider, externalId])
+  @@index([provider, lastSyncAt])
   @@map("library")
   @@schema("file_manager")
 }
@@ -48,9 +52,18 @@ model LibraryCredential {
   @@schema("file_manager")
 }
 
+/// Where a file is in its life.
 enum FileStatus {
-  pending
+  /// Waiting for its content, until expires_at.
+  pending_upload
+  /// The content arrived and the provider is preparing it.
+  processing
+  /// The content can be read.
   available
+  /// The provider could not take or prepare the content; failure_reason says why.
+  failed
+  /// The content did not arrive before expires_at.
+  expired
 
   @@schema("file_manager")
 }
@@ -65,7 +78,11 @@ model File {
   mediaType       String     @map("media_type") @db.VarChar(255)
   sizeBytes       BigInt?    @map("size_bytes")
   durationSeconds Float?     @map("duration_seconds")
-  status          FileStatus @default(pending)
+  status          FileStatus @default(pending_upload)
+  /// Why the file failed: a code of a fixed list.
+  failureReason   String?    @map("failure_reason") @db.VarChar(60)
+  /// Until when the content of a pending upload is waited for; null once it arrived.
+  expiresAt       DateTime?  @map("expires_at") @db.Timestamptz(3)
   sha256          String?    @db.Char(64)
   /// Key, path or identifier of the content at the provider.
   providerRef     String     @map("provider_ref") @db.VarChar(1024)
@@ -74,6 +91,11 @@ model File {
   metadata        Json       @default("{}")
   /// When a synchronisation last found the file at the provider.
   syncedAt        DateTime?  @map("synced_at") @db.Timestamptz(3)
+  /// The task of the synchronisation that last listed the file: a file it did not stamp, it did not list.
+  syncGeneration  String?    @map("sync_generation") @db.Uuid
+  /// The renditions the provider last told, trusted until renditionsAt plus RENDITIONS_CACHE_SECONDS.
+  renditions      Json?
+  renditionsAt    DateTime?  @map("renditions_at") @db.Timestamptz(3)
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -85,6 +107,8 @@ model File {
   @@unique([libraryId, providerRef])
   @@index([libraryId, createdAt, uuid])
   @@index([libraryId, folder])
+  @@index([status, expiresAt])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("file")
   @@schema("file_manager")
 }
@@ -110,21 +134,32 @@ enum AttachmentOrigin {
   @@schema("file_manager")
 }
 
+/// Whether the service knows the content of an attachment: its fingerprint, size and type.
+enum AttachmentContentState {
+  /// Adopted from the provider and never read, or left uncertain by a write that stopped half way.
+  unknown
+  /// Written or read by the service: sha256 holds.
+  known
+
+  @@schema("file_manager")
+}
+
 /// The record of a small file attached to another one. Its content is at the provider.
 model Attachment {
-  id          BigInt           @id @default(autoincrement())
-  fileId      BigInt           @map("file_id")
-  kind        String           @db.VarChar(40)
-  key         String           @db.VarChar(120)
-  label       String?          @db.VarChar(255)
-  language    String?          @db.VarChar(35)
-  origin      AttachmentOrigin @default(manual)
-  /// Null for an attachment adopted from the provider whose content was never read.
-  sha256      String?          @db.Char(64)
-  mediaType   String           @map("media_type") @db.VarChar(255)
-  sizeBytes   Int              @map("size_bytes")
-  providerRef String           @map("provider_ref") @db.VarChar(1024)
-  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id           BigInt                 @id @default(autoincrement())
+  fileId       BigInt                 @map("file_id")
+  kind         String                 @db.VarChar(40)
+  key          String                 @db.VarChar(120)
+  label        String?                @db.VarChar(255)
+  language     String?                @db.VarChar(35)
+  origin       AttachmentOrigin       @default(manual)
+  contentState AttachmentContentState @default(known) @map("content_state")
+  /// Null while the content is unknown.
+  sha256       String?                @db.Char(64)
+  mediaType    String                 @map("media_type") @db.VarChar(255)
+  sizeBytes    Int                    @map("size_bytes")
+  providerRef  String                 @map("provider_ref") @db.VarChar(1024)
+  updatedAt    DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
@@ -141,6 +176,8 @@ model Upload {
   /// SHA-256 of the token of an upload that goes through the service; null otherwise.
   tokenHash String?   @unique @map("token_hash") @db.Char(64)
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// When a request started sending the content; another one is refused until it ends.
+  claimedAt DateTime? @map("claimed_at") @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   file File @relation(fields: [fileId], references: [id], onDelete: Cascade)
@@ -150,7 +187,7 @@ model Upload {
   @@schema("file_manager")
 }
 
-/// A read grant. Only the fingerprint of its token is kept.
+/// A read grant. Only the fingerprint of its token is kept; its status is computed from the columns and the database clock.
 model AccessGrant {
   id        BigInt    @id @default(autoincrement())
   uuid      String    @unique @db.Uuid
@@ -182,27 +219,52 @@ enum TaskKind {
 enum TaskStatus {
   queued
   running
+  /// Finished; outcome says whether everything was done.
   completed
+  /// Stopped; failure_reason says why.
   failed
+  /// Stopped before it ran, by a later decision.
+  cancelled
+
+  @@schema("file_manager")
+}
+
+/// How a completed task went.
+enum TaskOutcome {
+  /// Everything was done.
+  clean
+  /// Some items were not done; the result says which and why.
+  partial
+  /// What the task would have removed was held back, as more likely a fault than a change.
+  withheld
 
   @@schema("file_manager")
 }
 
 /// Work too long to finish inside a call, and how far it has gone.
 model Task {
-  id         BigInt     @id @default(autoincrement())
-  uuid       String     @unique @db.Uuid
-  kind       TaskKind
-  status     TaskStatus @default(queued)
-  libraryId  BigInt?    @map("library_id")
-  total      Int?
-  done       Int        @default(0)
-  failed     Int        @default(0)
-  result     Json?
-  createdBy  String     @map("created_by") @db.VarChar(255)
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
-  finishedAt DateTime?  @map("finished_at") @db.Timestamptz(3)
+  id              BigInt       @id @default(autoincrement())
+  uuid            String       @unique @db.Uuid
+  kind            TaskKind
+  status          TaskStatus   @default(queued)
+  outcome         TaskOutcome?
+  /// Why a failed task failed: a code of a fixed list.
+  failureReason   String?      @map("failure_reason") @db.VarChar(60)
+  libraryId       BigInt?      @map("library_id")
+  total           Int?
+  done            Int          @default(0)
+  failed          Int          @default(0)
+  result          Json?
+  /// The counters of each part already done (a page, a chunk), by part: a part done twice counts once.
+  parts           Json         @default("{}")
+  /// The scopes and libraries of whoever asked, checked again when the task runs.
+  requesterAccess Json?        @map("requester_access")
+  createdBy       String       @map("created_by") @db.VarChar(255)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// When it started running, by the database clock.
+  startedAt       DateTime?    @map("started_at") @db.Timestamptz(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  finishedAt      DateTime?    @map("finished_at") @db.Timestamptz(3)
 
   @@index([status, createdAt])
   @@map("task")

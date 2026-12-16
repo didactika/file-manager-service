@@ -163,7 +163,9 @@ export class WebdavProvider extends ObjectStoreProvider {
     }
 
     /**
-     * An HTTP call to the server with the credentials of the library.
+     * An HTTP call to the server with the credentials of the library. It asks
+     * for the identity encoding: a compressed answer announces its compressed
+     * size, which would be taken for the size of the file.
      *
      * @param library - The library.
      * @param operation - What is asked.
@@ -178,8 +180,6 @@ export class WebdavProvider extends ObjectStoreProvider {
 
         return await this.calls.fetch({ provider: this.name, operation, library: library.externalId, subject, retry }, this.urlOf(library, key), {
             ...init,
-            // Identity encoding: a compressed answer announces its compressed size,
-            // which would be taken for the size of the file.
             headers: { "accept-encoding": "identity", ...(init.headers as Record<string, string> | undefined), authorization },
         });
     }

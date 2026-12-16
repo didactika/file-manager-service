@@ -199,6 +199,8 @@ model AccessGrant {
   uses      Int       @default(0)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
   createdBy String    @map("created_by") @db.VarChar(255)
+  /// The EVENT_NAMESPACE of the service whose order issued it: only an order of that service, signed by the same key, revokes it through the bus. Null for grants created through the API.
+  requester String?   @db.VarChar(64)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   file File @relation(fields: [fileId], references: [id], onDelete: Cascade)

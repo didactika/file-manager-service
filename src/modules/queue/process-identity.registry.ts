@@ -25,6 +25,9 @@ export class ProcessIdentityRegistry implements ProcessIdentityResolver {
         [ProcessType.ISSUE_READ_GRANT]: ({ orderUuid }) => [orderUuid],
         [ProcessType.STORE_ATTACHMENT]: ({ orderUuid }) => [orderUuid],
         [ProcessType.READ_ATTACHMENT]: ({ orderUuid }) => [orderUuid],
+        [ProcessType.REVOKE_READ_GRANT]: ({ orderUuid }) => [orderUuid],
+        [ProcessType.PROVIDER_ORPHAN_CLEANUP]: ({ libraryId, providerRef }) => [libraryId, providerRef],
+        [ProcessType.PROVIDER_OBJECT_DELETION]: ({ libraryId, providerRef }) => [libraryId, providerRef],
     };
 
     /**

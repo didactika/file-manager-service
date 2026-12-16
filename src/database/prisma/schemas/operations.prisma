@@ -35,6 +35,12 @@ enum ProcessType {
   STORE_ATTACHMENT
   /// The order read_attachment taken from the bus: the content of an attachment for the requester.
   READ_ATTACHMENT
+  /// The order revoke_read_grant taken from the bus: revoke grants issued to the requester.
+  REVOKE_READ_GRANT
+  /// Remove what a provider reserved for a file whose creation never finished; cancelled once the file is finished.
+  PROVIDER_ORPHAN_CLEANUP
+  /// Remove at its provider the content of a file already deleted here, until the provider confirms it is gone.
+  PROVIDER_OBJECT_DELETION
 
   @@schema("operations")
 }

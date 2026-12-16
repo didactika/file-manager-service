@@ -33,6 +33,22 @@ export interface GrantIssue {
     readonly maxUses?: number | null;
     /** The `uuid` of the grant; a new one when omitted. */
     readonly uuid?: string;
+    /** The `EVENT_NAMESPACE` of the service whose order asked for it; none for the API. */
+    readonly requester?: string | null;
+}
+
+/** What revoking the grants of a requester did: the grants revoked, with when they were first revoked, and those it may not revoke or that do not exist. */
+export interface GrantRevocation {
+    readonly revoked: readonly { readonly uuid: string; readonly revokedAt: Date }[];
+    readonly notFound: readonly string[];
+}
+
+/** A grant a requester asked to revoke, with the library of its file. */
+export interface OwnedGrantRow {
+    readonly id: bigint;
+    readonly uuid: string;
+    readonly provider: string;
+    readonly externalId: string;
 }
 
 /** A grant just created, with the address that is never shown again. */

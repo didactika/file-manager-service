@@ -72,9 +72,32 @@ CREATE INDEX "file_status_expires_at_idx" ON "file_manager"."file"("status", "ex
 
 -- The search by name matches any part of it, whatever the case: a trigram
 -- index serves it. The extension lives in the schema of the service, never in
--- public.
-CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA "file_manager";
-CREATE INDEX "file_name_idx" ON "file_manager"."file" USING GIN ("name" "file_manager".gin_trgm_ops);
+-- public, unless the database already has it in another schema. A user that may
+-- not create the extension, or a server without it, does not fail the deploy:
+-- the index is skipped with a notice, and the service then matches names by
+-- their start, which needs no index (see FileNameSearch).
+DO $$
+BEGIN
+    CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA "file_manager";
+EXCEPTION WHEN insufficient_privilege OR feature_not_supported OR undefined_file THEN
+    RAISE NOTICE 'pg_trgm could not be created (%): the trigram index of file names is skipped and names are matched by their start', SQLERRM;
+END $$;
+
+DO $$
+DECLARE
+    extension_schema text;
+BEGIN
+    SELECT "namespace"."nspname" INTO extension_schema
+    FROM "pg_catalog"."pg_extension" AS "extension"
+    JOIN "pg_catalog"."pg_namespace" AS "namespace" ON "namespace"."oid" = "extension"."extnamespace"
+    WHERE "extension"."extname" = 'pg_trgm';
+
+    IF extension_schema IS NULL THEN
+        RAISE NOTICE 'pg_trgm is not installed: the trigram index of file names is skipped';
+    ELSE
+        EXECUTE format('CREATE INDEX IF NOT EXISTS "file_name_idx" ON "file_manager"."file" USING GIN ("name" %I.gin_trgm_ops)', extension_schema);
+    END IF;
+END $$;
 
 -- Backfill: what the service did not write it does not know; a pending upload
 -- is waited for 48 hours from its creation, the default of

@@ -4,11 +4,13 @@ import { PrismaService } from "../../src/database/prisma.service";
 import { ReadAttachmentRunner } from "../../src/modules/attachments/read-attachment.runner";
 import { StoreAttachmentRunner } from "../../src/modules/attachments/store-attachment.runner";
 import { IssueReadGrantRunner } from "../../src/modules/grants/issue-read-grant.runner";
+import { RevokeReadGrantRunner } from "../../src/modules/grants/revoke-read-grant.runner";
 import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
 import { BatchRunner } from "../../src/modules/worker/runners/batch.runner";
 import { LibrarySyncPageRunner } from "../../src/modules/worker/runners/library-sync-page.runner";
 import { LibrarySyncRunner } from "../../src/modules/worker/runners/library-sync.runner";
 import { ProviderNotificationRunner } from "../../src/modules/worker/runners/provider-notification.runner";
+import { ProviderObjectRemovalRunner } from "../../src/modules/worker/runners/provider-object-removal.runner";
 import { RetentionRunner } from "../../src/modules/worker/runners/retention.runner";
 import { UploadVerificationRunner } from "../../src/modules/worker/runners/upload-verification.runner";
 import type { ProcessOutcome, ProcessRunner } from "../../src/types/queue/process-queue.types";
@@ -35,6 +37,9 @@ export async function drainQueue(app: NestFastifyApplication, types?: readonly P
         [ProcessType.ISSUE_READ_GRANT]: app.get(IssueReadGrantRunner),
         [ProcessType.STORE_ATTACHMENT]: app.get(StoreAttachmentRunner),
         [ProcessType.READ_ATTACHMENT]: app.get(ReadAttachmentRunner),
+        [ProcessType.REVOKE_READ_GRANT]: app.get(RevokeReadGrantRunner),
+        [ProcessType.PROVIDER_ORPHAN_CLEANUP]: app.get(ProviderObjectRemovalRunner).for(ProcessType.PROVIDER_ORPHAN_CLEANUP),
+        [ProcessType.PROVIDER_OBJECT_DELETION]: app.get(ProviderObjectRemovalRunner).for(ProcessType.PROVIDER_OBJECT_DELETION),
     };
     const outcomes: ProcessOutcome[] = [];
     const waiting = new Set<number>();
@@ -56,7 +61,7 @@ export async function drainQueue(app: NestFastifyApplication, types?: readonly P
             continue;
         }
 
-        const status = outcome.result === "succeeded" ? ProcessStatus.COMPLETED : outcome.result === "skipped" ? ProcessStatus.SKIPPED : ProcessStatus.FAILED;
+        const status = outcome.result === "succeeded" ? ProcessStatus.COMPLETED : outcome.result === "skipped" ? ProcessStatus.SKIPPED : outcome.result === "canceled" ? ProcessStatus.CANCELED : ProcessStatus.FAILED;
 
         await app.get(ProcessQueueService).saveResults([{ id: job.id, status, attempts: job.attempts + 1 }]);
     }

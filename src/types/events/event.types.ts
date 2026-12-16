@@ -84,6 +84,15 @@ export type AttachmentRefusalCode = "manual_exists" | "exists" | "file_not_found
 /** Why `read_attachment` was refused. */
 export type AttachmentReadRefusalCode = "attachment_not_found" | "attachment_too_large" | "attachment_not_text" | "file_not_found" | "invalid_order" | "retries_exhausted";
 
+/** Why `revoke_read_grant` was refused. */
+export type ReadGrantRevocationRefusalCode = "grant_not_found" | "invalid_order" | "retries_exhausted";
+
+/** A grant revoked by `revoke_read_grant`, with when it was first revoked. */
+export interface RevokedGrantBody {
+    uuid: string;
+    revoked_at: string;
+}
+
 /** Where an adopted file is in its life when a synchronisation finds it. */
 export type ImportedStatus = "pending_upload" | "processing" | "available" | "failed";
 
@@ -112,6 +121,8 @@ export type FileManagerEvent =
     | { name: "attachment_refused"; body: OrderOriginBody & { file: { uuid: string }; attachment: { kind: string; key: string }; failure: OrderFailureBody<AttachmentRefusalCode> } }
     | { name: "read_grant_issued"; body: OrderOriginBody & { file: { uuid: string }; grant: IssuedGrantBody } }
     | { name: "read_grant_refused"; body: OrderOriginBody & { file: { uuid: string }; failure: OrderFailureBody<ReadGrantRefusalCode> } }
+    | { name: "read_grant_revoked"; body: OrderOriginBody & { grants: RevokedGrantBody[]; not_found: string[] } }
+    | { name: "read_grant_revocation_refused"; body: OrderOriginBody & { grants: { uuid: string }[]; failure: OrderFailureBody<ReadGrantRevocationRefusalCode> } }
     | { name: "attachment_read"; body: OrderOriginBody & { file: { uuid: string }; attachment: AttachmentSheetBody; content: string } }
     | { name: "attachment_read_refused"; body: OrderOriginBody & { file: { uuid: string }; attachment: NamedAttachment; failure: OrderFailureBody<AttachmentReadRefusalCode> } }
     | { name: "attachment_removed"; body: { file: FileReferenceBody; attachment: AttachmentReferenceBody } }

@@ -5,13 +5,11 @@ import DatabaseClock from "../../../database/database-clock";
 import { PrismaService } from "../../../database/prisma.service";
 import { FileStateService } from "../../files/file-state.service";
 import { FilesService } from "../../files/files.service";
+import { ProviderCleanup } from "../../files/provider-cleanup";
 import { LibraryResolver } from "../../libraries/library.resolver";
 import UploadVerificationSchedule from "../upload-verification-schedule";
 import type { UploadVerificationDetails } from "../../../types/queue/process-details.types";
 import type { ProcessOutcome, ProcessRunner } from "../../../types/queue/process-queue.types";
-
-/** How long a file may stay unreserved at its provider before its row is taken for one a creation left behind. */
-const RESERVATION_MS = 10 * 60_000;
 
 /**
  * Checks whether the content of a new file arrived at its provider, for
@@ -55,7 +53,7 @@ export class UploadVerificationRunner implements ProcessRunner {
         const elapsedMs = now.getTime() - file.createdAt.getTime();
 
         if (FilesService.isPlaceholder(file)) {
-            if (elapsedMs < RESERVATION_MS) return { id: process.id, result: "notYet", reason: "the provider is reserving the file", newDetails: details, retryAfterMs: RESERVATION_MS };
+            if (elapsedMs < ProviderCleanup.RESERVATION_MS) return { id: process.id, result: "notYet", reason: "the provider is reserving the file", newDetails: details, retryAfterMs: ProviderCleanup.RESERVATION_MS };
 
             await this.prisma.file.deleteMany({ where: { id: file.id } });
             this.logger.warn(`Removed the file ${file.uuid}, whose creation stopped before its provider reserved it`);

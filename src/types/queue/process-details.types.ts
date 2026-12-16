@@ -91,8 +91,8 @@ export interface RetentionCleanupDetails extends ProcessDetailsBase {
         | "upload";
 }
 
-/** What every job of an order keeps: the order, who sent it and its file. */
-export interface OrderJobDetails extends ProcessDetailsBase {
+/** What every job of an order keeps: the order and who sent it. */
+export interface OrderOriginDetails extends ProcessDetailsBase {
     /** The `uuid` of the order message; one job per order. */
     orderUuid: string;
     request: { uuid: string; reference: string | null };
@@ -100,6 +100,26 @@ export interface OrderJobDetails extends ProcessDetailsBase {
     requester: string;
     /** The name of the key that signed the order, when its signature was checked. */
     signer: string | null;
+}
+
+/** What every job of an order about a file keeps: the order, who sent it and its file. */
+export interface OrderJobDetails extends OrderOriginDetails {
+    fileUuid: string;
+}
+
+/** The order `revoke_read_grant`: revoke grants the requester was issued. */
+export interface RevokeReadGrantDetails extends OrderOriginDetails {
+    /** The grants, each once. */
+    grantUuids: string[];
+}
+
+/** Something a provider holds that no file owns any more, to remove there. */
+export interface ProviderObjectDetails extends ProcessDetailsBase {
+    /** The internal id of the library, as text. */
+    libraryId: string;
+    /** Where the provider keeps it. */
+    providerRef: string;
+    /** The file it was, or was meant to be. */
     fileUuid: string;
 }
 
@@ -144,6 +164,9 @@ export interface ProcessDetailsByType {
     [ProcessType.ISSUE_READ_GRANT]: IssueReadGrantDetails;
     [ProcessType.STORE_ATTACHMENT]: StoreAttachmentDetails;
     [ProcessType.READ_ATTACHMENT]: ReadAttachmentDetails;
+    [ProcessType.REVOKE_READ_GRANT]: RevokeReadGrantDetails;
+    [ProcessType.PROVIDER_ORPHAN_CLEANUP]: ProviderObjectDetails;
+    [ProcessType.PROVIDER_OBJECT_DELETION]: ProviderObjectDetails;
 }
 
 /** The details of any job. */

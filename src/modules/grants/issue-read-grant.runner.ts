@@ -100,6 +100,7 @@ export class IssueReadGrantRunner implements ProcessRunner {
                 expiresInSeconds: details.expiresInSeconds,
                 maxUses: details.maxUses,
                 uuid: OrderAnswers.uuidOf(details.orderUuid, "grant"),
+                requester: details.requester,
             });
 
             await this.answers.answer(details.orderUuid, {

@@ -3,7 +3,9 @@ import { AttachmentsService } from "./attachments/attachments.service";
 import { AuditModule } from "./audit/audit.module";
 import { EventsModule } from "./events/events.module";
 import { FileStateService } from "./files/file-state.service";
+import { FileNameSearch } from "./files/file-name-search";
 import { FilesService } from "./files/files.service";
+import { ProviderCleanup } from "./files/provider-cleanup";
 import { RenditionsCache } from "./files/renditions-cache";
 import { FoldersService } from "./folders/folders.service";
 import { GrantsService } from "./grants/grants.service";
@@ -21,6 +23,8 @@ const SERVICES = [
     LibrariesService,
     RenditionsCache,
     FileStateService,
+    ProviderCleanup,
+    FileNameSearch,
     FilesService,
     FoldersService,
     AttachmentsService,

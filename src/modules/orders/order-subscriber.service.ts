@@ -8,21 +8,21 @@ import ResilientMqLoggingAdapter from "../events/resilient-mq-logging.adapter";
 import { MessageGuard } from "../events/security/message-guard";
 import { ProcessQueueService } from "../queue/process-queue.service";
 import { OrderAnswers } from "./order-answers";
-import { IssueReadGrantOrderSchema, OrderAddressSchema, ReadAttachmentOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
+import { IssueReadGrantOrderSchema, OrderAddressSchema, OrderOriginSchema, ReadAttachmentOrderSchema, REVOKE_MAX_GRANTS, RevokeReadGrantOrderSchema, StoreAttachmentAddressSchema, StoreAttachmentOrderSchema } from "../../types/orders/order.schemas";
 import type { FileManagerEvent } from "../../types/events/event.types";
-import type { IssueReadGrantOrder, ReadAttachmentOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
-import type { OrderJobDetails } from "../../types/queue/process-details.types";
+import type { IssueReadGrantOrder, OrderName, ReadAttachmentOrder, RevokeReadGrantOrder, StoreAttachmentOrder } from "../../types/orders/order.types";
+import type { OrderJobDetails, OrderOriginDetails } from "../../types/queue/process-details.types";
 
 /** The orders the service takes, by name; the type of each is `<EVENT_NAMESPACE>.<name>`. */
-export const ORDER_NAMES = ["issue_read_grant", "store_attachment", "read_attachment"] as const;
+export const ORDER_NAMES = ["issue_read_grant", "store_attachment", "read_attachment", "revoke_read_grant"] as const;
 
 /** The priority of the job of an order: before the background work, since a service waits for its answer. */
 const ORDER_PRIORITY = 50;
 
 /**
- * Reads the orders `issue_read_grant`, `store_attachment` and
- * `read_attachment` from `ORDER_QUEUE`, bound to `EVENT_EXCHANGE` with one
- * exact routing key per order.
+ * Reads the orders `issue_read_grant`, `store_attachment`, `read_attachment`
+ * and `revoke_read_grant` from `ORDER_QUEUE`, bound to `EVENT_EXCHANGE` with
+ * one exact routing key per order.
  *
  * Every order is checked by the {@link MessageGuard}, validated against its
  * schema, stored through the inbox, so that a repeated delivery does nothing
@@ -31,8 +31,9 @@ const ORDER_PRIORITY = 50;
  *
  * An order that does not validate is acknowledged and logged, never retried:
  * it would fail the same way again. When it still names its request, its
- * requester and its file, it is answered at once with its refusal and the
- * reason `invalid_order`, so that the requester learns why instead of
+ * requester and its file (only the first two for `revoke_read_grant`), it is
+ * answered at once with its refusal and the reason `invalid_order`, so that
+ * the requester learns why instead of
  * waiting; a `store_attachment` whose only fault is its attachment is
  * refused with `invalid_attachment`. An order that names none of them is
  * only logged: there is nobody to answer. An order whose
@@ -152,7 +153,20 @@ export class OrderSubscriberService implements OnApplicationShutdown {
                     else await this.refuseInvalid("read_attachment", event, order.error);
                 },
             },
+            {
+                type: `${namespace}.revoke_read_grant`,
+                handler: async (event: EventMessage) => {
+                    const order = RevokeReadGrantOrderSchema.safeParse(event.payload);
+
+                    if (order.success) await this.queueRevocation(order.data, event);
+                    else await this.refuseInvalid("revoke_read_grant", event, order.error);
+                },
+            },
         ];
+    }
+
+    private async queueRevocation(order: RevokeReadGrantOrder, event: EventMessage): Promise<void> {
+        await this.queue.enqueue(ProcessType.REVOKE_READ_GRANT, { ...this.senderOf(order, event), grantUuids: order.grantUuids }, { priority: ORDER_PRIORITY });
     }
 
     private async queueGrant(order: IssueReadGrantOrder, event: EventMessage): Promise<void> {
@@ -223,12 +237,15 @@ export class OrderSubscriberService implements OnApplicationShutdown {
     }
 
     private originOf(order: IssueReadGrantOrder | StoreAttachmentOrder | ReadAttachmentOrder, event: EventMessage): OrderJobDetails {
+        return { ...this.senderOf(order, event), fileUuid: order.file.uuid };
+    }
+
+    private senderOf(order: Pick<IssueReadGrantOrder, "uuid" | "request" | "requester">, event: EventMessage): OrderOriginDetails {
         return {
             orderUuid: order.uuid,
             request: { uuid: order.request.uuid, reference: order.request.reference ?? null },
             requester: order.requester,
             signer: this.guard.signerOf(event)?.name ?? null,
-            fileUuid: order.file.uuid,
         };
     }
 
@@ -241,24 +258,53 @@ export class OrderSubscriberService implements OnApplicationShutdown {
      * @param event - The message.
      * @param error - Why it does not follow its schema.
      */
-    private async refuseInvalid(order: "issue_read_grant" | "store_attachment" | "read_attachment", event: EventMessage, error: z.ZodError): Promise<void> {
-        const address = OrderAddressSchema.safeParse(event.payload);
+    private async refuseInvalid(order: OrderName, event: EventMessage, error: z.ZodError): Promise<void> {
+        const sender = (order === "revoke_read_grant" ? OrderOriginSchema : OrderAddressSchema).safeParse(event.payload);
 
-        if (!address.success) this.ignore(event, error);
-        if (await this.answers.answered(address.data.uuid)) return;
+        if (!sender.success) this.ignore(event, error);
+        if (await this.answers.answered(sender.data.uuid)) return;
 
         const problem = OrderSubscriberService.describe(error);
-        const origin = { request: { uuid: address.data.request.uuid, reference: address.data.request.reference ?? null }, requester: address.data.requester, file: { uuid: address.data.file.uuid } };
-        const failure = { reason_code: "invalid_order" as const, message: `The order is not valid: ${problem}`, retryable: false };
-        const named = OrderSubscriberService.attachmentNamed(event.payload);
-        const refusal: FileManagerEvent = order === "issue_read_grant"
-            ? { name: "read_grant_refused", body: { ...origin, failure } }
-            : order === "store_attachment"
-                ? { name: "attachment_refused", body: { ...origin, attachment: { kind: named.kind, key: named.key ?? "" }, failure } }
-                : { name: "attachment_read_refused", body: { ...origin, attachment: named, failure } };
+        const origin = { request: { uuid: sender.data.request.uuid, reference: sender.data.request.reference ?? null }, requester: sender.data.requester };
+        const failure = { reason_code: "invalid_order" as const, message: `The order is not valid: ${problem}`, retryable: false as const };
 
         this.logger.warn(`Refused the order ${event.type ?? "(no type)"} ${event.messageId}: ${problem}`);
-        await this.answers.answer(address.data.uuid, refusal);
+        await this.answers.answer(sender.data.uuid, OrderSubscriberService.refusalOf(order, event.payload, origin, failure));
+    }
+
+    /**
+     * The refusal of an invalid order, with whatever it named that can be read.
+     *
+     * @param order - Which order it is.
+     * @param payload - The body of the order.
+     * @param origin - Its request and its requester.
+     * @param failure - Why it is refused.
+     * @returns The refusal.
+     */
+    private static refusalOf(order: OrderName, payload: unknown, origin: { request: { uuid: string; reference: string | null }; requester: string }, failure: { reason_code: "invalid_order"; message: string; retryable: false }): FileManagerEvent {
+        if (order === "revoke_read_grant") return { name: "read_grant_revocation_refused", body: { ...origin, grants: OrderSubscriberService.grantsNamed(payload), failure } };
+
+        const file = { uuid: (payload as { file: { uuid: string } }).file.uuid };
+        const named = OrderSubscriberService.attachmentNamed(payload);
+
+        if (order === "issue_read_grant") return { name: "read_grant_refused", body: { ...origin, file, failure } };
+        if (order === "store_attachment") return { name: "attachment_refused", body: { ...origin, file, attachment: { kind: named.kind, key: named.key ?? "" }, failure } };
+
+        return { name: "attachment_read_refused", body: { ...origin, file, attachment: named, failure } };
+    }
+
+    /**
+     * The grants an invalid `revoke_read_grant` names, as far as they can be read.
+     *
+     * @param payload - The body of the order.
+     * @returns The grants with a valid `uuid`, at most {@link REVOKE_MAX_GRANTS}.
+     */
+    private static grantsNamed(payload: unknown): { uuid: string }[] {
+        const body = payload as { grant?: { uuid?: unknown }; grants?: unknown } | null;
+        const named = [body?.grant, ...(Array.isArray(body?.grants) ? body.grants : [])] as ({ uuid?: unknown } | undefined)[];
+        const uuids = named.map((one) => one?.uuid).filter((uuid): uuid is string => typeof uuid === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid));
+
+        return [...new Set(uuids.map((uuid) => uuid.toLowerCase()))].slice(0, REVOKE_MAX_GRANTS).map((uuid) => ({ uuid }));
     }
 
     /**

@@ -127,7 +127,7 @@ with their defaults.
 | `PUBLIC_BASE_URL` | | Address clients reach the service at; grants and upload addresses use it |
 | `APP_PORT` | `3000` | Port of the API |
 | `CORS_ORIGINS` | none | Browser origins allowed, comma-separated |
-| `RATE_LIMIT_PER_MINUTE` | `600` | Requests per identity, or per address for anonymous routes |
+| `RATE_LIMIT_PER_MINUTE` | `600` | Requests per identity; failed authentications and routes without a credential per address |
 | `WEBHOOK_RATE_LIMIT_PER_MINUTE` | `60` | Notices one address may send about one library a minute |
 | `GRANT_STREAM_CHECK_SECONDS` | `30` | How often a streamed read checks its grant again |
 | `TRUST_PROXY` | `false` | Read the client address from `X-Forwarded-For` |
@@ -270,7 +270,7 @@ and publishes the answer.
 | Order | Answer |
 |---|---|
 | `issue_read_grant`: a read grant of a file, for `original`, a rendition or `audio` (the lightest rendition with audio) | `read_grant_issued`, with the address sealed for the requester when `EVENT_RECIPIENT_KEYS_FILE` has its key; or `read_grant_refused` (`file_not_found`, `file_not_available`, `no_audio`, `rendition_not_found`) |
-| `store_attachment`: an attachment, with `replace` `always`, `generated_only` or `never` | `attachment_stored` with `request` and `requester`; or `attachment_refused` (`manual_exists`, `exists`, `file_not_found`, `invalid_attachment`) |
+| `store_attachment`: an attachment, with `replace` `always`, `generated_only` or `never` | `attachment_stored` with `request` and `requester`; or `attachment_refused` (`manual_exists`, `exists`, `superseded` when a newer write by `fired_at` is stored, `file_not_found`, `invalid_attachment`) |
 | `read_attachment`: the content of an attachment, by its key or its language | `attachment_read` with the content; or `attachment_read_refused` (`attachment_not_found`, `attachment_too_large`, `attachment_not_text`, `file_not_found`) |
 | `revoke_read_grant`: one grant or up to 100 the requester was issued | `read_grant_revoked` with when each was first revoked and `not_found`; or `read_grant_revocation_refused` (`grant_not_found`) |
 

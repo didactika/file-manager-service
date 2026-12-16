@@ -16,11 +16,13 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | Bibliotecas | Una biblioteca se escribe en las rutas con su proveedor y su `external_id`, lo que la identifica en el proveedor: `/v1/libraries/s3/media-example`, `/v1/libraries/bunny-stream/100001`. El `external_id` no tiene espacios ni barras; cualquier otro carácter que una dirección no admite tal cual va codificado con porcentaje. Una biblioteca que la credencial no puede ver responde `404` |
 | Bloques de proveedor | Lo que es de un proveedor va en un bloque con su nombre y con sus palabras (`s3`, `gcs`, `azure_blob`, `webdav`, `local`, `bunny_storage`, `bunny_stream`), en una biblioteca y en un archivo |
 | Identificadores | Todo identificador que es un uuid se llama `uuid`; nunca se devuelve un identificador interno de la base de datos |
-| Cuerpos | JSON. Un campo que no figura en el contrato se rechaza con `400 invalid_request` |
-| Listas | HAL, como las escribe @didactika/prisma-autoread: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` tiene `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` y, por cursor, `nextCursor`; `_links` tiene `self`, `first`, `last`, `prev` y `next` por página, o `self` y `next` por cursor, absolutos y con los filtros. Toda lista admite `page` (desde 1) y `limit` (de 1 a 200, 50 por defecto); los archivos de una biblioteca admiten además `cursor`, el `pagination.nextCursor` de la página anterior, pero no junto con `page`. Un parámetro de consulta que una ruta no tiene responde `400 invalid_request` |
+| Cuerpos | JSON (`application/json`), como máximo `BODY_LIMIT_BYTES` (`413 payload_too_large`); un cuerpo de otro tipo responde `415 unsupported_media_type`, salvo en las tres rutas que leen su cuerpo por sí mismas (`PUT /v1/uploads/{token}`, el formulario de `.../files/upload` y los avisos de un proveedor). Un campo que no figura en el contrato se rechaza con `400 invalid_request` |
+| Texto | Un texto que la base de datos no puede guardar, un carácter NUL o UTF-16 roto (media pareja suplente), se rechaza con `400 invalid_request` esté donde esté: en la dirección, la consulta o el cuerpo |
+| Direcciones que rechaza el enrutador | Una dirección mal formada (codificación porcentual incorrecta) responde `400 invalid_request` y un segmento más largo de lo que admite el enrutador `414 uri_too_long`, ambos como problemas; un `external_id` de 255 caracteres es alcanzable. Un `uuid` mal formado en una dirección responde `400` |
+| Listas | HAL, como las escribe @didactika/prisma-autoread: `{ "data": [...], "pagination": {...}, "_links": {...} }`. `pagination` tiene `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrev` y, por cursor, `nextCursor`; `_links` tiene `self`, `first`, `last`, `prev` y `next` por página, o `self` y `next` por cursor, absolutos y con los filtros. Toda lista admite `page` (desde 1) y `limit` (de 1 a 200, 50 por defecto), ambos en dígitos decimales (`0x10` o `1e1` responden `400`); los archivos de una biblioteca admiten además `cursor`, el `pagination.nextCursor` de la página anterior, pero no junto con `page`; un cursor que no escribió el servicio responde `400`. Un parámetro de lista puede repetirse hasta 200 veces. Un parámetro de consulta que una ruta no tiene responde `400 invalid_request` |
 | Fechas | ISO 8601 en UTC con milisegundos |
 | Errores | `application/problem+json` con un `code` estable; véase [Errores](page:reference/errors) |
-| Límites | `RATE_LIMIT_PER_MINUTE` peticiones por minuto por ruta e identidad; por encima, `429 rate_limited` con `Retry-After` |
+| Límites | `RATE_LIMIT_PER_MINUTE` peticiones por minuto por identidad, una vez comprobada su credencial; las autenticaciones fallidas y las rutas sin credencial se cuentan por dirección, y una dirección que supera el límite de fallos se rechaza antes de comprobar su credencial. Por encima, `429 rate_limited` con `Retry-After`. Las rutas de salud no se cuentan |
 
 ## Endpoints
 
@@ -63,7 +65,8 @@ Esta página enumera todos los endpoints de la API. El [documento OpenAPI](asset
 | `POST /v1/files/{uuid}/grants` | `grants:create` | Crear un permiso de lectura |
 | `GET /v1/grants/{uuid}` | `grants:create` | Leer un permiso de lectura y su estado |
 | `DELETE /v1/grants/{uuid}` | `grants:create` | Revocar un permiso de lectura |
-| `GET /v1/content/{token}` | Ninguno: el token | Leer el contenido al que da acceso un permiso |
+| `GET /v1/content/{token}` | Ninguno: el token | Leer el contenido al que da acceso un permiso, o un rango de él |
+| `HEAD /v1/content/{token}` | Ninguno: el token | Saber qué da un permiso, sin usarlo |
 | `POST /v1/providers/{provider}/webhooks/{external_id}` | Ninguno: la firma | Recibir un aviso de un proveedor |
 | `GET /v1/tasks/{uuid}` | `files:read` | Leer una tarea larga |
 | `GET /v1/openapi.json`, `GET /v1/openapi.yaml` | `files:read` | El contrato de esta API HTTP (OpenAPI 3.1) |
@@ -210,11 +213,11 @@ Cualquier otro campo, entre ellos `languages`, responde `400 invalid_request`. `
 
 | Parámetro | Significado |
 |---|---|
-| `folder` | Solo los archivos que están directamente en esta carpeta |
+| `folder` | Solo los archivos que están directamente en esta carpeta; una ruta como se escribe una carpeta (sin partes vacías, `.` ni `..`), o `400` |
 | `status` | `pending_upload`, `processing`, `available`, `failed` o `expired` |
-| `media_type` | Un tipo de medio; `type/*` abarca todos los subtipos |
+| `media_type` | Un tipo de medio, o `type/*` para todos los subtipos; cualquier otra cosa, como `*/*`, responde `400` |
 | `uuid` | Uno de estos uuid: el parámetro repetido o una lista separada por comas, hasta 200 |
-| `q` | El nombre contiene este texto, sin distinguir mayúsculas de minúsculas (lo sirve un índice de trigramas), o el uuid o el id en el proveedor es este texto. Donde no se pudo crear el índice de trigramas, el nombre empieza por este texto |
+| `q` | El nombre contiene este texto literalmente (`%` y `_` no son comodines), sin distinguir mayúsculas de minúsculas (lo sirve un índice de trigramas), o el uuid o el id en el proveedor es este texto. Donde no se pudo crear el índice de trigramas, el nombre empieza por este texto |
 | `updated_since` | Cambiado en esta hora ISO 8601 con zona horaria, o después |
 | `include` | `renditions`, `attachments`, separados por comas |
 | `page`, `limit`, `cursor` | Paginación, por cursor salvo que se dé `page`; no `page` junto con `cursor` |
@@ -231,7 +234,7 @@ Al menos uno de `name`, `folder` (o `null`), `metadata` (se sustituye entero); c
 
 ### `DELETE /v1/files/{uuid}`
 
-`204`. Borra el contenido y los adjuntos en el proveedor, el registro, sus adjuntos, sus subidas y sus permisos; deja marcas de borrado, durante las que el archivo responde `410 file_deleted`. Publica `file_deleted`.
+`204`. Borra el contenido y los adjuntos en el proveedor, el registro, sus adjuntos, sus subidas y sus permisos; deja marcas de borrado, durante las que el archivo responde `410 file_deleted`. Publica `file_deleted`, una sola vez: de dos borrados del mismo archivo que compiten, uno responde `204` y el otro `410`.
 
 ### `POST /v1/files/{uuid}/refresh`
 
@@ -247,11 +250,11 @@ Cuerpo `{ "items": [{ "uuid": "…", "changes": { "name", "folder", "metadata" }
 
 ### `POST /v1/files/batch/delete`
 
-Cuerpo `{ "uuids": [...] }`, de 1 a 10,000. Hasta 100: `200` con `results` (`deleted`, `not_found`, o `rejected` con un `code`). Más: `202` con una tarea de tipo `batch_delete`.
+Cuerpo `{ "uuids": [...] }`, de 1 a 10,000. Hasta 100: `200` con `results` (`deleted`, `not_found`, o `rejected` con un `code`); un archivo que otra llamada borró antes, como un lote que se solapa, es `not_found`, de modo que cada archivo se borra y se publica una sola vez. Más: `202` con una tarea de tipo `batch_delete`.
 
 ### `PUT /v1/uploads/{token}`
 
-Sin credencial: el token del permiso de subida, que se usa una vez. El cuerpo es el contenido, en bruto, con su tipo de medio. `200` con `{ "uuid", "status": "available" }`. Errores: `404` (token desconocido, usado o caducado), `409 file_already_available`, `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `422 upload_body_not_raw` (enviado como JSON), `502 provider_error`.
+Sin credencial: el token del permiso de subida, que se usa una vez. El cuerpo es el contenido, en bruto, con su tipo de medio. `200` con `{ "uuid", "status": "available" }`. Errores: `404` (token desconocido, usado o caducado), `409 file_already_available`, `410 file_deleted` (el archivo se borró mientras llegaba su contenido, que se vuelve a quitar del proveedor), `413 payload_too_large` (por encima de `PROXY_UPLOAD_MAX_BYTES`), `422 upload_body_not_raw` (enviado como JSON), `502 provider_error`.
 
 ## Carpetas
 
@@ -279,11 +282,11 @@ Los adjuntos del archivo, ordenados por tipo y por clave, por páginas HAL (`pag
 
 ### `GET /v1/files/{uuid}/attachments/{kind}/{key}`
 
-Sin `Accept`, o con uno que incluya `application/json`: `200` con la ficha. Con cualquier otro `Accept`: `200` con el contenido, en su tipo de medio, leído del proveedor. En ambos casos con `ETag`, el `sha256` entre comillas, cuando se conoce. `404` cuando no existe.
+Sin `Accept`, o con uno que incluya `application/json`: `200` con la ficha. Con cualquier otro `Accept`: `200` con el contenido, en su tipo de medio, leído del proveedor. En ambos casos con `ETag`, el `sha256` entre comillas, cuando se conoce; con un `If-None-Match` que lo nombra, `304` sin cuerpo. `404` cuando no existe; `400` para un tipo o una clave no válidos, igual que en `PUT` y `DELETE`.
 
 ### `PUT /v1/files/{uuid}/attachments/{kind}/{key}`
 
-Cabeceras `If-None-Match: *` o `If-Match: "<sha256>"`, opcionales. Cuerpo: `media_type` y `content` obligatorios; `label`, `language`, `origin` (`manual` por defecto), `encoding` (`utf-8` o `base64`). `201` cuando se crea, `200` cuando se sustituye, con la ficha y `ETag`. Errores: `412 precondition_failed`, `422 attachment_too_large` (más de 5 MiB decodificado), `422 attachment_kind_not_supported` (Bunny Stream, distinto de `caption`), `502 provider_error`. Publica `attachment_stored` cuando cambió el contenido, el origen o el idioma.
+Cabeceras `If-None-Match` e `If-Match`, opcionales, evaluadas como dice RFC 9110: `*`, o etiquetas de entidad separadas por comas (`If-Match` compara de forma estricta, así que una etiqueta débil `W/` nunca coincide; `If-None-Match` de forma débil). Cuerpo: `media_type` y `content` obligatorios; `label`, `language`, `origin` (`manual` por defecto), `encoding` (`utf-8` o `base64`). Un contenido `base64` que no es base64, o un texto con un carácter NUL, responde `400`. `201` cuando se crea, `200` cuando se sustituye, con la ficha y `ETag`. Errores: `412 precondition_failed`, `422 attachment_too_large` (más de 5 MiB decodificado), `422 attachment_kind_not_supported` (Bunny Stream, distinto de `caption`), `502 provider_error`. Publica `attachment_stored` cuando cambió el contenido, el origen o el idioma.
 
 ### `DELETE /v1/files/{uuid}/attachments/{kind}/{key}`
 
@@ -315,7 +318,7 @@ Cuerpo `{ "items": [...] }`, de 1 a 64 elementos, cada uno el cuerpo de un `PUT`
 
 ### `GET /v1/content/{token}`
 
-Sin credencial: el token. Prepara la respuesta y después cuenta un uso: `302` con `Location`, una dirección del proveedor firmada para `READ_URL_SECONDS` y nunca más allá de la caducidad del permiso, o `200` con el contenido transmitido cuando la biblioteca no puede firmar, cortado cuando el cliente se va y cuando el permiso caduca o se revoca. Errores: `404 grant_not_found`, `410 grant_gone` con `reason` (`expired`, `revoked`, `exhausted`, `file_unavailable`), `422 library_setting_missing`, `502 provider_error`, `503 provider_unavailable` con `Retry-After`; un fallo del proveedor no gasta ningún uso.
+Sin credencial: el token. Con `HEAD`, las mismas comprobaciones y errores, pero no cuenta ningún uso, no pide ninguna dirección al proveedor ni lee contenido: `200` con `Content-Type`, `Content-Length` para el original y `Accept-Ranges: bytes` cuando el servicio transmite. Con `GET`, prepara la respuesta y después cuenta un uso: `302` con `Location`, una dirección del proveedor firmada para `READ_URL_SECONDS` y nunca más allá de la caducidad del permiso, o `200` con el contenido transmitido cuando la biblioteca no puede firmar, cortado cuando el cliente se va y cuando el permiso caduca o se revoca. Una transmisión sirve un rango de bytes de `Range` (`206` con `Content-Range`, un uso) y responde `416 range_not_satisfiable` con `Content-Range: bytes */<tamaño>`, y sin uso, a un rango fuera del contenido; varios rangos u otra unidad se ignoran y se envía el contenido entero. Errores: `404 grant_not_found`, `410 grant_gone` con `reason` (`expired`, `revoked`, `exhausted`, `file_unavailable`), `422 library_setting_missing`, `502 provider_error`, `503 provider_unavailable` con `Retry-After`; un fallo del proveedor no gasta ningún uso.
 
 ## Avisos de los proveedores
 

@@ -61,6 +61,7 @@ A service that produces attachments, such as captions generated from the audio, 
 | A1 | 1 | Only the attachment of the order is not valid; its request, requester, file and attachment names are. | The subscriber answers at once with `attachment_refused` and `invalid_attachment`. | End |
 | A2 | 1 | The order is untrusted, or does not follow its schema otherwise. | Acknowledges and logs it, with no answer. | End |
 | A3 | 3 | `replace` is `never` and one exists, or `generated_only` and a person wrote the one there. | Writes `attachment_refused` with `exists` or `manual_exists`. | End |
+| A3b | 3 | The attachment holds a write asked for after the order, by `fired_at` (another order or the API). | Writes `attachment_refused` with `superseded`, whatever `replace` says. | End |
 | A4 | 4 | Someone changes the attachment between the decision and the write. | The write is refused by its condition and the decision is made again on what is there now, up to three times; then the queue tries the job again. | Step 3 |
 | A5 | 3 | The file does not exist, or the API refuses the attachment (size, kind). | Writes `attachment_refused` with `file_not_found` or `invalid_attachment`. | End |
 | A6 | 4 | The provider cannot store it now. | The queue tries the job again; when it runs out of attempts, writes `attachment_refused` with `retries_exhausted`. | End |

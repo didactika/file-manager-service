@@ -42,13 +42,16 @@ A `503` and a `429` also carry the header `Retry-After`, in seconds.
 | 410 | `Gone` |
 | 412 | `Precondition failed` |
 | 413 | `Payload too large` |
+| 414 | `URI too long` |
+| 415 | `Unsupported media type` |
+| 416 | `Range not satisfiable` |
 | 422 | `Unprocessable request` |
 | 429 | `Too many requests` |
 | 501 | `Not supported` |
 | 502 | `Provider error` |
 | 503 | `Unavailable` |
 | Any other status of 500 or more | `Internal error` |
-| Any other status under 500, such as 405 or 415 | `Error` |
+| Any other status under 500, such as 405 | `Error` |
 
 A problem never carries a stack trace, internal data or the message of a provider.
 
@@ -56,7 +59,7 @@ A problem never carries a stack trace, internal data or the message of a provide
 
 | Status | `code` | Meaning | Try again? | What to do |
 |---|---|---|---|---|
-| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, where a new library is at its provider has spaces or slashes, the block of a provider is missing, is another provider's or holds an unknown setting, a credential name is unknown, a required credential is missing, or a key would leave a local library. `detail` names the first problem | No | Correct the call |
+| 400 | `invalid_request` | A body, path or query does not match the contract, holds a field that is not in it, a `uuid` is not a uuid, a cursor was not written by the service, where a new library is at its provider has spaces or slashes, the block of a provider is missing, is another provider's or holds an unknown setting, a credential name is unknown, a required credential is missing, a key would leave a local library, a `prefix` has an empty, `.` or `..` part, a text has a NUL character or broken UTF-16, `page` or `limit` is not written in decimal digits, a list filter cannot be applied (`folder`, `media_type`), base64 content is not base64, or the address itself is malformed. `detail` names the first problem | No | Correct the call |
 | 401 | `unauthorized` | No credential, or one that is unknown, wrong, expired or disabled | No | Check the key or token, and the keys file |
 | 401 | `invalid_signature` | A provider notice whose signature does not match its body | No | Check the `webhook_secret` of the library and the header |
 | 403 | `insufficient_scope` | The credential lacks the scope of the route, named in `detail` | No | Use a credential with that scope |
@@ -73,7 +76,9 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 410 | `file_deleted` | The file was deleted, within `RETENTION_DELETED_RECORD_DAYS`; `reason` is `deleted` | No | Nothing: it is gone |
 | 412 | `precondition_failed` | `If-Match` or `If-None-Match` of an attachment did not hold | No | Read it again and decide |
 | 413 | `payload_too_large` | An upload through the service over `PROXY_UPLOAD_MAX_BYTES`, or a JSON body over `BODY_LIMIT_BYTES` | No | Send less, or raise the limit |
-| 415 | `unsupported_media_type` | A body of a type the route does not read | No | Send JSON |
+| 414 | `uri_too_long` | A segment of the address is longer than the router takes | No | Shorten it |
+| 415 | `unsupported_media_type` | A body that is not `application/json` on a route that takes JSON | No | Send JSON |
+| 416 | `range_not_satisfiable` | `Range` of a streamed read is outside the content; `Content-Range` gives its size, and no use of the grant is spent | No | Ask for a range inside it |
 | 422 | `provider_not_available` | The module of the library is not in `PROVIDERS` | No | Turn it on |
 | 422 | `upload_too_large` | `size_bytes` over the limit of the provider (5 GiB for S3, 5000 MiB for Azure) or over `PROXY_UPLOAD_MAX_BYTES` for uploads through the service | No | Split the content, or use another module |
 | 422 | `upload_body_not_raw` | An upload through the service sent as JSON | No | Send the content raw, with its media type |
@@ -91,7 +96,7 @@ A problem never carries a stack trace, internal data or the message of a provide
 | 422 | `library_place_fixed` | A change of a library whose block names another bucket, container, zone, folder or video library | No | Register another library |
 | 422 | `attachment_too_large` | An attachment over 5 MiB once decoded | No | Make it smaller |
 | 422 | `attachment_kind_not_supported` | Bunny Stream and an attachment of a kind other than `caption` | No | Use `caption`, or another library |
-| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute on the route, or more than `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute from one address about one library | Yes | Wait `Retry-After` and try again |
+| 429 | `rate_limited` | More than `RATE_LIMIT_PER_MINUTE` requests a minute from one identity, or failed authentications or requests without a credential from one address, or more than `WEBHOOK_RATE_LIMIT_PER_MINUTE` notices a minute from one address about one library | Yes | Wait `Retry-After` and try again |
 | 500 | `internal_error` | An error the service did not expect; it is written to the log of the API | Maybe | Look at the log; report it |
 | 501 | `not_supported` | The module of the library lacks the capability named in `detail` | No | Use another library, or another way |
 | 502 | `provider_error` | The provider refused in a way trying again does not change, such as a 403 or a 400; `detail` names the operation | No | Look at `operations.provider_call`; check credentials and settings |
@@ -120,8 +125,9 @@ Answers to orders carry `failure` with `reason_code`, `message` (for people, nev
 |---|---|---|---|
 | `manual_exists` | No | `replace: generated_only` and a person wrote the attachment | Leave it, or use `always` if you mean it |
 | `exists` | No | `replace: never` and there is one | Nothing, or another `replace` |
+| `superseded` | No | The attachment holds a write asked for after this order, by `fired_at`, through another order or the API | Nothing: a newer one is stored |
 | `file_not_found` | No | No such file | Check the `uuid` |
-| `invalid_attachment` | No | The attachment does not follow its schema, is larger than 5 MiB, or the library cannot keep it, such as a kind other than `caption` in Bunny Stream; `message` says which | Fix the attachment |
+| `invalid_attachment` | No | The attachment does not follow its schema (also base64 that is not base64, or text with a NUL character or broken UTF-16), is larger than 5 MiB, or the library cannot keep it, such as a kind other than `caption` in Bunny Stream; `message` says which | Fix the attachment |
 | `invalid_order` | No | The order itself does not follow its schema | Fix the order |
 | `retries_exhausted` | Yes | The job failed every attempt | Send a new order later |
 

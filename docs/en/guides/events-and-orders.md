@@ -241,6 +241,8 @@ Publish `file-manager.store_attachment`:
 | `generated_only` | There is none, or the one there has `origin: generated` | `manual_exists` |
 | `never` | There is none | `exists` |
 
+Whatever `replace` says, the newest order by `fired_at` wins, whatever order the orders arrive in: an attachment keeps when the write it holds was asked for (the `fired_at` of its order, or the moment the API wrote it), and an order asked for before it is refused with `superseded`.
+
 The content holds at most 5 MiB once decoded, and the whole order at most the `EVENT_MAX_BYTES` of the sender. When it is stored, the answer is `attachment_stored`, published even when the content did not change, with the request and the requester:
 
 ```json
@@ -273,7 +275,8 @@ When it is not:
 | `manual_exists` | No | `replace` was `generated_only` and a person wrote the attachment |
 | `exists` | No | `replace` was `never` and there is one |
 | `file_not_found` | No | No such file |
-| `invalid_attachment` | No | The attachment does not follow its schema, is larger than 5 MiB, or the library cannot keep it, such as a kind other than `caption` in Bunny Stream; `message` says which |
+| `superseded` | No | The attachment holds a write asked for after this order, by `fired_at` |
+| `invalid_attachment` | No | The attachment does not follow its schema (also base64 that is not base64, or text with a NUL character or broken UTF-16), is larger than 5 MiB, or the library cannot keep it, such as a kind other than `caption` in Bunny Stream; `message` says which |
 | `retries_exhausted` | Yes | The order failed every attempt |
 
 ## What happens to an order
@@ -284,6 +287,8 @@ When it is not:
 | The same message is delivered twice | The inbox recognises its `message_id`, and the job and the answer are named after the `uuid` of the order: it is run and answered once |
 | The message does not follow its schema | It is acknowledged, never retried, and answered at once with its refusal and `invalid_order` when it names `uuid`, `request.uuid`, `requester` and `file.uuid` (only the first three for `revoke_read_grant`); otherwise it is only logged as `Ignored the order <type> <id>: <problem>` |
 | A `store_attachment` whose only fault is its `attachment` | It is answered at once with `attachment_refused` and `invalid_attachment`, so you learn why |
+| It carries fields this version does not know, at any level but inside `attachment` | They are left out and the order is taken, so that a sender may add a field before the service reads it |
+| A text has a NUL character or broken UTF-16, which the database cannot keep | The inbox keeps it with those characters replaced, so it is never taken back for ever, and it is answered once with `invalid_order` (`invalid_attachment` inside `attachment`); the answer gives back at most 200 characters of `reference`, with those characters replaced by U+FFFD |
 | Its signature or a sealed field does not pass the checks | It is acknowledged and logged as rejected, never retried, and nothing answers it |
 | It cannot be stored, for example because the database does not answer | It goes to `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` by default) and comes back after `ORDER_RETRY_DELAY_MS` (10 seconds). After `ORDER_MAX_ATTEMPTS` (5) it goes to `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default) |
 | Its job fails, for example because the provider is down | It is tried again with growing waits; when its attempts run out, the answer is a refusal with `retries_exhausted` |

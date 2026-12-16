@@ -8,6 +8,20 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Added
 
+- `HEAD /v1/content/{token}` tells what a read grant gives (type, size of the original,
+  `Accept-Ranges`) with the checks and refusals of `GET`, without counting a use, asking the
+  provider for an address or reading the content.
+- A read streamed through the service serves one range of bytes: `Range` answers `206` with
+  `Content-Range`, and a range outside the content `416 range_not_satisfiable` without counting a
+  use; several ranges or another unit are ignored. Every object store module reads ranges, and Bunny
+  Stream passes them on to its pull zone.
+- `GET /v1/files/{uuid}/attachments/{kind}/{key}` answers `304` to an `If-None-Match` that names
+  its `ETag`.
+- The order `store_attachment` is refused with `superseded` when the attachment holds a write
+  asked for after it (the `fired_at` of its order, or when the API wrote it), so the newest wins
+  whatever order the orders arrive in. Migration `20261217090000_attachment_fired_at` adds the
+  nullable column `attachment.fired_at`; nothing is dropped.
+
 - The order `revoke_read_grant` revokes one grant, or up to 100, that an `issue_read_grant` of
   the same requester, signed by the same key, was issued, in the libraries
   `ORDER_REQUESTER_LIBRARIES` gives it. It is answered once with `read_grant_revoked` (with
@@ -48,6 +62,53 @@ Every change that matters to whoever deploys or calls the service. The format fo
   queue counts a failed attempt and aborts the signal every provider call of the job listens to.
 - `fired_at` of every fact is stamped by the database clock (`clock_timestamp()`), not by the
   clock of the replica that writes it.
+- Text with a NUL character or broken UTF-16 (names, library names, metadata, labels, `q`, path
+  segments, settings, form fields and file names) answered `500`; it is refused with `400`
+  wherever it is.
+- An order with such text failed the insert of the inbox before its handler ran and came back for
+  ever, never answered nor dead-lettered: the inbox (`StorableInbox`) now keeps a copy with those
+  characters as U+FFFD, and the order is answered once with `invalid_order` (or `invalid_attachment`).
+  An invalid order whose `reference` is not valid is answered too, with at most 200 characters of it.
+- A `HEAD` of a read grant ran the `GET`: it counted a use, so a link preview used up a grant of
+  one use.
+- Two deletions of one file that raced (two calls, overlapping batches, a call and a
+  synchronisation) both answered `deleted` and published `file_deleted` twice; the second now
+  answers `410` (`not_found` in a batch) and publishes nothing.
+- Content that arrived through the service after its file was deleted stayed at the provider and
+  was answered `200`; it is removed again and answered `410 file_deleted`.
+- A cursor altered by hand reached the database and answered `500`; it answers `400`.
+- `q` took `%` and `_` as wildcards; they match literally.
+- Base64 attachment content that was not base64 was stored as whatever it decoded into, often
+  nothing; it is refused (`400`, or `invalid_attachment` for an order).
+- `If-None-Match` with entity tags was ignored on a write, which then replaced the attachment, and
+  `If-Match: *` or a list of tags failed; both are evaluated as RFC 9110 says.
+- Two registrations of the same library that raced answered `500` to the second; it answers
+  `409 library_exists`.
+- Libraries whose `external_id` had more than 100 characters could be registered but not reached
+  (`414`), and the router answered bad addresses outside `application/problem+json`; segments of up
+  to 255 encoded characters are reached and the router answers problems.
+- A `uuid` filter repeated more than 20 times answered `400` in a deployment (the query parser
+  limited lists to 20); up to 200 are taken, as the contract says.
+- `page` and `limit` took `0x10` or `1e1`; they take decimal digits only.
+- A `prefix` with `.`, `..` or empty parts was accepted and made the library unusable, or left its
+  folder at a WebDAV server; it is refused with `400`.
+- The `folder` and `media_type` filters of a list matched nothing when they could not apply
+  (`courses/2026/`, `*/*`); they answer `400`.
+- A JSON route took a body of another type and answered a misleading `400`; it answers `415`.
+- `DELETE` of an attachment with a kind or key that is not valid answered `404`, `GET` `400`;
+  both, and `PUT`, answer `400`.
+- A service key remembered for a minute worked past its `expires_at`; it stops at it.
+- The limit of requests ran before the credential was checked and counted callers by address: it
+  now counts an identity by its subject, failed authentications and the routes without a
+  credential by address, refuses an address past its failures before checking its credential, and
+  answers `Retry-After`. `@nestjs/throttler` is no longer used.
+- The contract lacked responses the API gives (`400` for a malformed `uuid`, `304`, `410` of an
+  upload, `413`, `415`, `422`, `502`, `503`, content of any type of an attachment) and the
+  `maxItems` of `POST /v1/files/batch/get` (500); it lists them now.
+- The tests built the HTTP server differently from `main.api.ts` (no `qs`, no security headers);
+  both use `HttpServer` now.
+- The Bunny Stream TUS signature lives in `BunnyTusSignature`, and the Bunny simulator of the tests
+  no longer echoes an error into its answer.
 
 ### Fixed
 

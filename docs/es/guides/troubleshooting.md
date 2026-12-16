@@ -42,7 +42,7 @@ Tres lugares responden a la mayoría de las preguntas:
 | `403 insufficient_scope` | A la credencial le falta el ámbito que nombra `detail` | Concédale el ámbito |
 | `404` en una biblioteca que existe | La credencial no puede verla | Añada la biblioteca a `libraries` como `<provider>/<external id>`, o use `"*"` |
 | Un token no ve ninguna biblioteca | No tiene un claim de bibliotecas | Pida al emisor que añada `libraries`, o fije `AUTH_JWT_LIBRARIES_CLAIM` al claim que usa |
-| `429 rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto en una ruta | Reduzca el ritmo, o suba el límite |
+| `429 rate_limited` | Más de `RATE_LIMIT_PER_MINUTE` peticiones por minuto de una identidad, o de autenticaciones fallidas o peticiones sin credencial desde una dirección | Reduzca el ritmo, o suba el límite |
 | Todos los clientes quedan limitados a la vez | La API está detrás de un proxy y cuenta la dirección del proxy | Fije `TRUST_PROXY=true`, solo detrás de un proxy que usted controle |
 
 ## Bibliotecas

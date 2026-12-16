@@ -74,7 +74,13 @@ Tokens of grants and uploads are 256 random bits, and only their SHA-256 is kept
 
 ## Limits on requests
 
-Requests are counted per route and per identity, or per address for the routes without a credential: at most `RATE_LIMIT_PER_MINUTE` (600) a minute. Above the limit the API answers `429 rate_limited`.
+Requests are counted at most `RATE_LIMIT_PER_MINUTE` (600) a minute: those of an identity by the identity, once its credential is checked, so that callers behind one address do not share a budget; failed authentications, and the routes without a credential (read grants, uploads through the service), by the address they come from. An address past the limit of failures is refused before its credential is checked, so trying keys costs nothing. Above the limit the API answers `429 rate_limited` with `Retry-After`. The health routes are not counted. Each process of the API counts on its own.
+
+A service key that passed is remembered for a minute, and never past its `expires_at`.
+
+## Input
+
+Text the database cannot keep, a NUL character or broken UTF-16 (half of a surrogate pair), is refused with `400` wherever it comes: the address, the query, a JSON body, a field or the name of a file in a form, and every order of the bus, which is answered with `invalid_order` instead of failing again and again. A route that takes JSON refuses a body of another type with `415`.
 
 With `TRUST_PROXY=true`, the address of the client is read from `X-Forwarded-For`. Set it only when the API is behind a proxy you control; otherwise callers could forge their address.
 

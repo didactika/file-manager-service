@@ -61,6 +61,7 @@ Un servicio que produce adjuntos, como subtítulos generados a partir del audio,
 | A1 | 1 | Solo el adjunto de la orden no es válido; su petición, solicitante, archivo y nombres del adjunto sí lo son. | El suscriptor responde en ese momento con `attachment_refused` e `invalid_attachment`. | Fin |
 | A2 | 1 | La orden no es de confianza, o no sigue su esquema por otro motivo. | La confirma y la registra, sin respuesta. | Fin |
 | A3 | 3 | `replace` es `never` y ya existe uno, o `generated_only` y lo escribió una persona. | Escribe `attachment_refused` con `exists` o `manual_exists`. | Fin |
+| A3b | 3 | El adjunto guarda una escritura pedida después de la orden, por `fired_at` (otra orden o la API). | Escribe `attachment_refused` con `superseded`, diga lo que diga `replace`. | Fin |
 | A4 | 4 | Alguien cambia el adjunto entre la decisión y la escritura. | La escritura se rechaza por su condición y la decisión se toma otra vez sobre lo que hay ahora, hasta tres veces; después la cola vuelve a probar el trabajo. | Paso 3 |
 | A5 | 3 | El archivo no existe, o la API rechaza el adjunto (tamaño, tipo). | Escribe `attachment_refused` con `file_not_found` o `invalid_attachment`. | Fin |
 | A6 | 4 | El proveedor no puede guardarlo ahora. | La cola vuelve a probar el trabajo; cuando agota sus intentos, escribe `attachment_refused` con `retries_exhausted`. | Fin |

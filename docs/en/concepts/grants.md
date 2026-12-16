@@ -86,7 +86,7 @@ reader ──GET /v1/content/{token}──► api ──read status──► Pos
 
 A redirect counts one use, whatever the reader does with it. A reader that follows it reads from the provider, and asks the provider for ranges, so a video player can jump to any moment. The signed address lives only a few minutes: a player that needs the content longer asks the grant again, which spends another use. Set `max_uses` with that in mind, or leave it unlimited.
 
-A stream also counts one use. It is cut when the reader goes away, when the grant expires and when it is revoked, which is checked every `GRANT_STREAM_CHECK_SECONDS` while the content flows, and when no byte comes from the provider for `PROVIDER_IDLE_TIMEOUT_MS`.
+A stream also counts one use, and serves one range of bytes when `Range` asks for one (`206`), so a video player can jump to any moment there too; a range outside the content answers `416` and spends no use, and several ranges or another unit are ignored and the whole content is sent. `HEAD` on the address checks the grant and tells the type and size of the content without spending a use, so a link preview or a player that probes the address does not use up a grant of one use. A stream is cut when the reader goes away, when the grant expires and when it is revoked, which is checked every `GRANT_STREAM_CHECK_SECONDS` while the content flows, and when no byte comes from the provider for `PROVIDER_IDLE_TIMEOUT_MS`.
 
 A provider never redirects to an address without a signature and an expiry: such an address would outlive the expiry and the revocation of the grant. A library that cannot sign is streamed instead.
 

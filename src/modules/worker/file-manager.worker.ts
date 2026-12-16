@@ -114,6 +114,21 @@ export class FileManagerWorker extends RoutedWorker {
     }
 
     /**
+     * How long a job may wait for what it needs. The check of an upload, and
+     * an order for a grant of a file still arriving, wait as long as the
+     * content may take to arrive, `UPLOAD_VERIFICATION_MAX_HOURS`, and an hour
+     * more for the provider to prepare it; any other job, the default.
+     *
+     * @param type - The kind of work.
+     * @returns Milliseconds, or null for no ceiling.
+     */
+    protected override maxWaitMsFor(type: ProcessType): number | null {
+        if (type === ProcessType.UPLOAD_VERIFICATION || type === ProcessType.ISSUE_READ_GRANT) return (this.config.getOrThrow<number>("UPLOAD_VERIFICATION_MAX_HOURS") + 1) * 3_600_000;
+
+        return super.maxWaitMsFor(type);
+    }
+
+    /**
      * Runs a job under the deadline of its provider calls.
      *
      * @param process - The job.

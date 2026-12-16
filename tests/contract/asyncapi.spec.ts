@@ -128,7 +128,7 @@ describe("the AsyncAPI contract", () => {
             else await app.get(FileStateService).expire(file);
         }
 
-        const job = await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.PROCESSING, details: { fileUuid: uuid, since: new Date().toISOString() } } });
+        const job = await prisma.processQueue.create({ data: { type: ProcessType.UPLOAD_VERIFICATION, status: ProcessStatus.PROCESSING, lockedBy: (app.get(FileManagerWorker) as unknown as { workerId: string }).workerId, details: { fileUuid: uuid, since: new Date().toISOString() } } });
 
         await (app.get(FileManagerWorker) as unknown as { saveResult(process: unknown, update: unknown): Promise<void> }).saveResult(job, { id: job.id, status: ProcessStatus.FAILED, attempts: 6, details: job.details });
         await call("DELETE", "/v1/libraries/local/events");

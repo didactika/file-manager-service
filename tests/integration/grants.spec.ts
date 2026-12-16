@@ -118,7 +118,7 @@ describe("the read grants", () => {
         const uuid = await videoFile(false);
         const issued = await grant(uuid, { expires_in_seconds: 600 });
         const prisma = app.get(PrismaService);
-        const [{ now }] = await prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS "now"`;
+        const now = (await prisma.$queryRaw<{ now: Date }[]>`SELECT now() AS "now"`)[0]!.now;
 
         expect(Math.abs(Date.parse(issued.expires_at) - (now.getTime() + 600_000))).toBeLessThan(5000);
         expect((await request("GET", `/v1/grants/${issued.uuid}`)).body).toMatchObject({ uuid: issued.uuid, file_uuid: uuid, status: "active", uses: 0, revoked_at: null });

@@ -19,19 +19,19 @@ Diseño: [README](../../../design/use-cases/synchroniseLibrary/README.md)
 
 | Elemento | Tipo | Ubicación | Verificado |
 | --- | --- | --- | --- |
-| `LibrariesService.synchronise` | servicio | `src/modules/libraries/libraries.service.ts:247` | sí |
+| `LibrariesService.synchronise` | servicio | `src/modules/libraries/libraries.service.ts:264` | sí |
 | `LibrarySyncRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/library-sync.runner.ts:29` | sí |
-| `LibrarySyncPageRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:44` | sí |
-| `LibrarySyncPageRunner.applyPage` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:78` | sí |
-| `LibrarySyncPageRunner.adopt` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:120` | sí |
-| `LibrarySyncPageRunner.finish` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:211` | sí |
+| `LibrarySyncPageRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:75` | sí |
+| `LibrarySyncPageRunner.applyPage` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:118` | sí |
+| `LibrarySyncPageRunner.adopt` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:174` | sí |
+| `LibrarySyncPageRunner.finish` | ejecutor de trabajos | `src/modules/worker/runners/library-sync-page.runner.ts:346` | sí |
 
 ## Pruebas
 
 | Prueba | Cubre | Ubicación |
 | --- | --- | --- |
 | "adopts what was created outside as imported, never as created or newly available, publishes only real differences and does not bring back deleted files" | flujo principal, A3, RN-006, RN-012 | `tests/integration/worker.spec.ts:47` |
-| "keeps a pending file that the synchronisation does not find, because its content is still arriving" | A4, RN-013 | `tests/integration/worker.spec.ts:88` |
-| "answers with the running synchronisation instead of starting a second one" | A1, RN-014 | `tests/integration/worker.spec.ts:105` |
-| "publishes notification_generated when a job ends in FAILED, and closes its task" | A6 | `tests/integration/worker.spec.ts:210` |
-| "lists videos page by page with their captions" | paso 3 | `tests/providers/bunny.spec.ts:98` |
+| "keeps a pending file that the synchronisation does not find, because its content is still arriving" | A4, RN-013 | `tests/integration/worker.spec.ts:90` |
+| "answers with the running synchronisation instead of starting a second one" | A1, RN-014 | `tests/integration/worker.spec.ts:107` |
+| "publishes notification_generated when a job ends in FAILED, and closes its task" | A6 | `tests/integration/worker.spec.ts:215` |
+| "lists videos page by page with their captions" | paso 3 | `tests/providers/bunny.spec.ts:157` |

@@ -15,6 +15,7 @@ state "orderReadGrant" as orderReadGrant {
   Taken --> [*] : System acknowledges an untrusted or invalid order without answer
   Taken --> Queued : System stores it through the inbox and queues one job
   Queued --> Deciding : System finds the file and the rendition
+  Deciding --> Deciding : for audio, System passes over a rendition\nthe provider cannot serve and tries the next lightest
   Deciding --> Queued : System cannot read the renditions now and tries again
   Deciding --> Answered : System writes read_grant_issued with the grant, or read_grant_refused
   Answered --> [*] : Ordering service receives the one answer

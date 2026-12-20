@@ -9,6 +9,7 @@ import { ProviderCleanup } from "./files/provider-cleanup";
 import { RenditionsCache } from "./files/renditions-cache";
 import { FoldersService } from "./folders/folders.service";
 import { GrantsService } from "./grants/grants.service";
+import { RenditionPicker } from "./grants/rendition-picker";
 import { LibrariesService } from "./libraries/libraries.service";
 import { LibraryResolver } from "./libraries/library.resolver";
 import { OrderAnswers } from "./orders/order-answers";
@@ -29,6 +30,7 @@ const SERVICES = [
     FoldersService,
     AttachmentsService,
     GrantsService,
+    RenditionPicker,
     UploadsService,
     TasksService,
     OrderAnswers,

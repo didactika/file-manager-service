@@ -19,16 +19,16 @@ Design: [README](../../../design/use-cases/readSharedFile/README.md)
 
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
-| `GrantsController.redeem` | controller | `src/modules/grants/grants.controller.ts:52` | yes |
-| `GrantsService.redeem` | service | `src/modules/grants/grants.service.ts:135` | yes |
+| `GrantsController.redeem` | controller | `src/modules/grants/grants.controller.ts:98` | yes |
+| `GrantsService.redeem` | service | `src/modules/grants/grants.service.ts:249` | yes |
 | Conditional counter | SQL | `src/modules/grants/grants.service.ts:141` | yes |
-| `OperationsService.metrics` (refused grants) | service | `src/modules/operations/operations.service.ts:51` | yes |
+| `OperationsService.metrics` (refused grants) | service | `src/modules/operations/operations.service.ts:71` | yes |
 
 ## Tests
 
 | Test | Covers | Location |
 | --- | --- | --- |
-| "gives a read grant that works for its uses and then answers 410" | main flow, A3 | `tests/integration/api-flow.spec.ts:341` |
-| "stops a revoked grant at once" | A3 | `tests/integration/api-flow.spec.ts:364` |
-| "signs addresses that serve the content, when it can" | step 3 | `tests/support/provider-harness.ts:98` |
-| "encodes, describes, offers renditions and signs reading addresses" | step 3 | `tests/providers/bunny.spec.ts:63` |
+| "gives a read grant that works for its uses and then answers 410" | main flow, A3 | `tests/integration/api-flow.spec.ts:342` |
+| "stops a revoked grant at once" | A3 | `tests/integration/api-flow.spec.ts:375` |
+| "signs addresses that serve the content, when it can" | step 3 | `tests/support/provider-harness.ts:136` |
+| "encodes, describes, offers renditions and signs reading addresses" | step 3 | `tests/providers/bunny.spec.ts:94` |

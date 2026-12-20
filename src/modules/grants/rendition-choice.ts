@@ -1,8 +1,9 @@
 import type { Rendition } from "../../types/providers/provider.types";
 
 /**
- * Which rendition `audio` reads, in a grant asked for through the API or the
- * order `issue_read_grant`: the lightest one that has audio.
+ * In which order the renditions are tried for `audio`, in a grant asked for
+ * through the API or the order `issue_read_grant`: the lightest one that has
+ * audio first.
  *
  * Audio-only renditions come first, then the renditions derived from the
  * original, then the original itself, which is the heaviest a provider keeps.
@@ -14,13 +15,13 @@ import type { Rendition } from "../../types/providers/provider.types";
  */
 export default class RenditionChoice {
     /**
-     * The lightest rendition with audio.
+     * The renditions with audio, the lightest first.
      *
      * @param renditions - The renditions of the file.
-     * @returns The rendition, or nothing when none has audio.
+     * @returns Those with audio; empty when none has it.
      */
-    public static lightestWithAudio(renditions: readonly Rendition[]): Rendition | undefined {
-        return renditions.filter((one) => one.hasAudio).sort((one, other) => RenditionChoice.compare(one, other))[0];
+    public static withAudio(renditions: readonly Rendition[]): Rendition[] {
+        return renditions.filter((one) => one.hasAudio).sort((one, other) => RenditionChoice.compare(one, other));
     }
 
     /**

@@ -9,7 +9,7 @@ import { FilesService } from "../files/files.service";
 import { OrderAnswers } from "../orders/order-answers";
 import { OrderAccess } from "../orders/order-access";
 import { GrantsService } from "./grants.service";
-import RenditionChoice from "./rendition-choice";
+import { RenditionPicker } from "./rendition-picker";
 import type { ReadGrantRefusalCode } from "../../types/events/event.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
 import type { IssueReadGrantDetails } from "../../types/queue/process-details.types";
@@ -20,9 +20,9 @@ import type { ProcessOutcome, ProcessRunner } from "../../types/queue/process-qu
  * the grant and publishes `read_grant_issued` in the same transaction, with the
  * address sealed for the requester; or publishes `read_grant_refused` and why.
  *
- * `rendition: "audio"` reads the lightest rendition with audio. Renditions the
- * provider cannot tell now are retried by the queue; the order is answered once
- * however often the job runs.
+ * `rendition: "audio"` reads the lightest rendition with audio that can be read
+ * now. Renditions the provider cannot tell now are retried by the queue; the
+ * order is answered once however often the job runs.
  *
  * A file whose content has not arrived yet, or that its provider is still
  * preparing, is waited for: the job looks again every `ORDER_PENDING_RETRY_MS`
@@ -40,6 +40,7 @@ export class IssueReadGrantRunner implements ProcessRunner {
         private readonly sealer: FieldSealer,
         private readonly audit: AuditService,
         private readonly access: OrderAccess,
+        private readonly picker: RenditionPicker,
     ) {}
 
     /**
@@ -82,7 +83,7 @@ export class IssueReadGrantRunner implements ProcessRunner {
             }
 
             if (rendition === "audio") {
-                const chosen = RenditionChoice.lightestWithAudio(renditions);
+                const chosen = await this.picker.lightestWithAudio(file, renditions);
 
                 if (!chosen) return await this.refuse(process, details, "no_audio", "No rendition of the file has audio.", false);
 

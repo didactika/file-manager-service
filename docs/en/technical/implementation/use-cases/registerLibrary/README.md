@@ -20,14 +20,14 @@ Design: [README](../../../design/use-cases/registerLibrary/README.md)
 | Element | Kind | Location | Verified |
 | --- | --- | --- | --- |
 | `LibrariesController` | controller | `src/modules/libraries/libraries.controller.ts:17` | yes |
-| `LibrariesService.register` | service | `src/modules/libraries/libraries.service.ts:80` | yes |
-| `LibrariesService.update` | service | `src/modules/libraries/libraries.service.ts:139` | yes |
-| `LibrariesService.remove` | service | `src/modules/libraries/libraries.service.ts:174` | yes |
-| `LibrariesService.setCredentials` | service | `src/modules/libraries/libraries.service.ts:194` | yes |
+| `LibrariesService.register` | service | `src/modules/libraries/libraries.service.ts:81` | yes |
+| `LibrariesService.update` | service | `src/modules/libraries/libraries.service.ts:144` | yes |
+| `LibrariesService.remove` | service | `src/modules/libraries/libraries.service.ts:179` | yes |
+| `LibrariesService.setCredentials` | service | `src/modules/libraries/libraries.service.ts:199` | yes |
 | `SecretStore` | service | `src/modules/secrets/secret-store.service.ts:23` | yes |
-| `LibraryResolver` | service | `src/modules/libraries/library.resolver.ts:18` | yes |
+| `LibraryResolver` | service | `src/modules/libraries/library.resolver.ts:27` | yes |
 | `ProviderRegistry.get` | service | `src/modules/providers/core/provider-registry.ts:56` | yes |
-| `LibrariesService.create` | service | `src/modules/libraries/libraries.service.ts:102` | yes |
+| `LibrariesService.create` | service | `src/modules/libraries/libraries.service.ts:103` | yes |
 | `LibraryNames` | utility | `src/modules/libraries/library-names.ts:7` | yes |
 | `RouteLibrary` | decorator | `src/modules/libraries/library.decorators.ts:7` | yes |
 | `ProvidersController` | controller | `src/modules/providers/providers.controller.ts:15` | yes |
@@ -47,7 +47,7 @@ Design: [README](../../../design/use-cases/registerLibrary/README.md)
 | "hides libraries the key may not see, as if they did not exist" | A8, RN-002 | `tests/integration/api-flow.spec.ts:175` |
 | "lets a key see one library, or every library of a provider, and nothing else" | A8, RN-002 | `tests/integration/api-flow.spec.ts:185` |
 | "rejects a body with fields the contract does not have" | A3 | `tests/integration/api-flow.spec.ts:204` |
-| "refuses a library whose password is wrong" | A5 | `tests/providers/bunny.spec.ts:33` |
-| "opens its library and refuses a wrong key" | A5 | `tests/providers/bunny.spec.ts:48` |
-| "encrypts so that the value is not readable and decrypts it back" | step 6, RN-003 | `tests/unit/shared.spec.ts:32` |
-| "reads references from the secret directory and nothing outside it" | step 5 | `tests/unit/shared.spec.ts:50` |
+| "refuses a library whose password is wrong" | A5 | `tests/providers/bunny.spec.ts:64` |
+| "opens its library and refuses a wrong key" | A5 | `tests/providers/bunny.spec.ts:79` |
+| "encrypts so that the value is not readable and decrypts it back" | step 6, RN-003 | `tests/unit/shared.spec.ts:35` |
+| "reads references from the secret directory and nothing outside it" | step 5 | `tests/unit/shared.spec.ts:53` |

@@ -383,7 +383,8 @@ components:
       summary: Order - issue a read grant of a file for the requester.
       description: >-
         `rendition` is `original`, the key of a rendition, or `audio`: the lightest rendition
-        with audio, audio-only renditions first and then the smallest size. The grant expires
+        with audio that can be read now, audio-only renditions first and then the smallest size;
+        `grant.rendition` of the answer gives its key. The grant expires
         after `expires_in_seconds`, capped at `READ_GRANT_MAX_SECONDS`, which is also the
         default, and may be redeemed `max_uses` times, without limit when it is not given.
       tags: [{$ref: '#/components/tags/command'}]

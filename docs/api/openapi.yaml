@@ -2034,7 +2034,8 @@ paths:
         offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the
         lightest rendition with audio from what every provider tells (audio-only first, then
         the renditions derived from the original by size or picture height, the original
-        last); the answer gives the key of the rendition read.
+        last), passing over those the provider lists but cannot serve now; the answer gives
+        the key of the rendition read.
       security: [{bearer: ['grants:create']}]
       requestBody:
         required: true
@@ -3633,7 +3634,7 @@ components:
     GrantCreate:
       type: object
       properties:
-        rendition: { type: string, minLength: 1, maxLength: 120, description: "Key of the rendition to read (`original`, `play_<resolution>` on Bunny Stream), or the keyword `audio` for the lightest rendition with audio (`422` `no_audio` when none has); the original when left out." }
+        rendition: { type: string, minLength: 1, maxLength: 120, description: "Key of the rendition to read (`original`, `play_<resolution>` on Bunny Stream), or the keyword `audio` for the lightest rendition with audio that can be read now (`422` `no_audio` when none has); the original when left out." }
         expires_in_seconds: { type: integer, description: At most `READ_GRANT_MAX_SECONDS`., minimum: 60 }
         max_uses: { type: [integer, 'null'], description: Null for no limit. }
     Grant:

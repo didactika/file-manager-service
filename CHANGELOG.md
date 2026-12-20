@@ -72,6 +72,12 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Fixed
 
+- A grant for `audio`, through the API or `issue_read_grant`, reads the lightest rendition with
+  audio that the provider serves now. A provider can list a rendition it does not serve (Bunny
+  Stream answering `404` or `502` for the `play_240p` of a video whose encoding was left
+  broken), and the grant led to it although heavier ones worked. Each candidate is now read by one
+  byte, the lightest first, for at most five seconds, with every provider module; a file with a
+  single candidate is not read, and when none answers the lightest is given as before.
 - A synchronisation of a library that did not change no longer writes every file again. The
   renditions and the data of the provider were compared as JSON text with what the database
   returned, whose `jsonb` keeps the keys of an object in another order, so every file looked

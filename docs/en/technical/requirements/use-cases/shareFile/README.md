@@ -71,6 +71,7 @@ Another system, such as a player or a processing service, needs to read a file. 
 | RN-008 | A grant works only while it is not revoked, not expired and has uses left; only the SHA-256 of its token is kept. |
 | RN-009 | A grant lasts at most `READ_GRANT_MAX_SECONDS`. |
 | RN-010 | A grant is issued only for an available file and a rendition the provider has. |
+| RN-023 | For `audio`, the lightest rendition with audio that the provider serves now is read; one that fails is passed over. |
 
 ## Specification
 

@@ -36,6 +36,9 @@ export class FakeBunny {
     /** A status every pull zone answers instead of the content, when set. */
     public pullZoneStatus: number | null = null;
 
+    /** Files of the videos the pull zone does not serve though the API lists them, such as `play_240p.mp4`, with the status it answers. */
+    public readonly brokenFiles = new Map<string, number>();
+
     /** A status the API answers when a single video is read, when set. */
     public videoReadStatus: number | null = null;
 
@@ -84,6 +87,7 @@ export class FakeBunny {
         this.storage.clear();
         this.hiddenFromListing.clear();
         this.requests.length = 0;
+        this.brokenFiles.clear();
         this.blocksDirectAccess = false;
         this.pullZoneStatus = null;
         this.videoReadStatus = null;
@@ -272,6 +276,10 @@ export class FakeBunny {
     private pullZone(request: IncomingMessage, response: ServerResponse, url: URL, path: string, lookup: (path: string) => Buffer | null): void {
         if (this.blocksDirectAccess && !request.headers.referer) return FakeBunny.send(response, 403, {});
         if (this.pullZoneStatus !== null) return FakeBunny.send(response, this.pullZoneStatus, {});
+
+        const broken = this.brokenFiles.get(path.split("/").at(-1) ?? "");
+
+        if (broken !== undefined) return FakeBunny.send(response, broken, {});
 
         const token = url.searchParams.get("token");
         const expires = url.searchParams.get("expires");

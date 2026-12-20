@@ -306,7 +306,7 @@ Body `{ "items": [...] }`, 1 to 64 items, each the body of a `PUT` plus `kind`, 
 | `expires_in_seconds` | `READ_GRANT_MAX_SECONDS` | At least 60; cut to `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | `null` | 1 to 1,000,000, or `null` for no limit |
 
-`201` with `uuid`, `file_uuid`, `rendition`, `status`, `url` (shown only here), `expires_at` (by the database clock), `max_uses`, `uses`, `revoked_at`, `created_at`. Errors: `409 file_not_available`, `404` for a rendition the file does not have, `422 no_audio` when `audio` is asked for and no rendition has audio. A rendition is named by its key, such as `play_720p`, or by the keyword `audio`, the lightest rendition with audio; the answer gives the key of the rendition read.
+`201` with `uuid`, `file_uuid`, `rendition`, `status`, `url` (shown only here), `expires_at` (by the database clock), `max_uses`, `uses`, `revoked_at`, `created_at`. Errors: `409 file_not_available`, `404` for a rendition the file does not have, `422 no_audio` when `audio` is asked for and no rendition has audio. A rendition is named by its key, such as `play_720p`, or by the keyword `audio`, the lightest rendition with audio that can be read now; the answer gives the key of the rendition read.
 
 ### `GET /v1/grants/{uuid}`
 

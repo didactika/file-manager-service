@@ -74,6 +74,7 @@ The vertical position of an entity expresses its importance to the project objec
 | RN-020 | A `source_url` must be HTTPS to a public host, or to one of `SOURCE_URL_ALLOWED_HOSTS`. | File | `AddressGuard.check` |
 | RN-021 | Operational records are deleted when their retention passes: finished and failed jobs, provider calls, audit lines, messages, metrics, deletion marks, tasks, grants and expired uploads. | Job, AuditEntry, DeletionMark, Task, ReadGrant, Upload | `RetentionRunner` |
 | RN-022 | The address of a grant answered through the bus travels sealed for its requester when the service has the requester's key; otherwise it travels in clear. | ReadGrant, Event | `FieldSealer.seal` |
+| RN-023 | For `audio`, a grant reads the lightest rendition with audio that the provider serves now: each candidate is read by one byte, the lightest first, and one that fails is passed over. With a single candidate nothing is read; when none can be read the lightest is given. | ReadGrant, Rendition | `RenditionPicker.lightestWithAudio`, `RenditionChoice.withAudio` |
 
 ## Lifecycles
 

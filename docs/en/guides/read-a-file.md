@@ -111,7 +111,7 @@ The answer is `204`, and the address stops working at once. A signed address of 
 
 ## Read through the bus
 
-A service that works through the bus can ask for a grant with the order `issue_read_grant` and receive it in `read_grant_issued`, with the address sealed for it. There, `rendition` may also be `audio`, which picks the lightest rendition with audio. [Events and orders](page:guides/events-and-orders) shows the messages.
+A service that works through the bus can ask for a grant with the order `issue_read_grant` and receive it in `read_grant_issued`, with the address sealed for it. There, `rendition` may also be `audio`, which picks the lightest rendition with audio that can be read now. [Events and orders](page:guides/events-and-orders) shows the messages.
 
 ## When the grant answers an error
 

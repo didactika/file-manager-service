@@ -1,9 +1,12 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
+import { ProcessType } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaService } from "../../src/database/prisma.service";
+import { ProcessQueueService } from "../../src/modules/queue/process-queue.service";
 import { FAKE_BUNNY, FakeBunny } from "../support/fake-bunny";
 import { drainQueue } from "../support/queue-drain";
-import { createTestApplication, resetDatabase, writeKeys, writeSecret } from "../support/test-application";
+import { createTestApplication, outboxEvents, resetDatabase, writeKeys, writeSecret } from "../support/test-application";
 import type { TestKey } from "../support/types/test-application.types";
 
 describe("the read grants", () => {
@@ -39,9 +42,10 @@ describe("the read grants", () => {
      * Registers the Bunny Stream library of the simulator with one encoded video, and adopts it.
      *
      * @param tokenKey - Whether the library has the credential that signs the addresses of its pull zone.
+     * @param resolutions - The resolutions the video is listed in.
      * @returns The `uuid` of the file.
      */
-    const videoFile = async (tokenKey: boolean): Promise<string> => {
+    const videoFile = async (tokenKey: boolean, resolutions = "360p"): Promise<string> => {
         writeSecret("bunny-stream-key", FAKE_BUNNY.streamApiKey);
         writeSecret("bunny-token-key", FAKE_BUNNY.tokenKey);
 
@@ -52,7 +56,7 @@ describe("the read grants", () => {
 
         const guid = "0f0e0d0c-0b0a-4908-8706-000000000001";
 
-        fake.videos.set(guid, { guid, title: "Lesson 01", status: 4, length: 60, storageSize: 9, availableResolutions: "360p", hasMP4Fallback: true, captions: new Map(), content: Buffer.from("the video") });
+        fake.videos.set(guid, { guid, title: "Lesson 01", status: 4, length: 60, storageSize: 9, availableResolutions: resolutions, hasMP4Fallback: true, captions: new Map(), content: Buffer.from("the video") });
         await request("POST", `/v1/libraries/bunny-stream/${FAKE_BUNNY.libraryId}/sync`);
         await drainQueue(app);
 
@@ -89,6 +93,40 @@ describe("the read grants", () => {
         expect(redirected.status).toBe(302);
         expect(location.searchParams.get("token")).toMatch(/^[A-Za-z0-9_-]{20,}$/);
         expect(Number(location.searchParams.get("expires")) * 1000).toBeLessThanOrEqual(Date.parse(short.expires_at) + 1000);
+    });
+
+    it("gives for audio the lightest rendition the pull zone serves, through the API and through the order, signed or not", async () => {
+        for (const tokenKey of [false, true]) {
+            await resetDatabase(app);
+            fake.reset();
+
+            const uuid = await videoFile(tokenKey, "240p,360p,720p");
+            const asked = async (): Promise<unknown> => (await request("POST", `/v1/files/${uuid}/grants`, { rendition: "audio" })).body!.rendition;
+
+            expect(await asked()).toBe("play_240p");
+
+            fake.brokenFiles.set("play_240p.mp4", 502);
+            expect(await asked()).toBe("play_360p");
+
+            fake.brokenFiles.set("play_360p.mp4", 404);
+            await app.get(ProcessQueueService).enqueue(ProcessType.ISSUE_READ_GRANT, { orderUuid: randomUUID(), request: { uuid: randomUUID(), reference: "example-100001" }, requester: "example-requester", signer: null, fileUuid: uuid, rendition: "audio", expiresInSeconds: null, maxUses: null });
+            await drainQueue(app, [ProcessType.ISSUE_READ_GRANT]);
+
+            const [issued] = (await outboxEvents(app)).filter((event) => event.name === "read_grant_issued");
+
+            expect(issued!.payload).toMatchObject({ grant: { rendition: "play_720p" } });
+        }
+    });
+
+    it("gives the lightest rendition when none is served, so that the reader sees the failure, and the one asked for by its key as it is", async () => {
+        const uuid = await videoFile(false, "240p,360p");
+
+        fake.pullZoneStatus = 503;
+        expect((await request("POST", `/v1/files/${uuid}/grants`, { rendition: "audio" })).body).toMatchObject({ rendition: "play_240p" });
+
+        fake.pullZoneStatus = null;
+        fake.brokenFiles.set("play_240p.mp4", 404);
+        expect((await request("POST", `/v1/files/${uuid}/grants`, { rendition: "play_240p" })).body).toMatchObject({ rendition: "play_240p" });
     });
 
     it("passes a range on to the pull zone of a library that cannot sign, and a range outside the video as 416 without using the grant", async () => {

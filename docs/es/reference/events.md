@@ -317,7 +317,7 @@ Emitir un permiso de lectura del archivo para el solicitante.
 
 | Campo | Obligatorio | Significado |
 |---|---|---|
-| `rendition` | Sí | `original`, la clave de una variante, o `audio`: la variante más ligera con audio. De 1 a 120 caracteres |
+| `rendition` | Sí | `original`, la clave de una variante, o `audio`: la variante más ligera con audio que se pueda leer en ese momento. De 1 a 120 caracteres |
 | `expires_in_seconds` | No | Al menos 60; como máximo, y por defecto, `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | No | De 1 a 1,000,000, o `null` para no poner límite |
 

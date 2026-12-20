@@ -317,7 +317,7 @@ Issue a read grant of the file for the requester.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio. 1 to 120 characters |
+| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio that can be read now. 1 to 120 characters |
 | `expires_in_seconds` | No | At least 60; capped at, and by default, `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | No | 1 to 1,000,000, or `null` for no limit |
 

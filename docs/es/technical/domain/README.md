@@ -74,6 +74,7 @@ La posición vertical de una entidad expresa su importancia para el objetivo del
 | RN-020 | Una `source_url` tiene que ser HTTPS hacia un host público, o hacia uno de `SOURCE_URL_ALLOWED_HOSTS`. | File | `AddressGuard.check` |
 | RN-021 | Los registros de operación se borran cuando pasa su retención: trabajos terminados y fallidos, llamadas a proveedores, líneas de auditoría, mensajes, métricas, marcas de borrado, tareas, permisos y subidas caducadas. | Job, AuditEntry, DeletionMark, Task, ReadGrant, Upload | `RetentionRunner` |
 | RN-022 | La dirección de un permiso respondido por el bus viaja sellada para quien lo pidió cuando el servicio tiene su clave; si no, viaja en claro. | ReadGrant, Event | `FieldSealer.seal` |
+| RN-023 | Para `audio`, un permiso lee la versión con audio más ligera que el proveedor sirve en ese momento: se lee un byte de cada candidata, empezando por la más ligera, y la que falla se pasa por alto. Con una sola candidata no se lee nada; si no se puede leer ninguna, se da la más ligera. | ReadGrant, Rendition | `RenditionPicker.lightestWithAudio`, `RenditionChoice.withAudio` |
 
 ## Ciclos de vida
 

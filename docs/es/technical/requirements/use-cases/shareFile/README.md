@@ -71,6 +71,7 @@ Otro sistema, como un reproductor o un servicio que procesa contenidos, necesita
 | RN-008 | Un permiso solo funciona mientras no está revocado, no ha caducado y le quedan usos; solo se guarda el SHA-256 de su token. |
 | RN-009 | Un permiso dura como mucho `READ_GRANT_MAX_SECONDS`. |
 | RN-010 | Un permiso solo se emite para un archivo disponible y una versión que el proveedor tiene. |
+| RN-023 | Para `audio`, se lee la versión con audio más ligera que el proveedor sirve en ese momento; la que falla se pasa por alto. |
 
 ## Especificación
 

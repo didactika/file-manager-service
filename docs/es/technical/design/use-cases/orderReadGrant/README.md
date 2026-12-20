@@ -22,7 +22,8 @@ Análisis: [README](../../../analysis/use-cases/orderReadGrant/README.md)
 | `OrderSubscriberService.handlers`, `queueGrant` | suscriptor | `src/modules/orders/order-subscriber.service.ts` |
 | `MessageGuard` | seguridad de mensajes | `src/modules/events/security/message-guard.ts` |
 | `IssueReadGrantRunner` | ejecutor de trabajos | `src/modules/grants/issue-read-grant.runner.ts` |
-| `RenditionChoice.lightestWithAudio` | regla | `src/modules/grants/rendition-choice.ts` |
+| `RenditionPicker.lightestWithAudio` | servicio | `src/modules/grants/rendition-picker.ts` |
+| `RenditionChoice.withAudio` | regla | `src/modules/grants/rendition-choice.ts` |
 | `GrantsService.issue` | servicio | `src/modules/grants/grants.service.ts` |
 | `OrderAnswers.uuidOf`, `answered`, `answer` | servicio | `src/modules/orders/order-answers.ts` |
 | `OrderIdentity.of` | identidad | `src/modules/orders/order-identity.ts` |

@@ -15,20 +15,21 @@ describe("the orders", () => {
         const video = (key: string, sizeBytes: number | null, hasAudio = true) => ({ key, kind: "video" as const, hasAudio, hasVideo: true, sizeBytes });
         const audio = (key: string, sizeBytes: number | null) => ({ key, kind: "audio" as const, hasAudio: true, hasVideo: false, sizeBytes });
 
-        expect(RenditionChoice.lightestWithAudio([video("1080p", 900), video("360p", 100), audio("audio-hq", 5000)])?.key).toBe("audio-hq");
-        expect(RenditionChoice.lightestWithAudio([video("1080p", 900), video("360p", 100), video("240p", 50, false)])?.key).toBe("360p");
-        expect(RenditionChoice.lightestWithAudio([video("unknown", null), video("720p", 400)])?.key).toBe("720p");
-        expect(RenditionChoice.lightestWithAudio([video("240p", 50, false)])).toBeUndefined();
+        expect(RenditionChoice.withAudio([video("1080p", 900), video("360p", 100), audio("audio-hq", 5000)])[0]?.key).toBe("audio-hq");
+        expect(RenditionChoice.withAudio([video("1080p", 900), video("360p", 100), video("240p", 50, false)])[0]?.key).toBe("360p");
+        expect(RenditionChoice.withAudio([video("unknown", null), video("720p", 400)])[0]?.key).toBe("720p");
+        expect(RenditionChoice.withAudio([video("240p", 50, false)])).toEqual([]);
     });
 
     it("prefers a rendition derived from the original, even of unknown size, by the height of its picture, never by its name", () => {
         const original = { key: "original", kind: "original" as const, hasAudio: true, hasVideo: true, sizeBytes: 944_211_230 };
         const derived = (key: string, height: number | null) => ({ key, kind: "video" as const, hasAudio: true, hasVideo: true, sizeBytes: null, height });
 
-        expect(RenditionChoice.lightestWithAudio([original, derived("hd", 720), derived("small", 240), derived("medium", 360), derived("full", 1080)])?.key).toBe("small");
-        expect(RenditionChoice.lightestWithAudio([original, derived("unnamed", null), derived("medium", 360)])?.key).toBe("medium");
-        expect(RenditionChoice.lightestWithAudio([original, derived("unnamed", null)])?.key).toBe("unnamed");
-        expect(RenditionChoice.lightestWithAudio([original])?.key).toBe("original");
+        expect(RenditionChoice.withAudio([original, derived("hd", 720), derived("small", 240), derived("medium", 360), derived("full", 1080)])[0]?.key).toBe("small");
+        expect(RenditionChoice.withAudio([original, derived("unnamed", null), derived("medium", 360)])[0]?.key).toBe("medium");
+        expect(RenditionChoice.withAudio([original, derived("unnamed", null)])[0]?.key).toBe("unnamed");
+        expect(RenditionChoice.withAudio([original])[0]?.key).toBe("original");
+        expect(RenditionChoice.withAudio([original, derived("hd", 720), derived("small", 240), derived("medium", 360)]).map((one) => one.key)).toEqual(["small", "medium", "hd", "original"]);
     });
 
     it("turns replace into write conditions or a refusal", () => {

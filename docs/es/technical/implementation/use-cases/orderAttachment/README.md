@@ -24,7 +24,7 @@ Diseño: [README](../../../design/use-cases/orderAttachment/README.md)
 | `StoreAttachmentRunner.run` | ejecutor de trabajos | `src/modules/attachments/store-attachment.runner.ts:43` | sí |
 | `AttachmentReplacePolicy.decide` | regla | `src/modules/attachments/attachment-replace-policy.ts:30` | sí |
 | `AttachmentsService.storeForOrder` | servicio | `src/modules/attachments/attachments.service.ts:196` | sí |
-| `OrderAnswers.answer` | servicio | `src/modules/orders/order-answers.ts:105` | sí |
+| `OrderAnswers.answer` | servicio | `src/modules/orders/order-answers.ts:110` | sí |
 
 ## Pruebas
 

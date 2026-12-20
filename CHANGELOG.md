@@ -189,6 +189,9 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ### Fixed
 
+- The answers to `revoke_read_grant` are no longer kept and retried for ever when the requester
+  has no queue for them: nobody waits for them, so they count as published and raise no
+  `order_answer_undeliverable`. Rows written before keep their mark and have to be settled by hand.
 - Read grants never redirect to an address without a signature and an expiry: Bunny libraries
   without `token_key` are streamed, and `signed_urls` depends on the credentials of each library.
   The use is counted once the answer is ready; streams are cut on disconnect, revocation and expiry.

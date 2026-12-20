@@ -132,7 +132,7 @@ export type FileManagerEvent =
 /**
  * A fact to write to the outbox, with the `uuid` of its message when it must
  * be the same however often it is written: the answer to an order, so that
- * the order is answered once. An answer is marked as one: a requester waits
- * for it, so it is never settled as published while no queue takes it.
+ * the order is answered once. An answer a requester waits for is marked as one,
+ * so it is never settled as published while no queue takes it.
  */
 export type OutboxEntry = FileManagerEvent & { uuid?: string; answer?: boolean };

@@ -17,11 +17,16 @@ import type { OrderOriginDetails } from "../../types/queue/process-details.types
  * outbox itself refuses a second answer. Every answer is also kept in
  * `operations.order_answer`, in the same transaction: a job that runs again
  * after its answer was saved finds it there and stops, even when the message
- * has long left the outbox. Answers are marked as such in the outbox, so that
- * the publisher keeps one nobody takes instead of settling it.
+ * has long left the outbox. Answers a requester waits for are marked as such in
+ * the outbox, so that the publisher keeps one nobody takes instead of settling
+ * it. Nobody waits for the answers to a revocation: the grants are revoked
+ * already, so one nobody takes is settled like any other fact.
  */
 @Injectable()
 export class OrderAnswers {
+    /** The answers no requester waits for. */
+    private static readonly UNAWAITED: ReadonlySet<FileManagerEvent["name"]> = new Set<FileManagerEvent["name"]>(["read_grant_revoked", "read_grant_revocation_refused"]);
+
     /** The UUID namespace the answers of this service are derived in. */
     private static readonly NAMESPACE = "6f1d2c4e-8b3a-4c57-9e21-0a7d5b9c3e18";
 
@@ -104,7 +109,7 @@ export class OrderAnswers {
      */
     public async answer(orderUuid: string, event: FileManagerEvent): Promise<void> {
         await runTransaction(async () => {
-            await this.outbox.record([{ ...StorableText.cleaned(event), uuid: OrderAnswers.uuidOf(orderUuid, "answer"), answer: true }]);
+            await this.outbox.record([{ ...StorableText.cleaned(event), uuid: OrderAnswers.uuidOf(orderUuid, "answer"), answer: !OrderAnswers.UNAWAITED.has(event.name) }]);
             await OrderAnswers.remember(orderUuid, event.name);
         });
     }

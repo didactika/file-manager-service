@@ -297,7 +297,7 @@ El `subscriber` lee de `ORDER_QUEUE` (`file-manager.orders` por defecto), vincul
 
 Una orden actúa en nombre de `order:<requester>`, o de la clave que la firmó cuando se comprueban las firmas, solo con los ámbitos que necesita (`files:read`, más `grants:create` en `issue_read_grant` y `revoke_read_grant`, o `attachments:write` en `store_attachment`), sobre las bibliotecas que `ORDER_REQUESTER_LIBRARIES` da a su solicitante; sin esa variable, sobre todas las bibliotecas. Se escribe en el registro de auditoría como una llamada a la API. Un `subscriber` desplegado no arranca con `EVENT_SIGNATURE_CHECK=off` salvo con `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
 
-La respuesta se conserva en el outbox, marcada como respuesta, hasta que una cola del solicitante la recoge: nunca se da por publicada como un hecho que nadie escucha. Tras `OUTBOX_ANSWER_ALERT_ATTEMPTS` devoluciones del broker, `notification_generated` (`order_answer_undeliverable`) lo indica.
+La respuesta se conserva en el outbox, marcada como respuesta, hasta que una cola del solicitante la recoge: nunca se da por publicada como un hecho que nadie escucha. Las respuestas a `revoke_read_grant` son la excepción: los permisos ya están revocados y nadie las espera, así que una que ninguna cola recoge cuenta como publicada y no genera ningún aviso. Tras `OUTBOX_ANSWER_ALERT_ATTEMPTS` devoluciones del broker, `notification_generated` (`order_answer_undeliverable`) lo indica.
 
 ## Orden y repetición
 

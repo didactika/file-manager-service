@@ -465,6 +465,8 @@ Cada respuesta lleva `request` (`uuid` y `reference`, `null` cuando la orden no 
 | `grants[].revoked_at` | Cuándo se revocó por primera vez, según el reloj de la base de datos |
 | `not_found` | Los permisos nombrados que no se revocaron: no son del solicitante, o ya no existen |
 
+Enlazar una cola a esta respuesta, o a `file-manager.read_grant_revocation_refused`, es opcional: una que ninguna cola recoge cuenta como publicada.
+
 ```json
 {
   "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",

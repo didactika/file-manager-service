@@ -297,7 +297,7 @@ The subscriber reads from `ORDER_QUEUE` (`file-manager.orders` by default), boun
 
 An order acts in the name of `order:<requester>`, or of the key that signed it when signatures are checked, with only the scopes it needs (`files:read`, plus `grants:create` for `issue_read_grant` and `revoke_read_grant`, or `attachments:write` for `store_attachment`), on the libraries `ORDER_REQUESTER_LIBRARIES` gives its requester; without that variable, on every library. It is written to the audit log like a call to the API. A deployed subscriber does not start with `EVENT_SIGNATURE_CHECK=off` unless `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true`.
 
-The answer is kept in the outbox, marked as an answer, until a queue of the requester takes it: it is never settled as a fact nobody listens to. After `OUTBOX_ANSWER_ALERT_ATTEMPTS` returns of the broker, `notification_generated` (`order_answer_undeliverable`) says so.
+The answer is kept in the outbox, marked as an answer, until a queue of the requester takes it: it is never settled as a fact nobody listens to. The answers to `revoke_read_grant` are the exception: the grants are revoked already and nobody waits for them, so one that no queue takes counts as published and raises no notice. After `OUTBOX_ANSWER_ALERT_ATTEMPTS` returns of the broker, `notification_generated` (`order_answer_undeliverable`) says so.
 
 ## Ordering and repetition
 

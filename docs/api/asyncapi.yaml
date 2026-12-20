@@ -473,7 +473,8 @@ components:
       description: >-
         `grants` lists every grant revoked by this order or before it, with the instant of its
         first revocation, which a second order does not move. `not_found` lists the grants named
-        that the requester was not issued, or that no longer exist.
+        that the requester was not issued, or that no longer exist. Nobody has to listen: an
+        answer to a revocation that no queue takes counts as published.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:

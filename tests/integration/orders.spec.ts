@@ -597,6 +597,11 @@ describe("the orders", () => {
         expect(await answerTo("read_grant_revoked", again)).toMatchObject({ grants: [{ uuid: mine, revoked_at: instant }], not_found: [] });
         expect(await statusOf(mineSigned)).toBe("revoked");
         expect(await answers("read_grant_revoked")).toHaveLength(3);
+
+        const marked = await prisma.resilientMqOutboxEvent.findMany({ where: { propertiesJson: { path: ["headers", "x-file-manager-answer"], equals: "true" } }, select: { type: true } });
+
+        expect(marked.length).toBeGreaterThan(0);
+        expect(marked.filter((row) => row.type?.endsWith(".read_grant_revoked"))).toEqual([]);
     });
 
     it("refuses a revoke_read_grant that names nothing it may revoke with grant_not_found, and one that does not follow its schema with invalid_order", async () => {

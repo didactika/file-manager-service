@@ -47,7 +47,7 @@ sourceOfTruth: code
 | Publicador | clase | `src/modules/events/event-publisher.service.ts:15` | sí |
 | Firmas, comprobaciones y campos sellados de los mensajes | clases | `src/modules/events/security/` | sí |
 | Entrada de órdenes | clase | `src/modules/orders/order-subscriber.service.ts:44` | sí |
-| Respuestas a las órdenes | clase | `src/modules/orders/order-answers.ts:22` | sí |
+| Respuestas a las órdenes | clase | `src/modules/orders/order-answers.ts:24` | sí |
 | Cola de trabajos: encolar y tomar | métodos | `src/modules/queue/process-queue.service.ts:116`, `src/modules/queue/process-queue.service.ts:211` | sí |
 | Resultados, reintentos y concesiones de los trabajos | clase | `src/modules/queue/base.worker.ts:26` | sí |
 | Claves de duplicado por tipo de trabajo | clase | `src/modules/queue/process-identity.registry.ts:16` | sí |

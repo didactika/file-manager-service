@@ -465,6 +465,8 @@ Every answer carries `request` (`uuid` and `reference`, `null` when the order ha
 | `grants[].revoked_at` | When it was first revoked, by the clock of the database |
 | `not_found` | The grants named that were not revoked: not the requester's, or no longer there |
 
+Binding a queue to this answer, or to `file-manager.read_grant_revocation_refused`, is optional: one that no queue takes counts as published.
+
 ```json
 {
   "uuid": "3b8d4e0f-6a5c-4d7e-9f0a-2c3d4e5f6071",

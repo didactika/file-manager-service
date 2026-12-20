@@ -113,7 +113,7 @@ Las respuestas a las órdenes llevan `failure` con `reason_code`, `message` (par
 | `reason_code` | Reintentable | Significado | Qué hacer |
 |---|---|---|---|
 | `file_not_found` | No | No existe ese archivo | Compruebe el `uuid` |
-| `file_not_available` | No | El archivo falló o caducó; su contenido no estará disponible. Una orden para un archivo cuyo contenido no ha llegado, o que su proveedor prepara, no se rechaza: espera | Vuelva a subir el contenido como un archivo nuevo |
+| `file_not_available` | No | El archivo falló o caducó; su contenido no estará disponible. Una orden para un archivo cuyo contenido no ha llegado, o que su proveedor prepara, no se rechaza: espera | Vuelva a subir el contenido como un archivo nuevo, o pida al proveedor que lo prepare de nuevo y espere a `file_available` |
 | `invalid_order` | No | La orden no sigue su esquema; `message` nombra los primeros problemas | Corrija la orden |
 | `no_audio` | No | `rendition: audio` y ninguna variante del archivo tiene audio | Pida `original` |
 | `rendition_not_found` | No | El archivo no tiene ninguna variante con esa clave | Pida `original`, o `audio` |

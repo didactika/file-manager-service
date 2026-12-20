@@ -68,14 +68,14 @@ Tres lugares responden a la mayoría de las preguntas:
 | `422 upload_too_large` al crear | `size_bytes` supera 5 GiB en S3, 5000 MiB en Azure, o `PROXY_UPLOAD_MAX_BYTES` | Divida el contenido, o use otro módulo |
 | `422 source_host_not_allowed`, `source_url_not_https`, `source_url_unresolvable` | `source_url` no supera las comprobaciones | Use una dirección HTTPS pública, incluida en `SOURCE_URL_ALLOWED_HOSTS` cuando esa lista está fijada |
 | El archivo se queda en `pending_upload` tras una subida directa | El `worker` no está en marcha, o el contenido no llegó | Compruebe el `worker` y la cola; `POST /v1/files/{uuid}/refresh` |
-| Un archivo de Bunny Stream se queda mucho tiempo en `processing` | Bunny todavía está codificando | Espere; un vídeo del que Bunny desiste pasa a `failed` con `file_failed` |
+| Un archivo de Bunny Stream se queda mucho tiempo en `processing` | Bunny todavía está codificando | Espere; un vídeo del que Bunny desiste pasa a `failed` con `file_failed`, y a `available` cuando se codifica de nuevo en Bunny |
 | Un archivo pasa a `expired` | Su contenido no llegó dentro de `UPLOAD_VERIFICATION_MAX_HOURS` | Vuelva a crearlo y súbalo a tiempo |
 
 ## Lecturas
 
 | Síntoma | Causa | Qué hacer |
 |---|---|---|
-| `409 file_not_available` al crear un permiso | El archivo no está `available` | Espere a `file_available`; uno `failed` o `expired` nunca lo estará |
+| `409 file_not_available` al crear un permiso | El archivo no está `available` | Espere a `file_available`; uno `failed` con `provider_processing_failed` lo estará cuando su proveedor lo prepare de nuevo; uno con `upload_rejected`, o `expired`, nunca |
 | `410 grant_gone` | El permiso se revocó, caducó, agotó sus usos o su archivo ya no está; `reason` indica cuál | Pida un permiso nuevo |
 | `503 provider_unavailable` al leer un permiso | El proveedor falló un momento, o se atascó | Vuelva a intentarlo tras `Retry-After` |
 | El `subscriber` no arranca: `EVENT_SIGNATURE_CHECK is off in a deployed environment` | Un despliegue de producción con la comprobación de firmas desactivada | Fije `EVENT_SIGNATURE_CHECK` y `EVENT_TRUSTED_KEYS_FILE`, o `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` |

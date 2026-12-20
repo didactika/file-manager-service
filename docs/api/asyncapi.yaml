@@ -312,7 +312,9 @@ operations:
     channel: { $ref: '#/channels/fileFailed' }
     summary: Published once when the provider refused the content of a file or gave up preparing it.
     description: >-
-      The file is `failed` for good: nothing tries it again. `failure.reason_code` is
+      The service does not try again. A file with `provider_processing_failed` publishes
+      `file_available` later if its provider prepares it after all, such as a video encoded
+      again; one with `upload_rejected` never does. `failure.reason_code` is
       `provider_processing_failed` or `upload_rejected`.
     messages: [{$ref: '#/channels/fileFailed/messages/FileFailed'}]
   sendFileExpired:
@@ -1091,7 +1093,7 @@ components:
     FileFailed:
       name: file_failed
       title: File failed
-      summary: The provider refused the content of the file or gave up preparing it; the file will not become available.
+      summary: The provider refused the content of the file or gave up preparing it; its content cannot be read.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:

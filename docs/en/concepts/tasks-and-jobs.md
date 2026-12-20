@@ -119,7 +119,7 @@ A call that still fails becomes, in the API, `503 provider_unavailable` with `Re
 | The provider is down for long | API calls that need it answer `503 provider_unavailable`; reads of the service's own records go on. Jobs spend their attempts and end `FAILED` with `notification_generated` |
 | The provider refuses the credentials | Each call answers `502 provider_error`; the log of provider calls shows the status. Set the credentials again |
 | The provider lost a file that was available | The next refresh, notice or synchronisation removes it and publishes `file_deleted` |
-| Bunny Stream fails to encode a video | The file becomes `failed` (`provider_processing_failed`) and `file_failed` is published; nothing tries it again |
+| Bunny Stream fails to encode a video | The file becomes `failed` (`provider_processing_failed`) and `file_failed` is published. Encode it again at Bunny: the next notice, refresh or synchronisation makes it `available` |
 | A transfer of content stalls | It is aborted after `PROVIDER_IDLE_TIMEOUT_MS` without a byte, whatever the module; an upload through the service can be sent again |
 | The provider fails while a file is deleted | The file is deleted here all the same; a `PROVIDER_OBJECT_DELETION` job removes its content later, and raises `notification_generated` if the provider never does |
 | A process stops between the reservation at the provider and the finished file | A `PROVIDER_ORPHAN_CLEANUP` job removes what the provider reserved ten minutes later; the check of the upload removes the unfinished record |

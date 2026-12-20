@@ -29,7 +29,7 @@ Design: [README](../../../design/use-cases/manageFiles/README.md)
 | `FoldersService` | service | `src/modules/folders/folders.service.ts:15` | yes |
 | `TasksService` | service | `src/modules/tasks/tasks.service.ts:21` | yes |
 | `BatchRunner.run` | job runner | `src/modules/worker/runners/batch.runner.ts:38` | yes |
-| `FileStateService.forget` | service | `src/modules/files/file-state.service.ts:219` | yes |
+| `FileStateService.forget` | service | `src/modules/files/file-state.service.ts:228` | yes |
 
 ## Tests
 

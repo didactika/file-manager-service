@@ -113,7 +113,7 @@ Answers to orders carry `failure` with `reason_code`, `message` (for people, nev
 | `reason_code` | Retryable | Meaning | What to do |
 |---|---|---|---|
 | `file_not_found` | No | No such file | Check the `uuid` |
-| `file_not_available` | No | The file failed or expired; its content will not be available. An order for a file whose content has not arrived, or that its provider prepares, is not refused: it waits | Upload the content again as a new file |
+| `file_not_available` | No | The file failed or expired; its content will not be available. An order for a file whose content has not arrived, or that its provider prepares, is not refused: it waits | Upload the content again as a new file, or have the provider prepare it again and wait for `file_available` |
 | `no_audio` | No | `rendition: audio` and no rendition of the file has audio | Ask for `original` |
 | `rendition_not_found` | No | The file has no rendition with that key | Ask for `original`, or `audio` |
 | `invalid_order` | No | The order does not follow its schema; `message` names the first problems | Fix the order |

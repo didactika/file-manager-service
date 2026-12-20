@@ -54,7 +54,7 @@ An address to copy from must be HTTPS, carry no user or password, resolve to pub
 | The check of the `worker` | Every file: an `UPLOAD_VERIFICATION` job, every `UPLOAD_VERIFICATION_INTERVAL_MS` (5 seconds) for the first two minutes, then every 15 seconds until a quarter of an hour, every minute until an hour and every five minutes after that, for up to `UPLOAD_VERIFICATION_MAX_HOURS` |
 | `POST /v1/files/{uuid}/refresh` | Any file, when asked: one call to the provider |
 
-Whichever path it is, the service reads the state from the provider and applies it. When the content arrived and the provider still prepares it (Bunny Stream encoding), the file becomes `processing`. When it is complete, the file becomes `available` and `file_available` is published, with the renditions read before anything is written: if the provider cannot tell them, nothing changes and the check tries again, so no file is ever announced without them. When the provider gave up on the content, the file becomes `failed` for good and `file_failed` is published. When the provider says the size or the duration changed, they are saved; `file_updated` is published only for a file that was already available. Each move of status is written only if the file still is where it was read, so two workers that read the same provider apart publish one fact.
+Whichever path it is, the service reads the state from the provider and applies it. When the content arrived and the provider still prepares it (Bunny Stream encoding), the file becomes `processing`. When it is complete, the file becomes `available` and `file_available` is published, with the renditions read before anything is written: if the provider cannot tell them, nothing changes and the check tries again, so no file is ever announced without them. When the provider gave up on the content, the file becomes `failed` and `file_failed` is published; if the provider is told to prepare it again and manages to, such as a video encoded again at Bunny Stream, the next reading of its state (a notice, a refresh or a synchronisation) makes it `available` and publishes `file_available`. When the provider says the size or the duration changed, they are saved; `file_updated` is published only for a file that was already available. Each move of status is written only if the file still is where it was read, so two workers that read the same provider apart publish one fact.
 
 ## States
 
@@ -70,7 +70,7 @@ Whichever path it is, the service reads the state from the provider and applies 
    │ expires_at passed        provider gave up               │
    ▼                          (from either waiting state)    │
  ┌─────────┐                  ┌────────┐                     │
- │ expired │                  │ failed │                     │
+ │ expired │                  │ failed │── prepared again ──►│
  └─────────┘                  └────────┘                     │
                     DELETE, or gone at the provider ─────────┘
                                    │
@@ -83,7 +83,7 @@ Whichever path it is, the service reads the state from the provider and applies 
 | `pending_upload` | The content has not arrived; it is waited for until `expires_at`, `UPLOAD_VERIFICATION_MAX_HOURS` after creation by the database clock | An order waits for it; the API answers `409 file_not_available` |
 | `processing` | The content arrived and the provider is preparing it | An order waits for it; the API answers `409 file_not_available` |
 | `available` | The content is at the provider and can be read | Allowed |
-| `failed` | The provider refused the content (`upload_rejected`) or gave up preparing it (`provider_processing_failed`). Final: nothing tries it again | Refused |
+| `failed` | The provider refused the content (`upload_rejected`) or gave up preparing it (`provider_processing_failed`). The service does not try again by itself; a file the provider gave up preparing becomes `available` if the provider prepares it later, one whose content was refused never does | Refused |
 | `expired` | The content did not arrive in time; what the provider reserved was removed | Refused |
 
 A `pending_upload` file is never taken for deleted because the provider does not have its content yet: that is the normal state before the upload. A file in any other state that the provider no longer has is removed when the service finds out, with `file_deleted`.

@@ -25,8 +25,8 @@ Diseño: [README](../../../design/use-cases/uploadFile/README.md)
 | `UploadsController.receive` | controlador | `src/modules/uploads/uploads.controller.ts:30` | sí |
 | `UploadsService.receive` | servicio | `src/modules/uploads/uploads.service.ts:51` | sí |
 | `UploadVerificationRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/upload-verification.runner.ts:45` | sí |
-| `FileStateService.apply` | servicio | `src/modules/files/file-state.service.ts:63` | sí |
-| `FileStateService.availableEvent` | servicio | `src/modules/files/file-state.service.ts:201` | sí |
+| `FileStateService.apply` | servicio | `src/modules/files/file-state.service.ts:71` | sí |
+| `FileStateService.availableEvent` | servicio | `src/modules/files/file-state.service.ts:210` | sí |
 
 ## Pruebas
 

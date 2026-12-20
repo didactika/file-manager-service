@@ -68,14 +68,14 @@ Three places answer most questions:
 | `422 upload_too_large` at creation | `size_bytes` over 5 GiB for S3, 5000 MiB for Azure, or `PROXY_UPLOAD_MAX_BYTES` | Split the content, or use another module |
 | `422 source_host_not_allowed`, `source_url_not_https`, `source_url_unresolvable` | `source_url` fails the checks | Use a public HTTPS address, in `SOURCE_URL_ALLOWED_HOSTS` when it is set |
 | The file stays `pending_upload` after a direct upload | The worker does not run; or the content did not arrive | Check the worker and the queue; `POST /v1/files/{uuid}/refresh` |
-| A Bunny Stream file stays `processing` for long | Bunny is still encoding | Wait; a video Bunny gives up on becomes `failed` with `file_failed` |
+| A Bunny Stream file stays `processing` for long | Bunny is still encoding | Wait; a video Bunny gives up on becomes `failed` with `file_failed`, and `available` once it is encoded again at Bunny |
 | A file becomes `expired` | Its content did not arrive within `UPLOAD_VERIFICATION_MAX_HOURS` | Create it again and upload in time |
 
 ## Reads
 
 | Symptom | Cause | What to do |
 |---|---|---|
-| `409 file_not_available` when creating a grant | The file is not `available` | Wait for `file_available`; a `failed` or `expired` one never will be |
+| `409 file_not_available` when creating a grant | The file is not `available` | Wait for `file_available`; one that is `failed` with `provider_processing_failed` will be once its provider prepares it again; one with `upload_rejected`, or `expired`, never will |
 | `410 grant_gone` | The grant was revoked, expired, ran out of uses or its file is gone; `reason` says which | Ask for a new grant |
 | `503 provider_unavailable` reading a grant | The provider failed for a moment, or stalled | Try again after `Retry-After` |
 | The subscriber does not start: `EVENT_SIGNATURE_CHECK is off in a deployed environment` | A production deployment with signature checks off | Set `EVENT_SIGNATURE_CHECK` and `EVENT_TRUSTED_KEYS_FILE`, or `EVENT_SIGNATURE_CHECK_OFF_ACCEPTED=true` |

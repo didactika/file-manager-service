@@ -180,7 +180,7 @@ La dirección se comprueba antes de pedir nada al proveedor:
 | Consulta periódica | `GET /v1/files/{uuid}` hasta que `status` sea `available` |
 | Preguntar ya al proveedor | `POST /v1/files/{uuid}/refresh` lee el estado en el proveedor en una sola llamada y responde con el archivo al día |
 
-La comprobación del servicio se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 horas): un archivo cuyo contenido nunca llegó pasa a `expired`, se elimina lo que el proveedor reservó y se publica `file_expired`. Un vídeo que Bunny no consigue codificar pasa a `failed` y se publica `file_failed`.
+La comprobación del servicio se rinde tras `UPLOAD_VERIFICATION_MAX_HOURS` (48 horas): un archivo cuyo contenido nunca llegó pasa a `expired`, se elimina lo que el proveedor reservó y se publica `file_expired`. Un vídeo que Bunny no consigue codificar pasa a `failed` y se publica `file_failed`; si se codifica de nuevo en Bunny, pasa a `available`.
 
 ## Qué puede fallar
 

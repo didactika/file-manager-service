@@ -66,11 +66,13 @@ Una biblioteca puede tener ya archivos cuando se registra, y en el proveedor se 
 | A4 | 5 | Un archivo `pending` no aparece en la lista. | Lo mantiene: su contenido aún está llegando. | Paso 6 |
 | A5 | 2, 3 | La biblioteca se eliminó entretanto. | Cierra la tarea en `failed` con el motivo y omite el trabajo. | Fin |
 | A6 | 3 | Una página sigue fallando hasta `WORKER_MAX_ATTEMPTS`. | El trabajo termina en `FAILED`, se escribe `notification_generated` y la tarea se cierra en `failed` con `retries_exhausted`. | Fin |
+| A7 | 3 | El proveedor tiene listo un archivo que había desistido de preparar. | Lo pasa a `available` y publica `file_available`. | Paso 4 |
 
 ## Reglas de negocio
 
 | ID | Regla |
 | --- | --- |
+| RN-004 | Un archivo pasa a `available` cuando el proveedor dice que su contenido está listo, también si había desistido de prepararlo. |
 | RN-006 | Solo las diferencias reales publican hechos. |
 | RN-012 | Un archivo borrado por el servicio no vuelve mientras se guarde su marca. |
 | RN-013 | Una sincronización quita, al final, solo los archivos `available` creados antes de que empezara que el proveedor no listó. |

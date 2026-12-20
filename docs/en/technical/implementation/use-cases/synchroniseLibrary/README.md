@@ -34,4 +34,5 @@ Design: [README](../../../design/use-cases/synchroniseLibrary/README.md)
 | "keeps a pending file that the synchronisation does not find, because its content is still arriving" | A4, RN-013 | `tests/integration/worker.spec.ts:90` |
 | "answers with the running synchronisation instead of starting a second one" | A1, RN-014 | `tests/integration/worker.spec.ts:107` |
 | "publishes notification_generated when a job ends in FAILED, and closes its task" | A6 | `tests/integration/worker.spec.ts:215` |
+| "makes available a failed file the provider has prepared since, once, with its renditions, through a synchronisation and through a refresh" | step 3, A7, RN-004 | `tests/integration/file-life.spec.ts:95` |
 | "lists videos page by page with their captions" | step 3 | `tests/providers/bunny.spec.ts:157` |

@@ -180,7 +180,7 @@ The address is checked before anything is asked of the provider:
 | Polling | `GET /v1/files/{uuid}` until `status` is `available` |
 | Ask the provider now | `POST /v1/files/{uuid}/refresh` reads the state at the provider in one call and answers the file up to date |
 
-The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hours): a file whose content never arrived becomes `expired`, what the provider reserved is removed and `file_expired` is published. A video Bunny fails to encode becomes `failed` and `file_failed` is published.
+The check of the service gives up after `UPLOAD_VERIFICATION_MAX_HOURS` (48 hours): a file whose content never arrived becomes `expired`, what the provider reserved is removed and `file_expired` is published. A video Bunny fails to encode becomes `failed` and `file_failed` is published; encoded again at Bunny, it becomes `available`.
 
 ## What can go wrong
 

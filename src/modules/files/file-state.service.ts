@@ -16,6 +16,13 @@ import type { FileFailureReason, StateOutcome } from "../../types/files/file-sta
 /** The statuses a file waits in, before its content is available. */
 const WAITING: readonly FileStatus[] = ["pending_upload", "processing"];
 
+/**
+ * The files that may become available: those that wait for their content, and
+ * those the provider had given up preparing, since it can be told to prepare
+ * them again, such as a video encoded again at Bunny Stream.
+ */
+const MAY_BECOME_AVAILABLE: Prisma.FileWhereInput = { OR: [{ status: { in: [...WAITING] } }, { status: "failed", failureReason: "provider_processing_failed" }] };
+
 /** What a person reads of each failure. */
 const FAILURE_MESSAGES: Record<FileFailureReason, string> = {
     provider_processing_failed: "The provider could not prepare the content.",
@@ -24,7 +31,8 @@ const FAILURE_MESSAGES: Record<FileFailureReason, string> = {
 
 /**
  * Brings a file in line with what its provider says, and publishes a fact only
- * for what really changed: `file_available` when the content can be read,
+ * for what really changed: `file_available` when the content can be read, also
+ * when the provider had given up on it and has prepared it since,
  * `file_failed` when the provider gave up on it, `file_updated` when its name,
  * size, duration or type changed, `file_deleted` when the provider no longer has
  * a file whose content had arrived, and `file_expired` when the content of an
@@ -96,7 +104,8 @@ export class FileStateService {
         if (state.sha256 && state.sha256 !== file.sha256) changes.sha256 = state.sha256;
         if (state.providerData && !JsonEquality.same(state.providerData, file.providerData)) changes.providerData = state.providerData as object;
 
-        const becomesAvailable = state.ready && WAITING.includes(file.status);
+        const recovers = file.status === "failed" && file.failureReason === "provider_processing_failed";
+        const becomesAvailable = state.ready && (WAITING.includes(file.status) || recovers);
         const becomesProcessing = !state.ready && state.received === true && file.status === "pending_upload";
 
         if (!becomesAvailable && !becomesProcessing && Object.keys(changes).length === 0) return state.ready ? "unchanged" : "pending";
@@ -109,7 +118,7 @@ export class FileStateService {
 
             return await runTransaction<StateOutcome>(async (tx) => {
                 const moved = await tx.file.updateMany({
-                    where: { id: file.id, status: { in: becomesAvailable ? [...WAITING] : ["pending_upload"] } },
+                    where: { id: file.id, ...(becomesAvailable ? MAY_BECOME_AVAILABLE : { status: "pending_upload" }) },
                     data: { ...changes, status: target, expiresAt: null, failureReason: null },
                 });
 

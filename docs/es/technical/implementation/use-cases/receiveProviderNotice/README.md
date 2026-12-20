@@ -23,7 +23,7 @@ Diseño: [README](../../../design/use-cases/receiveProviderNotice/README.md)
 | `WebhooksService.receive` | servicio | `src/modules/webhooks/webhooks.service.ts:41` | sí |
 | `BunnyStreamProvider.verifyNotice` | módulo de proveedor | `src/modules/providers/bunny/bunny-stream.provider.ts:343` | sí |
 | `ProviderNotificationRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/provider-notification.runner.ts:28` | sí |
-| `FileStateService.apply` | servicio | `src/modules/files/file-state.service.ts:63` | sí |
+| `FileStateService.apply` | servicio | `src/modules/files/file-state.service.ts:71` | sí |
 
 ## Pruebas
 

@@ -11,6 +11,8 @@ PendingUpload --> Available : the content arrived ready (object stores)
 Processing --> Available : ready; renditions read first (file_available)
 PendingUpload --> Failed : the provider refused the content (file_failed)
 Processing --> Failed : the provider gave up (file_failed)
+[*] --> Failed : adopted when the provider had given up
+Failed --> Available : the provider gave up and has prepared\nit since; renditions read first (file_available)
 PendingUpload --> Expired : expires_at passed (file_expired)
 Available --> Available : size, duration or type changed (file_updated)
 PendingUpload --> Deleted : deleted through the API

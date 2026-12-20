@@ -66,11 +66,13 @@ A library may already hold files when it is registered, and files can be added o
 | A4 | 5 | A `pending` file is not listed. | Keeps it: its content is still arriving. | Step 6 |
 | A5 | 2, 3 | The library was removed meanwhile. | Closes the task `failed` with the reason and skips the job. | End |
 | A6 | 3 | A page keeps failing until `WORKER_MAX_ATTEMPTS`. | The job ends `FAILED`, `notification_generated` is written and the task is closed `failed` with `retries_exhausted`. | End |
+| A7 | 3 | The provider now has ready a file it had given up preparing. | Makes it `available` and publishes `file_available`. | Step 4 |
 
 ## Business rules
 
 | ID | Rule |
 | --- | --- |
+| RN-004 | A file becomes `available` when the provider says its content is ready, also when it had given up preparing it. |
 | RN-006 | Only real differences publish facts. |
 | RN-012 | A file deleted through the service is not brought back while its mark is kept. |
 | RN-013 | A synchronisation removes, at its end, only `available` files created before it started that the provider did not list. |

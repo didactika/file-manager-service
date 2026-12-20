@@ -20894,7 +20894,7 @@
                 }
               ]
             },
-            "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+            "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -20935,7 +20935,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -20986,7 +20986,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21037,7 +21037,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21088,7 +21088,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21139,7 +21139,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21190,7 +21190,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21241,7 +21241,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21292,7 +21292,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21343,7 +21343,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21394,7 +21394,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21445,7 +21445,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21496,7 +21496,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21547,7 +21547,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21598,7 +21598,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21649,7 +21649,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21700,7 +21700,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21751,7 +21751,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21802,7 +21802,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21853,7 +21853,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",
@@ -21904,7 +21904,7 @@
                     }
                   ]
                 },
-                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last); the answer gives the key of the rendition read.\n\nScope: grants:create.",
+                "description": "The grant is an address of file manager, not of the provider. It works for one file and one rendition, expires, can have a maximum number of uses and can be revoked. `rendition` is the key of a rendition of the file (`original`, or one the provider offers, such as `play_360p` on Bunny Stream), or the keyword `audio`, which picks the lightest rendition with audio from what every provider tells (audio-only first, then the renditions derived from the original by size or picture height, the original last), passing over those the provider lists but cannot serve now; the answer gives the key of the rendition read.\n\nScope: grants:create.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"rendition\": \"play_360p\",\n  \"expires_in_seconds\": 21600\n}",

@@ -146,7 +146,7 @@ A synchronisation found a file that was already at the provider, and the service
 
 ### `file-manager.file_available`
 
-The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh, or a synchronisation that finds ready a file the service already knew as `pending_upload` or `processing`; the state is always read from the provider first, and the renditions before anything is written: a file is never announced without them.
+The content is at the provider and can be read. It follows the upload through the service, a signed notice, the check of the worker, a refresh, or a synchronisation that finds ready a file the service already knew as `pending_upload` or `processing`, or as `failed` because the provider had given up preparing it; the state is always read from the provider first, and the renditions before anything is written: a file is never announced without them.
 
 | Field | Meaning |
 |---|---|
@@ -203,7 +203,7 @@ The file was deleted, at the provider too: through the API, a batch, or because 
 
 ### `file-manager.file_failed`
 
-The provider refused the content of the file or gave up preparing it. Published once; the file is `failed` for good and nothing tries it again. `failure.reason_code` is `provider_processing_failed` or `upload_rejected`.
+The provider refused the content of the file or gave up preparing it. Published once; the service does not try again. A file with `provider_processing_failed` publishes `file_available` later if its provider prepares it after all, such as a video encoded again; one with `upload_rejected` never does. `failure.reason_code` is `provider_processing_failed` or `upload_rejected`.
 
 ```json
 {
@@ -317,7 +317,7 @@ Issue a read grant of the file for the requester.
 
 | Field | Required | Meaning |
 |---|---|---|
-| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio. 1 to 120 characters |
+| `rendition` | Yes | `original`, the key of a rendition, or `audio`: the lightest rendition with audio that can be read now. 1 to 120 characters |
 | `expires_in_seconds` | No | At least 60; capped at, and by default, `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | No | 1 to 1,000,000, or `null` for no limit |
 

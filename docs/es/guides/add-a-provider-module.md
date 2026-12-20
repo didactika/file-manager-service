@@ -93,7 +93,7 @@ Un módulo que se distribuye pero no figura en `PROVIDERS` no se carga: no se pu
 | Regla | Por qué |
 |---|---|
 | `verifyLibrary` hace una llamada que falla sin acceso | Las credenciales se comprueban con ella antes de guardarlas |
-| `stat` devuelve `null` cuando el proveedor no tiene el archivo, `ready: false` con `received: true` mientras lo procesa, y `failed: true` cuando desiste | Un archivo `pending_upload` nunca se toma por borrado, cualquier otro que ha desaparecido se elimina, y un fallo es definitivo |
+| `stat` devuelve `null` cuando el proveedor no tiene el archivo, `ready: false` con `received: true` mientras lo procesa, y `failed: true` cuando desiste | Un archivo `pending_upload` nunca se toma por borrado, cualquier otro que ha desaparecido se elimina, y un fallo se mantiene hasta que el proveedor dice que el contenido está listo |
 | `signedReadUrl` devuelve una dirección con firma y caducidad, o `null` cuando la biblioteca no puede firmar; nunca una dirección sin firmar. `capabilitiesOf` deja fuera `signed_urls` en una biblioteca sin lo que necesita la firma | Un permiso nunca sobrevive a su caducidad ni a su revocación |
 | Un adjunto listado indica su `origin` | Lo que es propio del proveedor (como los subtítulos `-auto` de Bunny) se queda en el módulo |
 | Borrar lo que no existe no es un error | Los borrados se repiten tras los fallos |

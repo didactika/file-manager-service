@@ -79,7 +79,7 @@ describe("the life of a file", () => {
         expect((await outboxEvents(app)).find((event) => event.name === "file_available")!.payload).toMatchObject({ renditions: [{ key: "original" }, { key: "play_360p" }] });
     });
 
-    it("fails a file the provider gave up on, once and for good, and publishes file_failed", async () => {
+    it("fails a file the provider gave up on, once, and publishes file_failed", async () => {
         await bunny();
 
         const { uuid, guid } = await bunnyFile();
@@ -90,6 +90,51 @@ describe("the life of a file", () => {
         expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ status: "failed", failure_reason: "provider_processing_failed" });
         expect((await outboxEvents(app)).filter((event) => event.name === "file_failed").map((event) => event.payload)).toEqual([expect.objectContaining({ file: expect.objectContaining({ uuid }), failure: { reason_code: "provider_processing_failed", message: expect.any(String) } })]);
         expect(await app.get(PrismaService).processQueue.findFirstOrThrow({ where: { type: ProcessType.UPLOAD_VERIFICATION } })).toMatchObject({ status: ProcessStatus.COMPLETED });
+    });
+
+    it("makes available a failed file the provider has prepared since, once, with its renditions, through a synchronisation and through a refresh", async () => {
+        await bunny();
+
+        for (const recover of [
+            async () => {
+                await request("POST", `/v1/libraries/bunny-stream/${FAKE_BUNNY.libraryId}/sync`);
+                await drainQueue(app, [ProcessType.LIBRARY_SYNC, ProcessType.LIBRARY_SYNC_PAGE]);
+            },
+            async (uuid: string) => await request("POST", `/v1/files/${uuid}/refresh`),
+        ]) {
+            const { uuid, guid } = await bunnyFile();
+            const available = async () => (await outboxEvents(app)).filter((event) => event.name === "file_available" && (event.payload as { file: { uuid: string } }).file.uuid === uuid);
+
+            fake.videos.get(guid)!.status = 5;
+            await verify();
+            fake.videos.get(guid)!.status = 3;
+            await recover(uuid);
+            expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ status: "failed" });
+
+            Object.assign(fake.videos.get(guid)!, { status: 4, content: Buffer.from("v"), availableResolutions: "360p", hasMP4Fallback: true });
+            await recover(uuid);
+            await recover(uuid);
+
+            const { body } = await request("GET", `/v1/files/${uuid}`);
+
+            expect(body).toMatchObject({ status: "available" });
+            expect(body).not.toHaveProperty("failure_reason");
+            expect((await available()).map((event) => event.payload)).toEqual([expect.objectContaining({ renditions: [expect.objectContaining({ key: "original" }), expect.objectContaining({ key: "play_360p" })] })]);
+        }
+    });
+
+    it("never brings back a file whose content was refused or never arrived, whatever the provider says", async () => {
+        await bunny();
+
+        for (const left of [{ status: "failed" as const, failureReason: "upload_rejected" }, { status: "expired" as const, failureReason: null }]) {
+            const { uuid, guid } = await bunnyFile();
+
+            await app.get(PrismaService).file.update({ where: { uuid }, data: left });
+            Object.assign(fake.videos.get(guid)!, { status: 4, content: Buffer.from("v"), availableResolutions: "360p", hasMP4Fallback: true });
+            await request("POST", `/v1/files/${uuid}/refresh`);
+
+            expect((await request("GET", `/v1/files/${uuid}`)).body).toMatchObject({ status: left.status });
+        }
     });
 
     it("expires an upload whose content did not arrive in time, removes what the provider reserved and publishes file_expired", async () => {

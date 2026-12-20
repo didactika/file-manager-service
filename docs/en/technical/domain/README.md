@@ -55,7 +55,7 @@ The vertical position of an entity expresses its importance to the project objec
 | RN-001 | Every identifier the service shows is a `uuid`; no internal identifier of the database leaves it. | File, ReadGrant, Task, Event | `FileMapper` |
 | RN-002 | A library is known by its provider and its `external_id`, never changed, and a place of a provider is registered once; a library an identity may not see answers as if it did not exist. | Library | `LibraryNames`, `LibraryAccess`, `LibraryResolver.find` |
 | RN-003 | Credentials are checked at the provider before they are kept, kept encrypted or as references, and never returned: only their name, source, date and the last four characters of a value of at least 12. | LibraryCredential | `LibrariesService.setCredentials` |
-| RN-004 | A file becomes `available` only when the provider says its content is ready; a `pending` file the provider does not have is not deleted. | File | `FileStateService.apply` |
+| RN-004 | A file becomes `available` only when the provider says its content is ready, also when the provider had given up preparing it (`provider_processing_failed`), never when its content was refused or did not arrive in time; a `pending` file the provider does not have is not deleted. | File | `FileStateService.apply` |
 | RN-005 | Every change writes its event in the same transaction: there is no change without its event and no event without its change. | Event | `EventOutbox.record` |
 | RN-006 | A change publishes `file_updated` only with the fields that really changed, and nothing when nothing did. | File, Event | `FilesService.applyChanges`, `FileStateService.apply` |
 | RN-007 | A batch changes or deletes up to 10,000 files; up to 100 are done inside the call, more become a task. | File, Task | `BATCH_SYNC_LIMIT` in `files.service.ts` |
@@ -74,6 +74,7 @@ The vertical position of an entity expresses its importance to the project objec
 | RN-020 | A `source_url` must be HTTPS to a public host, or to one of `SOURCE_URL_ALLOWED_HOSTS`. | File | `AddressGuard.check` |
 | RN-021 | Operational records are deleted when their retention passes: finished and failed jobs, provider calls, audit lines, messages, metrics, deletion marks, tasks, grants and expired uploads. | Job, AuditEntry, DeletionMark, Task, ReadGrant, Upload | `RetentionRunner` |
 | RN-022 | The address of a grant answered through the bus travels sealed for its requester when the service has the requester's key; otherwise it travels in clear. | ReadGrant, Event | `FieldSealer.seal` |
+| RN-023 | For `audio`, a grant reads the lightest rendition with audio that the provider serves now: each candidate is read by one byte, the lightest first, and one that fails is passed over. With a single candidate nothing is read; when none can be read the lightest is given. | ReadGrant, Rendition | `RenditionPicker.lightestWithAudio`, `RenditionChoice.withAudio` |
 
 ## Lifecycles
 

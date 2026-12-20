@@ -54,7 +54,7 @@ Una dirección desde la que copiar debe ser HTTPS, no llevar usuario ni contrase
 | La comprobación del `worker` | Todos los archivos: un trabajo `UPLOAD_VERIFICATION`, cada `UPLOAD_VERIFICATION_INTERVAL_MS` (5 segundos) durante los dos primeros minutos, después cada 15 segundos hasta el cuarto de hora, cada minuto hasta la hora y cada cinco minutos a partir de ahí, durante un máximo de `UPLOAD_VERIFICATION_MAX_HOURS` |
 | `POST /v1/files/{uuid}/refresh` | Cualquier archivo, cuando se pide: una llamada al proveedor |
 
-Sea cual sea la vía, el servicio lee el estado del proveedor y lo aplica. Cuando el contenido ha llegado y el proveedor todavía lo prepara (la codificación de Bunny Stream), el archivo pasa a `processing`. Cuando está completo, el archivo pasa a `available` y se publica `file_available`, con las variantes leídas antes de escribir nada: si el proveedor no puede indicarlas, nada cambia y la comprobación lo vuelve a intentar, de modo que nunca se anuncia un archivo sin ellas. Cuando el proveedor desiste del contenido, el archivo pasa a `failed` para siempre y se publica `file_failed`. Cuando el proveedor indica que el tamaño o la duración han cambiado, se guardan; `file_updated` solo se publica para un archivo que ya estaba disponible. Cada cambio de estado solo se escribe si el archivo sigue donde se leyó, así que dos `worker` que leen el mismo proveedor por separado publican un solo hecho.
+Sea cual sea la vía, el servicio lee el estado del proveedor y lo aplica. Cuando el contenido ha llegado y el proveedor todavía lo prepara (la codificación de Bunny Stream), el archivo pasa a `processing`. Cuando está completo, el archivo pasa a `available` y se publica `file_available`, con las variantes leídas antes de escribir nada: si el proveedor no puede indicarlas, nada cambia y la comprobación lo vuelve a intentar, de modo que nunca se anuncia un archivo sin ellas. Cuando el proveedor desiste del contenido, el archivo pasa a `failed` y se publica `file_failed`; si se le pide al proveedor que lo prepare de nuevo y lo consigue, como un vídeo codificado otra vez en Bunny Stream, la siguiente lectura de su estado (un aviso, una actualización o una sincronización) lo pasa a `available` y publica `file_available`. Cuando el proveedor indica que el tamaño o la duración han cambiado, se guardan; `file_updated` solo se publica para un archivo que ya estaba disponible. Cada cambio de estado solo se escribe si el archivo sigue donde se leyó, así que dos `worker` que leen el mismo proveedor por separado publican un solo hecho.
 
 ## Estados
 
@@ -70,7 +70,7 @@ Sea cual sea la vía, el servicio lee el estado del proveedor y lo aplica. Cuand
    │ expires_at passed        provider gave up               │
    ▼                          (from either waiting state)    │
  ┌─────────┐                  ┌────────┐                     │
- │ expired │                  │ failed │                     │
+ │ expired │                  │ failed │── prepared again ──►│
  └─────────┘                  └────────┘                     │
                     DELETE, or gone at the provider ─────────┘
                                    │
@@ -83,7 +83,7 @@ Sea cual sea la vía, el servicio lee el estado del proveedor y lo aplica. Cuand
 | `pending_upload` | El contenido no ha llegado; se espera hasta `expires_at`, `UPLOAD_VERIFICATION_MAX_HOURS` después de la creación según el reloj de la base de datos | Una orden lo espera; la API responde `409 file_not_available` |
 | `processing` | El contenido ha llegado y el proveedor lo está preparando | Una orden lo espera; la API responde `409 file_not_available` |
 | `available` | El contenido está en el proveedor y se puede leer | Permitidos |
-| `failed` | El proveedor rechazó el contenido (`upload_rejected`) o desistió de prepararlo (`provider_processing_failed`). Definitivo: nada vuelve a intentarlo | Rechazados |
+| `failed` | El proveedor rechazó el contenido (`upload_rejected`) o desistió de prepararlo (`provider_processing_failed`). El servicio no lo vuelve a intentar por su cuenta; un archivo que el proveedor desistió de preparar pasa a `available` si el proveedor lo prepara más tarde, y uno cuyo contenido se rechazó no lo hace nunca | Rechazados |
 | `expired` | El contenido no llegó a tiempo; se eliminó lo que el proveedor había reservado | Rechazados |
 
 Un archivo `pending_upload` nunca se da por borrado porque el proveedor todavía no tenga su contenido: ese es el estado normal antes de la subida. Un archivo en cualquier otro estado que el proveedor ya no tiene se elimina cuando el servicio lo descubre, con `file_deleted`.

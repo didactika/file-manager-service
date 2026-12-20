@@ -8,6 +8,8 @@ participant "OrderSubscriberService" as subscriber
 database "PostgreSQL" as db
 participant "IssueReadGrantRunner" as runner
 participant "GrantsService" as grants
+participant "RenditionPicker" as picker
+participant "StorageProvider" as provider
 participant "OrderAnswers" as answers
 participant "FieldSealer" as sealer
 
@@ -23,6 +25,13 @@ alt already answered
   runner -> runner : stop
 else
   runner -> grants : find the file as order:<signer or requester>
+  opt rendition is audio, with more than one candidate
+    runner -> picker : lightestWithAudio(file, renditions)
+    loop from the lightest, until one answers
+      picker -> provider : read(rendition, first byte)
+    end
+    picker --> runner : the first that answers, or the lightest
+  end
   alt not found, not available, no rendition
     runner -> answers : answer read_grant_refused
   else

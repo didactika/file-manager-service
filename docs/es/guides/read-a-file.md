@@ -111,7 +111,7 @@ La respuesta es `204`, y la dirección deja de funcionar en el acto. Una direcci
 
 ## Leer a través del bus
 
-Un servicio que trabaja a través del bus puede pedir un permiso con la orden `issue_read_grant` y recibirlo en `read_grant_issued`, con la dirección sellada para él. Ahí, `rendition` también puede ser `audio`, que elige la variante más ligera con audio. [Eventos y órdenes](page:guides/events-and-orders) muestra los mensajes.
+Un servicio que trabaja a través del bus puede pedir un permiso con la orden `issue_read_grant` y recibirlo en `read_grant_issued`, con la dirección sellada para él. Ahí, `rendition` también puede ser `audio`, que elige la variante más ligera con audio que se pueda leer en ese momento. [Eventos y órdenes](page:guides/events-and-orders) muestra los mensajes.
 
 ## Cuando el permiso responde con un error
 

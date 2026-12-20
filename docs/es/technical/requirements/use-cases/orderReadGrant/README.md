@@ -51,7 +51,7 @@ Un servicio que procesa archivos, por ejemplo uno que necesita el audio de un v�
 | 1 | Publica `<EVENT_NAMESPACE>.issue_read_grant` con `request`, su espacio de nombres como `requester`, el archivo, la versión (o `audio`) y, si quiere, `expires_in_seconds` y `max_uses`. | El suscriptor comprueba la firma según `EVENT_SIGNATURE_CHECK`, abre los campos sellados y valida la orden contra su esquema. |
 | 2 |  | La guarda a través de la bandeja de entrada por su identificador de mensaje y encola un trabajo `ISSUE_READ_GRANT`, identificado por el `uuid` de la orden, con prioridad 50. |
 | 3 |  | El trabajador comprueba que la orden aún no tiene respuesta y busca el archivo con la identidad de la orden: `order:<signer>`, u `order:<requester>` si no venía firmada. |
-| 4 |  | Para `audio`, elige la versión más ligera con audio; para otra versión, comprueba que el archivo la tiene. |
+| 4 |  | Para `audio`, elige la versión más ligera con audio que se pueda leer, leyendo un byte de cada una desde la más ligera; para otra versión, comprueba que el archivo la tiene. |
 | 5 |  | En una transacción emite el permiso con un `uuid` derivado de la orden y escribe `read_grant_issued` con un `uuid` derivado de la orden, con `grant.url` sellado para el solicitante cuando `EVENT_RECIPIENT_KEYS_FILE` tiene su clave. |
 | 6 | Recibe `read_grant_issued`, abre la dirección sellada y lee el archivo con ella (UC-005). |  |
 
@@ -66,6 +66,7 @@ Un servicio que procesa archivos, por ejemplo uno que necesita el audio de un v�
 | A5 | 4 | Ninguna versión tiene audio, o la versión nombrada no existe. | Escribe `read_grant_refused` con `no_audio` o `rendition_not_found`. | Fin |
 | A6 | 4 | El proveedor no puede indicar las versiones ahora. | La cola vuelve a probar el trabajo. | Paso 3 |
 | A7 | 3 | El trabajo agota sus intentos. | Escribe `read_grant_refused` con `retries_exhausted` (`retryable: true`) si la orden aún no tiene respuesta. | Fin |
+| A8 | 4 | Para `audio`, el proveedor lista una versión que no puede servir en ese momento. | La pasa por alto y prueba la siguiente más ligera; si no se puede leer ninguna, da la más ligera. | Paso 5 |
 
 ## Reglas de negocio
 
@@ -75,6 +76,7 @@ Un servicio que procesa archivos, por ejemplo uno que necesita el audio de un v�
 | RN-016 | Una orden se ejecuta y se responde una sola vez, por muchas veces que se entregue o se ejecute su trabajo. |
 | RN-018 | Un trabajo que agota sus intentos responde su orden con `retries_exhausted`. |
 | RN-022 | La dirección de un permiso viaja sellada para su solicitante cuando el servicio tiene la clave del solicitante. |
+| RN-023 | Para `audio`, se lee la versión con audio más ligera que el proveedor sirve en ese momento; la que falla se pasa por alto. |
 
 ## Especificación
 

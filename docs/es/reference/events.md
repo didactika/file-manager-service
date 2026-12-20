@@ -146,7 +146,7 @@ Una sincronización encontró un archivo que ya estaba en el proveedor, y el ser
 
 ### `file-manager.file_available`
 
-El contenido está en el proveedor y se puede leer. Llega después de la subida a través del servicio, un aviso firmado, la comprobación del `worker`, una actualización o una sincronización; el estado siempre se lee antes del proveedor.
+El contenido está en el proveedor y se puede leer. Llega después de la subida a través del servicio, un aviso firmado, la comprobación del `worker`, una actualización o una sincronización, también para un archivo `failed` que el proveedor había desistido de preparar y ha preparado después; el estado siempre se lee antes del proveedor.
 
 | Campo | Significado |
 |---|---|
@@ -203,7 +203,7 @@ Se borró el archivo, también en el proveedor: a través de la API, en un lote 
 
 ### `file-manager.file_failed`
 
-El proveedor rechazó el contenido del archivo o desistió de prepararlo. Se publica una vez; el archivo queda `failed` para siempre y nada vuelve a intentarlo. `failure.reason_code` es `provider_processing_failed` o `upload_rejected`.
+El proveedor rechazó el contenido del archivo o desistió de prepararlo. Se publica una vez; el servicio no lo vuelve a intentar. Un archivo con `provider_processing_failed` publica `file_available` más tarde si su proveedor lo prepara al final, como un vídeo codificado de nuevo; uno con `upload_rejected` no lo hace nunca. `failure.reason_code` es `provider_processing_failed` o `upload_rejected`.
 
 ```json
 {
@@ -317,7 +317,7 @@ Emitir un permiso de lectura del archivo para el solicitante.
 
 | Campo | Obligatorio | Significado |
 |---|---|---|
-| `rendition` | Sí | `original`, la clave de una variante, o `audio`: la variante más ligera con audio. De 1 a 120 caracteres |
+| `rendition` | Sí | `original`, la clave de una variante, o `audio`: la variante más ligera con audio que se pueda leer en ese momento. De 1 a 120 caracteres |
 | `expires_in_seconds` | No | Al menos 60; como máximo, y por defecto, `READ_GRANT_MAX_SECONDS` |
 | `max_uses` | No | De 1 a 1,000,000, o `null` para no poner límite |
 

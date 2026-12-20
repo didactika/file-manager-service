@@ -55,7 +55,7 @@ La posición vertical de una entidad expresa su importancia para el objetivo del
 | RN-001 | Cada identificador que muestra el servicio es un `uuid`; ningún identificador interno de la base de datos sale de ella. | File, ReadGrant, Task, Event | `FileMapper` |
 | RN-002 | Una biblioteca se conoce por su proveedor y su `external_id`, que no cambian nunca, y un lugar de un proveedor se registra una sola vez; una biblioteca que una identidad no puede ver responde como si no existiera. | Library | `LibraryNames`, `LibraryAccess`, `LibraryResolver.find` |
 | RN-003 | Las credenciales se comprueban en el proveedor antes de guardarse, se guardan cifradas o como referencias, y nunca se devuelven: solo su nombre, su origen, su fecha y los cuatro últimos caracteres de un valor de al menos 12. | LibraryCredential | `LibrariesService.setCredentials` |
-| RN-004 | Un archivo pasa a `available` solo cuando el proveedor dice que su contenido está listo; un archivo `pending` que el proveedor no tiene no se borra. | File | `FileStateService.apply` |
+| RN-004 | Un archivo pasa a `available` solo cuando el proveedor dice que su contenido está listo, también si había desistido de prepararlo (`provider_processing_failed`), nunca si su contenido se rechazó o no llegó a tiempo; un archivo `pending` que el proveedor no tiene no se borra. | File | `FileStateService.apply` |
 | RN-005 | Cada cambio escribe su evento en la misma transacción: no hay cambio sin su evento ni evento sin su cambio. | Event | `EventOutbox.record` |
 | RN-006 | Un cambio publica `file_updated` solo con los campos que de verdad cambiaron, y nada cuando no cambió nada. | File, Event | `FilesService.applyChanges`, `FileStateService.apply` |
 | RN-007 | Un lote cambia o borra hasta 10 000 archivos; hasta 100 se hacen dentro de la llamada, y más se convierten en una tarea. | File, Task | `BATCH_SYNC_LIMIT` en `files.service.ts` |
@@ -74,6 +74,7 @@ La posición vertical de una entidad expresa su importancia para el objetivo del
 | RN-020 | Una `source_url` tiene que ser HTTPS hacia un host público, o hacia uno de `SOURCE_URL_ALLOWED_HOSTS`. | File | `AddressGuard.check` |
 | RN-021 | Los registros de operación se borran cuando pasa su retención: trabajos terminados y fallidos, llamadas a proveedores, líneas de auditoría, mensajes, métricas, marcas de borrado, tareas, permisos y subidas caducadas. | Job, AuditEntry, DeletionMark, Task, ReadGrant, Upload | `RetentionRunner` |
 | RN-022 | La dirección de un permiso respondido por el bus viaja sellada para quien lo pidió cuando el servicio tiene su clave; si no, viaja en claro. | ReadGrant, Event | `FieldSealer.seal` |
+| RN-023 | Para `audio`, un permiso lee la versión con audio más ligera que el proveedor sirve en ese momento: se lee un byte de cada candidata, empezando por la más ligera, y la que falla se pasa por alto. Con una sola candidata no se lee nada; si no se puede leer ninguna, se da la más ligera. | ReadGrant, Rendition | `RenditionPicker.lightestWithAudio`, `RenditionChoice.withAudio` |
 
 ## Ciclos de vida
 

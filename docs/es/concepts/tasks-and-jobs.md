@@ -119,7 +119,7 @@ Una llamada que sigue fallando se convierte, en la API, en `503 provider_unavail
 | El proveedor está caído durante mucho tiempo | Las llamadas a la API que lo necesitan responden `502 provider_error`; las lecturas de los registros propios del servicio siguen funcionando. Los trabajos gastan sus intentos y terminan en `FAILED` con `notification_generated` |
 | El proveedor rechaza las credenciales | Cada llamada responde `502 provider_error`; el registro de llamadas a los proveedores muestra el estado. Vuelva a fijar las credenciales |
 | El proveedor perdió un archivo que estaba disponible | La siguiente actualización, aviso o sincronización lo elimina y publica `file_deleted` |
-| Bunny Stream no consigue codificar un vídeo | El archivo pasa a `failed` (`provider_processing_failed`) y se publica `file_failed`; nada vuelve a intentarlo |
+| Bunny Stream no consigue codificar un vídeo | El archivo pasa a `failed` (`provider_processing_failed`) y se publica `file_failed`. Codifíquelo de nuevo en Bunny: el siguiente aviso, actualización o sincronización lo pasa a `available` |
 | Una transferencia de contenido se atasca | Se aborta tras `PROVIDER_IDLE_TIMEOUT_MS` sin ningún byte, sea cual sea el módulo; una subida a través del servicio se puede volver a enviar |
 | El proveedor falla mientras se borra un archivo | El archivo se borra aquí igualmente; un trabajo `PROVIDER_OBJECT_DELETION` elimina su contenido después y lanza `notification_generated` si el proveedor nunca lo hace |
 | Un proceso se detiene entre la reserva en el proveedor y el archivo terminado | Un trabajo `PROVIDER_ORPHAN_CLEANUP` elimina lo que reservó el proveedor diez minutos después; la comprobación de la subida elimina el registro sin terminar |

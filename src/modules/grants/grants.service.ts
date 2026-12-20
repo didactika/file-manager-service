@@ -18,7 +18,7 @@ import type { Identity } from "../../types/auth/identity.types";
 import type { FileWithLibrary } from "../../types/files/files.types";
 import type { GrantInspection, GrantIssue, GrantRevocation, GrantSheet, GrantStatus, IssuedGrant, OwnedGrantRow, Redemption } from "../../types/grants/grants.types";
 import type { ByteRangeRequest, Rendition } from "../../types/providers/provider.types";
-import RenditionChoice from "./rendition-choice";
+import { RenditionPicker } from "./rendition-picker";
 
 /** What a person reads when a grant no longer works, by why. */
 const GONE: Record<Exclude<GrantStatus, "active">, string> = {
@@ -56,6 +56,7 @@ export class GrantsService {
         private readonly resolver: LibraryResolver,
         private readonly renditions: RenditionsCache,
         private readonly audit: AuditService,
+        private readonly picker: RenditionPicker,
     ) {}
 
     /**
@@ -74,7 +75,7 @@ export class GrantsService {
         let rendition = body.rendition;
 
         if (rendition === "audio") {
-            const chosen = RenditionChoice.lightestWithAudio(await this.renditionsOf(file));
+            const chosen = await this.picker.lightestWithAudio(file, await this.renditionsOf(file));
 
             if (!chosen) throw ProblemError.unprocessable("no_audio", "No rendition of the file has audio.");
 

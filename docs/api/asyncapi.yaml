@@ -312,7 +312,9 @@ operations:
     channel: { $ref: '#/channels/fileFailed' }
     summary: Published once when the provider refused the content of a file or gave up preparing it.
     description: >-
-      The file is `failed` for good: nothing tries it again. `failure.reason_code` is
+      The service does not try again. A file with `provider_processing_failed` publishes
+      `file_available` later if its provider prepares it after all, such as a video encoded
+      again; one with `upload_rejected` never does. `failure.reason_code` is
       `provider_processing_failed` or `upload_rejected`.
     messages: [{$ref: '#/channels/fileFailed/messages/FileFailed'}]
   sendFileExpired:
@@ -383,7 +385,8 @@ components:
       summary: Order - issue a read grant of a file for the requester.
       description: >-
         `rendition` is `original`, the key of a rendition, or `audio`: the lightest rendition
-        with audio, audio-only renditions first and then the smallest size. The grant expires
+        with audio that can be read now, audio-only renditions first and then the smallest size;
+        `grant.rendition` of the answer gives its key. The grant expires
         after `expires_in_seconds`, capped at `READ_GRANT_MAX_SECONDS`, which is also the
         default, and may be redeemed `max_uses` times, without limit when it is not given.
       tags: [{$ref: '#/components/tags/command'}]
@@ -1090,7 +1093,7 @@ components:
     FileFailed:
       name: file_failed
       title: File failed
-      summary: The provider refused the content of the file or gave up preparing it; the file will not become available.
+      summary: The provider refused the content of the file or gave up preparing it; its content cannot be read.
       tags: [{$ref: '#/components/tags/event'}]
       traits: [{$ref: '#/components/messageTraits/Signed'}]
       payload:

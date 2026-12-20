@@ -51,7 +51,7 @@ A service that processes files, for example one that needs the audio of a video,
 | 1 | Publishes `<EVENT_NAMESPACE>.issue_read_grant` with `request`, its namespace as `requester`, the file, the rendition (or `audio`) and, optionally, `expires_in_seconds` and `max_uses`. | The subscriber checks the signature as `EVENT_SIGNATURE_CHECK` says, opens sealed fields and validates the order against its schema. |
 | 2 |  | Stores it through the inbox by its message id and queues one `ISSUE_READ_GRANT` job, identified by the `uuid` of the order, with priority 50. |
 | 3 |  | The worker checks that the order has no answer yet and finds the file with the identity of the order: `order:<signer>`, or `order:<requester>` when it was not signed. |
-| 4 |  | For `audio`, chooses the lightest rendition with audio; for another rendition, checks that the file has it. |
+| 4 |  | For `audio`, chooses the lightest rendition with audio that can be read, reading one byte of each from the lightest; for another rendition, checks that the file has it. |
 | 5 |  | In one transaction issues the grant with a `uuid` derived from the order and writes `read_grant_issued` under a `uuid` derived from the order, with `grant.url` sealed for the requester when `EVENT_RECIPIENT_KEYS_FILE` has its key. |
 | 6 | Receives `read_grant_issued`, opens the sealed address and reads the file with it (UC-005). |  |
 
@@ -66,6 +66,7 @@ A service that processes files, for example one that needs the audio of a video,
 | A5 | 4 | No rendition has audio, or the rendition named does not exist. | Writes `read_grant_refused` with `no_audio` or `rendition_not_found`. | End |
 | A6 | 4 | The provider cannot tell the renditions now. | The job is tried again by the queue. | Step 3 |
 | A7 | 3 | The job runs out of attempts. | Writes `read_grant_refused` with `retries_exhausted` (`retryable: true`) when the order has no answer yet. | End |
+| A8 | 4 | For `audio`, the provider lists a rendition it cannot serve now. | Passes over it and tries the next lightest; when none can be read, gives the lightest. | Step 5 |
 
 ## Business rules
 
@@ -75,6 +76,7 @@ A service that processes files, for example one that needs the audio of a video,
 | RN-016 | An order is run and answered once, however often it is delivered or its job runs. |
 | RN-018 | A job that runs out of attempts answers its order with `retries_exhausted`. |
 | RN-022 | The address of a grant travels sealed for its requester when the service has the requester's key. |
+| RN-023 | For `audio`, the lightest rendition with audio that the provider serves now is read; one that fails is passed over. |
 
 ## Specification
 

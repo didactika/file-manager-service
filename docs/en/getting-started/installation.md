@@ -80,7 +80,7 @@ docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
 | `--id admin` | The name of the key: letters, digits, `_` and `-`, up to 64. It becomes part of the key and names who made each request in the audit log |
 | `--scopes …` | What the key may do. These seven scopes allow every call of the guides |
 | `--libraries <list>` | Optional: the libraries the service key may see, each as `<provider>/<external id>`, or `<provider>` for every library of a provider, such as `s3/media-example,bunny-stream`; `*`, every library, by default |
-| `--expires <date>` | Optional: an ISO 8601 date after which the key stops working |
+| `--expires <date>` | Optional: a date, or a date and time with `Z` or an offset, in ISO 8601, after which the key stops working |
 
 The command prints two things:
 

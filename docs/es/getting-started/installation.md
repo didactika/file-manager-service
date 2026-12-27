@@ -80,7 +80,7 @@ docker compose run --rm --no-deps --entrypoint node api dist/main.keys.js \
 | `--id admin` | El nombre de la clave: letras, dígitos, `_` y `-`, hasta 64. Pasa a formar parte de la clave e identifica en el registro de auditoría quién hizo cada petición |
 | `--scopes …` | Lo que puede hacer la clave. Estos siete ámbitos permiten todas las llamadas de las guías |
 | `--libraries <list>` | Opcional: las bibliotecas que puede ver la clave de servicio, cada una como `<provider>/<external id>`, o `<provider>` para todas las de un proveedor, como `s3/media-example,bunny-stream`; por defecto, `*`, todas las bibliotecas |
-| `--expires <date>` | Opcional: una fecha ISO 8601 a partir de la cual la clave deja de funcionar |
+| `--expires <date>` | Opcional: una fecha, o una fecha y hora con `Z` o un desfase, en ISO 8601, a partir de la cual la clave deja de funcionar |
 
 El comando imprime dos cosas:
 

@@ -23,7 +23,7 @@ Every call to the API carries a credential in the header `Authorization: Bearer 
    | `--id` | Required. The name of the key: a letter or digit, then letters, digits, `_` and `-`, up to 64 characters. It is part of the key and names its caller in the audit log as `key:<id>` |
    | `--scopes` | Required. The scopes, separated by commas. An unknown scope is refused |
    | `--libraries` | Optional. The libraries the key may see, separated by commas: `<provider>/<external id>` for one library, `<provider>` for every library of a provider; `*`, every library, by default |
-   | `--expires` | Optional. An ISO 8601 date after which the key stops working |
+   | `--expires` | Optional. A date, or a date and time with `Z` or an offset, in ISO 8601, after which the key stops working |
 
    The command writes nothing anywhere; it only prints:
 

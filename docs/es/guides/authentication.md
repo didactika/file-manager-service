@@ -23,7 +23,7 @@ Cada llamada a la API lleva una credencial en la cabecera `Authorization: Bearer
    | `--id` | Obligatoria. El nombre de la clave: una letra o un dígito y después letras, dígitos, `_` y `-`, hasta 64 caracteres. Forma parte de la clave e identifica a quien llama en el registro de auditoría como `key:<id>` |
    | `--scopes` | Obligatoria. Los ámbitos, separados por comas. Un ámbito desconocido se rechaza |
    | `--libraries` | Opcional. Las bibliotecas que puede ver la clave, separadas por comas: `<provider>/<external id>` para una biblioteca, `<provider>` para todas las de un proveedor; por defecto, `*`, todas las bibliotecas |
-   | `--expires` | Opcional. Una fecha ISO 8601 a partir de la cual la clave deja de funcionar |
+   | `--expires` | Opcional. Una fecha, o una fecha y hora con `Z` o un desfase, en ISO 8601, a partir de la cual la clave deja de funcionar |
 
    El comando no escribe nada en ningún sitio; solo imprime:
 

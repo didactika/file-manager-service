@@ -1,0 +1,19 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+participant "IssueRead\nGrantRunner" as runner
+participant "Rendition\nPicker" as picker
+participant "Storage\nProvider" as provider
+
+opt la variante es audio, con más de una candidata
+  runner -> picker : lightestWithAudio(file, renditions)
+  loop de la más ligera en adelante, hasta que una responda
+    picker -> provider : read(rendition, first byte)
+  end
+  picker --> runner : la primera que responde, o la más ligera
+end
+
+@enduml

@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 90
+
+state "openFile" as openFile {
+  state "Files asked" as Asked
+  state "Files shown" as Shown
+  state "Not found" as Refused
+
+  [*] -down-> Asked : Application reads one file or several
+  Asked -down-> Shown : System answers\nthe visible files
+  Asked -down-> Refused : System answers 404,\nor 410 file_deleted
+  Shown -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Application: names files by uuid
+    System: answers only visible libraries
+  end note
+}
+
+@enduml

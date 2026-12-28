@@ -21,8 +21,8 @@ Análisis: [README](../../../analysis/use-cases/operateService/README.md)
 | --- | --- | --- |
 | `OperationsController` | controlador | `src/modules/operations/operations.controller.ts` |
 | `OperationsService.queue`, `metrics`, `prometheus`, `databaseReady` | servicio | `src/modules/operations/operations.service.ts` |
-| `FileManagerWorker.saveResult`, `answerExhausted`, `onIdle` | trabajador | `src/modules/worker/file-manager.worker.ts` |
-| `BaseWorker`, `RoutedWorker` | trabajador | `src/modules/queue/` |
+| `FileManagerWorker.saveResult`, `answerExhausted`, `onIdle` | worker | `src/modules/worker/file-manager.worker.ts` |
+| `BaseWorker`, `RoutedWorker` | worker | `src/modules/queue/` |
 | `RetentionRunner` | ejecutor de trabajos | `src/modules/worker/runners/retention.runner.ts` |
 | `AuthGuard`, `AuditService` | guardián, servicio | `src/modules/auth/auth.guard.ts`, `src/modules/audit/audit.service.ts` |
 

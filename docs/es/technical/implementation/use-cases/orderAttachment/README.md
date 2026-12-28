@@ -19,8 +19,8 @@ Diseño: [README](../../../design/use-cases/orderAttachment/README.md)
 
 | Elemento | Tipo | Ubicación | Verificado |
 | --- | --- | --- | --- |
-| `OrderSubscriberService.takeAttachment` | suscriptor | `src/modules/orders/order-subscriber.service.ts:187` | sí |
-| `OrderSubscriberService.queueAttachment` | suscriptor | `src/modules/orders/order-subscriber.service.ts:224` | sí |
+| `OrderSubscriberService.takeAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts:187` | sí |
+| `OrderSubscriberService.queueAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts:224` | sí |
 | `StoreAttachmentRunner.run` | ejecutor de trabajos | `src/modules/attachments/store-attachment.runner.ts:43` | sí |
 | `AttachmentReplacePolicy.decide` | regla | `src/modules/attachments/attachment-replace-policy.ts:30` | sí |
 | `AttachmentsService.storeForOrder` | servicio | `src/modules/attachments/attachments.service.ts:196` | sí |

@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "deleteFolder" as deleteFolder {
+  state "Borrado pedido" as Asked
+  state "Borrada" as Deleted
+  state "Rechazada" as Refused
+
+  [*] -down-> Asked : Aplicación nombra una carpeta
+  Asked -down-> Deleted : Sistema la borra con sus subcarpetas
+  Asked -down-> Refused : Sistema encuentra archivos dentro\no no encuentra la carpeta
+  Deleted -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: nombra la ruta
+    Sistema: nunca borra archivos
+  end note
+}
+
+@enduml

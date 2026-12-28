@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "createFolder" as createFolder {
+  state "Carpeta pedida" as Asked
+  state "Creada" as Created
+  state "Rechazada" as Refused
+
+  [*] -down-> Asked : Aplicación da una ruta
+  Asked -down-> Created : Sistema guarda la carpeta
+  Asked -down-> Refused : Sistema informa de una ruta errónea\no de una biblioteca no visible
+  Created -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: nombra la ruta
+    Sistema: crear dos veces no es un error
+  end note
+}
+
+@enduml

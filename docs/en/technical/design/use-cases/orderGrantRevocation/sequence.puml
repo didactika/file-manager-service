@@ -1,0 +1,28 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Ordering service" as actor
+participant "OrderSubscriber\nService" as subscriber
+database "PostgreSQL" as db
+participant "RevokeRead\nGrantRunner" as runner
+participant "Grants\nService" as grants
+participant "Order\nAnswers" as answers
+
+actor -> subscriber : revoke_read_grant (bus)
+subscriber -> db : inbox; queue REVOKE_READ_GRANT
+runner -> answers : answered(order uuid)?
+runner -> db : begin
+runner -> grants : revokeOwned(identity, requester, uuids)
+grants -> db : set revoked_at
+alt none of them is its own
+  runner -> answers : answer read_grant_revocation_refused
+else some revoked
+  runner -> answers : answer read_grant_revoked
+end
+runner -> db : commit
+answers --> actor : one answer, sent by the publisher
+
+@enduml

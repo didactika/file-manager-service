@@ -19,13 +19,13 @@ Requisitos: [README](../../../requirements/use-cases/synchroniseLibrary/README.m
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| API HTTP | frontera | Recibe la petición y el seguimiento de la tarea. |
-| Gestor de bibliotecas | control | Crea la tarea o responde la que está en marcha. |
-| Sincronizador | control | Lee el proveedor página a página, adopta, pone al día y quita. |
-| Guardián del estado de los archivos | control | Aplica el estado de cada archivo conocido y olvida los que faltan. |
-| Pasarela de proveedores | control | Lista la biblioteca. |
-| Trabajador | control | Ejecuta una página por trabajo; cada página encola la siguiente. |
-| Biblioteca, Archivo, Tarea, Evento | entidad | La biblioteca, sus archivos, el avance y los hechos. |
+| LibrariesApi | frontera | Recibe la petición de sincronizar. |
+| AccessGuard | control | Comprueba la clave o el token, el permiso de la ruta y las bibliotecas que la identidad puede ver. |
+| LibraryController | control | Inicia la sincronización y lee la biblioteca página a página. |
+| JobController | control | Toma los trabajos de la cola, los ejecuta y los reintenta. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| FileStateController | control | Aplica a un archivo lo que dice el proveedor y publica solo lo que cambió. |
+| Task, Job, File | entidad | El trabajo largo, sus páginas y los registros. |
 
 ## Colaboración
 
@@ -33,4 +33,4 @@ Requisitos: [README](../../../requirements/use-cases/synchroniseLibrary/README.m
 
 ## Notas
 
-Cada página encola la siguiente porque un proveedor solo da el comienzo de una página junto con la anterior. Adoptar una página no necesita ninguna llamada más al proveedor: la lista dice nombre, tamaño, estado, versiones y adjuntos. Un adjunto adoptado cuya clave termina en `-auto` se registra como `generated`; los demás, como `manual`.
+Cada página encola la siguiente porque un proveedor solo da el comienzo de una página junto con la anterior. Adoptar una página no necesita ninguna llamada más al proveedor: la lista dice nombre, tamaño, estado, variantes y adjuntos. Un adjunto adoptado cuya clave termina en `-auto` se registra como `generated`; los demás, como `manual`.

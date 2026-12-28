@@ -19,11 +19,11 @@ Requisitos: [README](../../../requirements/use-cases/shareFile/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| API HTTP | frontera | Recibe la creación y la revocación de permisos. |
-| Guardián de acceso | control | Comprueba `grants:create` y las bibliotecas que la identidad puede ver. |
-| Gestor de permisos | control | Comprueba el archivo y la versión, crea el token y guarda su huella. |
-| Pasarela de proveedores | control | Indica las versiones del archivo. |
-| Archivo, Permiso de lectura | entidad | El archivo compartido y el permiso. |
+| GrantsApi | frontera | Recibe las rutas de permisos de lectura. |
+| AccessGuard | control | Comprueba la clave o el token, el permiso de la ruta y las bibliotecas que la identidad puede ver. |
+| ReadGrantController | control | Emite, consulta y revoca permisos de lectura. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| File, ReadGrant | entidad | El archivo y el permiso. |
 
 ## Colaboración
 

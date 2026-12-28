@@ -1,0 +1,21 @@
+@startuml
+' generated (index); edit the use-case cards, not this file
+!theme plain
+skinparam linetype polyline
+left to right direction
+
+actor "Aplicación" as A_Application
+
+rectangle "file-manager-service" {
+  package "Adjuntos" {
+    usecase "Guardar los adjuntos de un archivo" as UC_keepAttachments
+  }
+}
+
+A_Application --> UC_keepAttachments
+
+legend
+  No dibujados: 20 casos de uso de otros paquetes
+end legend
+
+@enduml

@@ -1,37 +1,38 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Operator" as actor
-participant "LibrariesService" as service
+actor "Operador" as actor
+participant "Libraries\nService" as service
 database "PostgreSQL" as db
-participant "LibrarySyncRunner" as start
-participant "LibrarySyncPageRunner" as page
-participant "StorageProvider" as provider
-participant "FileStateService" as state
+participant "Library\nSyncRunner" as start
+participant "LibrarySync\nPageRunner" as page
+participant "Storage\nProvider" as provider
+participant "FileState\nService" as state
 
 actor -> service : POST /v1/libraries/{provider}/{external_id}/sync
-service -> provider : require listing
-alt a task is queued or running
-  service --> actor : 202 that task
+service -> provider : exige listado
+alt hay una tarea encolada o en marcha
+  service --> actor : 202 esa tarea
 else
-  service -> db : insert task, queue LIBRARY_SYNC (one transaction)
-  service --> actor : 202 task
+  service -> db : inserta la tarea, encola LIBRARY_SYNC (una transacción)
+  service --> actor : 202 tarea
 end
-start -> db : task running, queue page 1 with startedAt
-loop each page
+start -> db : tarea en marcha, encola la página 1 con startedAt
+loop cada página
   page -> provider : list(cursor, maxPageSize)
-  page -> state : apply(known file, listed state)
-  page -> db : adopt unknown files without a mark, file_imported (one transaction)
-  page -> db : synced_at, counters
-  opt next cursor
-    page -> db : queue the next page
+  page -> state : apply(archivo conocido, estado listado)
+  page -> db : adopta los archivos desconocidos sin marca, file_imported (una transacción)
+  page -> db : synced_at, contadores
+  opt cursor siguiente
+    page -> db : encola la página siguiente
   end
 end
-loop batches of 500
-  page -> state : forget(available file not listed since startedAt)
+loop lotes de 500
+  page -> state : forget(archivo disponible no listado desde startedAt)
 end
-page -> db : finish task, outbox library_synchronised (one transaction)
+page -> db : termina la tarea; bandeja de salida: library_synchronised (una transacción)
 
 @enduml

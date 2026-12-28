@@ -15,8 +15,8 @@ sourceOfTruth: code
 | RF-002 | An operator can set and rotate the credentials of a library, as values or as references to mounted secrets; they are checked at the provider before they are kept and are never returned. | Must | `LibrariesService.setCredentials`, `SecretStore` | UC-001 |
 | RF-003 | An application can create a file and receive a grant to upload its content straight to the provider, an address of the service when the module cannot sign, or have the provider copy it from an HTTPS address. | Must | `FilesService.create`, `UploadsService.receive` | UC-002 |
 | RF-004 | A file becomes available only when the provider has its content, learned from an upload through the service, a provider notice or a check repeated every few seconds while the file is new and less often afterwards. | Must | `FileStateService.apply`, `UploadVerificationRunner` | UC-002, UC-008 |
-| RF-005 | An application can list files with filters and pages, read them, change their name, folder and metadata, read their state again at the provider and delete them, one by one or up to 10,000 at a time. | Must | `FilesService`, `BatchRunner`, `TasksService` | UC-003 |
-| RF-006 | An application can list, create and delete folders of a library; a folder that holds files is not deleted. | Should | `FoldersService` | UC-003 |
+| RF-005 | An application can list files with filters and pages, read them, change their name, folder and metadata, read their state again at the provider and delete them, one by one or up to 10,000 at a time. | Must | `FilesService`, `BatchRunner`, `TasksService` | UC-003, UC-012 to UC-015 |
+| RF-006 | An application can list, create and delete folders of a library; a folder that holds files is not deleted. | Should | `FoldersService` | UC-016, UC-017, UC-018 |
 | RF-007 | An application can issue a read grant for a rendition of an available file, with an expiry and a number of uses, and revoke it. | Must | `GrantsService.create`, `revoke` | UC-004 |
 | RF-008 | Anyone with the address of a valid grant can read the file: redirected to an address the provider signed for a few minutes, or served by the service when the module cannot sign. | Must | `GrantsService.redeem` | UC-005 |
 | RF-009 | An application can store, list, read and delete the attachments of a file, one by one with write conditions or up to 64 at once. | Must | `AttachmentsService` | UC-006 |
@@ -25,7 +25,10 @@ sourceOfTruth: code
 | RF-012 | An operator can read health, the queue and the figures of the last hour; failed jobs are announced with `notification_generated`, and operational records are deleted after their retention. | Must | `OperationsService`, `FileManagerWorker`, `RetentionRunner` | UC-009 |
 | RF-013 | Another service can ask for a read grant with the order `issue_read_grant` and receives one answer, `read_grant_issued` or `read_grant_refused`. | Should | `OrderSubscriberService`, `IssueReadGrantRunner` | UC-010 |
 | RF-014 | Another service can ask for an attachment to be stored with the order `store_attachment`, saying whether an existing one may be replaced, and receives one answer, `attachment_stored` or `attachment_refused`. | Should | `OrderSubscriberService`, `StoreAttachmentRunner` | UC-011 |
-| RF-015 | Every change to a library, a file or an attachment is published as an event on the message broker, with the change. | Must | `EventOutbox`, `EventPublisherService` | UC-001, UC-002, UC-003, UC-006, UC-007, UC-008 |
+| RF-015 | Every change to a library, a file or an attachment is published as an event on the message broker, with the change. | Must | `EventOutbox`, `EventPublisherService` | UC-001, UC-002, UC-006 to UC-008, UC-013 to UC-015 |
+| RF-016 | Another service can ask for the content of an attachment with the order `read_attachment` and receives one answer, `attachment_read` or `attachment_read_refused`. | Should | `OrderSubscriberService`, `ReadAttachmentRunner` | UC-019 |
+| RF-017 | Another service can revoke the read grants its orders obtained with the order `revoke_read_grant` and receives one answer, `read_grant_revoked` or `read_grant_revocation_refused`. | Should | `OrderSubscriberService`, `RevokeReadGrantRunner` | UC-020 |
+| RF-018 | An operator can create a service key and the keys that sign and seal messages with a command that stores nothing. | Must | `main.keys` | UC-021 |
 
 ## Non-functional
 

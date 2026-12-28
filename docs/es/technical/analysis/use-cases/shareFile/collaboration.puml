@@ -2,24 +2,24 @@
 !theme plain
 hide empty members
 skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
 top to bottom direction
 
-class "Application" as user <<actor>>
-class "HTTP API" as api <<boundary>>
-class "Access guard" as guard <<control>>
-class "Grant manager" as manager <<control>>
-class "Provider gateway" as gateway <<control>>
-class "File" as file <<entity>>
-class "Read grant" as grant <<entity>>
+class "Aplicación" as user <<actor>>
+class GrantsApi <<boundary>>
+class AccessGuard <<control>>
+class ReadGrantController <<control>>
+class ProviderGateway <<control>>
+class File <<entity>>
+class ReadGrant <<entity>>
 
-user --> api : 1: create(rendition, duration, uses)
-api --> guard : 2: grants:create, libraries
-api --> manager : 3: create
-manager --> file : 4: is it available?
-manager --> gateway : 5: renditions of the file
-manager --> grant : 6: keep the fingerprint of the token
-user --> api : 7: revoke
-api --> manager : 8: revoke(uuid)
-manager --> grant : 9: mark revoked
+user -down-> GrantsApi : 1: POST, GET, DELETE
+GrantsApi -down-> AccessGuard : 2: authorize(scope, libraries)
+GrantsApi -down-> ReadGrantController : 3: create(), get(), revoke()
+ReadGrantController -down-> File : 4: find(uuid)
+ReadGrantController -down-> ProviderGateway : 5: renditions()
+ReadGrantController -down-> ReadGrant : 6: create(tokenHash)
+ReadGrantController -down-> ReadGrant : 7: revoke()
 
 @enduml

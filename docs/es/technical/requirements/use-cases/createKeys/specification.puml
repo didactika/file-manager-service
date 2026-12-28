@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "createKeys" as createKeys {
+  state "Comando ejecutado" as Run
+  state "Claves impresas" as Printed
+  state "Opciones erróneas" as Wrong
+
+  [*] -down-> Run : Operador ejecuta keys
+  Run -down-> Printed : Sistema imprime clave y entrada
+  Run -down-> Wrong : Sistema informa de una opción errónea
+  Printed -down-> [*]
+  Wrong -down-> [*]
+
+  note on link
+    Operador: dice qué puede hacer la clave
+    Sistema: imprime, no guarda nada
+  end note
+}
+
+@enduml

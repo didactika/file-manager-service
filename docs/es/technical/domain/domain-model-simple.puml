@@ -5,16 +5,16 @@ hide circle
 skinparam linetype polyline
 top to bottom direction
 
-class ProviderModule
-class Library
-class File
-class Attachment
-class ReadGrant
-class Folder
-class Upload
-class Rendition
-class Order
-class Event
+class "Módulo de proveedor" as ProviderModule
+class "Biblioteca" as Library
+class "Archivo" as File
+class "Adjunto" as Attachment
+class "Permiso de lectura" as ReadGrant
+class "Carpeta" as Folder
+class "Subida" as Upload
+class "Variante" as Rendition
+class "Orden" as Order
+class "Evento" as Event
 
 ProviderModule "1" -- "0..*" Library
 Library "1" *-- "0..*" File

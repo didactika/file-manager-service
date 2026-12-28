@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Files\nController" as controller
+participant "Files\nService" as service
+participant "Storage\nProvider" as provider
+participant "FileState\nService" as state
+database "PostgreSQL" as db
+
+actor -> controller : POST /v1/files/{uuid}/refresh
+controller -> service : refresh(identity, uuid)
+service -> db : busca el archivo en una biblioteca visible
+service -> provider : stat(ref)
+service -> state : apply(state)
+state -> db : actualiza o borra el archivo, guarda el hecho
+alt ya no está
+  service --> controller : 404
+else se mantiene
+  service --> controller : archivo
+  controller --> actor : 200
+end
+
+@enduml

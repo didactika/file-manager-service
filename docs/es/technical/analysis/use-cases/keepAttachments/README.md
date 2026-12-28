@@ -19,11 +19,12 @@ Requisitos: [README](../../../requirements/use-cases/keepAttachments/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| API HTTP | frontera | Recibe las rutas de adjuntos y sus condiciones. |
-| Guardián de acceso | control | Comprueba `files:read` o `attachments:write` y las bibliotecas que la identidad puede ver. |
-| Gestor de adjuntos | control | Comprueba condiciones y tamaños, escribe en el proveedor y guarda las fichas con sus hechos. |
-| Pasarela de proveedores | control | Escribe, lee y borra el contenido de los adjuntos. |
-| Adjunto, Evento | entidad | La ficha del adjunto y los hechos. |
+| AttachmentsApi | frontera | Recibe las rutas de adjuntos. |
+| AccessGuard | control | Comprueba la clave o el token, el permiso de la ruta y las bibliotecas que la identidad puede ver. |
+| AttachmentController | control | Escribe los adjuntos con sus condiciones y guarda sus fichas. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| EventOutbox | control | Escribe cada evento en la transacción de su cambio. |
+| File, Attachment, Event | entidad | El archivo, la ficha y lo que se comunica. |
 
 ## Colaboración
 

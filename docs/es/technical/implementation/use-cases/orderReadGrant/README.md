@@ -19,14 +19,14 @@ Diseño: [README](../../../design/use-cases/orderReadGrant/README.md)
 
 | Elemento | Tipo | Ubicación | Verificado |
 | --- | --- | --- | --- |
-| `OrderSubscriberService.handlers` | suscriptor | `src/modules/orders/order-subscriber.service.ts:136` | sí |
-| `OrderSubscriberService.queueGrant` | suscriptor | `src/modules/orders/order-subscriber.service.ts:178` | sí |
+| `OrderSubscriberService.handlers` | subscriber | `src/modules/orders/order-subscriber.service.ts:136` | sí |
+| `OrderSubscriberService.queueGrant` | subscriber | `src/modules/orders/order-subscriber.service.ts:178` | sí |
 | `IssueReadGrantRunner.run` | ejecutor de trabajos | `src/modules/grants/issue-read-grant.runner.ts:52` | sí |
 | `RenditionPicker.lightestWithAudio` | servicio | `src/modules/grants/rendition-picker.ts:36` | sí |
 | `RenditionChoice.withAudio` | regla | `src/modules/grants/rendition-choice.ts:23` | sí |
 | `OrderAnswers.uuidOf` | servicio | `src/modules/orders/order-answers.ts:45` | sí |
 | `OrderIdentity.of` | identidad | `src/modules/orders/order-identity.ts:32` | sí |
-| `FileManagerWorker.answerExhausted` | trabajador | `src/modules/worker/file-manager.worker.ts:217` | sí |
+| `FileManagerWorker.answerExhausted` | worker | `src/modules/worker/file-manager.worker.ts:217` | sí |
 
 ## Pruebas
 

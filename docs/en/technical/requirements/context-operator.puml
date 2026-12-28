@@ -1,0 +1,21 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 80
+skinparam ranksep 60
+top to bottom direction
+title Context - Operator
+
+state "KEYS_PRINTED" as KEYS_PRINTED
+state "LIBRARY_READY" as LIBRARY_READY
+state "LIBRARY_SYNCED" as LIBRARY_SYNCED
+state "SERVICE_WATCHED" as SERVICE_WATCHED
+
+[*] -down-> KEYS_PRINTED : createKeys
+KEYS_PRINTED -down-> LIBRARY_READY : registerLibrary
+LIBRARY_READY -down-> LIBRARY_SYNCED : synchroniseLibrary
+LIBRARY_SYNCED -down-> SERVICE_WATCHED : operateService
+SERVICE_WATCHED -down-> [*]
+
+@enduml

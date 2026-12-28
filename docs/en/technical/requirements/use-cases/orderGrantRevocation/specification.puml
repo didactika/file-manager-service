@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "orderGrantRevocation" as orderGrantRevocation {
+  state "Order taken" as Taken
+  state "Queued" as Queued
+  state "Answered" as Answered
+
+  [*] -down-> Taken : Ordering service publishes revoke_read_grant
+  Taken -down-> Queued : System stores it and queues one job
+  Taken -right-> Answered : System answers invalid_order
+  Queued -down-> Answered : System revokes its grants\nand writes the answer
+  Taken -left-> [*] : System drops an\nuntrusted order
+  Answered -down-> [*]
+
+  note on link
+    Ordering service: names its grants
+    System: revokes only its own, answers once
+  end note
+}
+
+@enduml

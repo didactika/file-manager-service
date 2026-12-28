@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-001, RF-002
+entryPoints: "GET /v1/providers, GET /v1/providers/:provider, GET /v1/libraries, GET /v1/libraries/:provider, POST /v1/libraries/:provider, GET /v1/libraries/:provider/:external_id, PATCH /v1/libraries/:provider/:external_id, DELETE /v1/libraries/:provider/:external_id, PUT /v1/libraries/:provider/:external_id/credentials, GET /v1/providers/bunny-stream/video-libraries, POST /v1/providers/bunny-stream/video-libraries, POST /v1/providers/bunny-stream/video-libraries/:id/registration, PUT /v1/providers/bunny-stream/video-libraries/:id/webhook, POST /v1/providers/bunny-storage/storage-zones"
 includes: 
 extends: 
 ---
@@ -67,6 +68,8 @@ A library is a place where a provider keeps files: a bucket, a container, a vide
 | A6 | 2 | The operator changes the name or the settings in the block of the provider (`PATCH /v1/libraries/{provider}/{external_id}`). | Saves them; writes `library_updated` when the name changed. A block that names another place at the provider answers `422 library_place_fixed`. | End |
 | A7 | 2 | The operator removes the library (`DELETE /v1/libraries/{provider}/{external_id}`). | Deletes it with its credentials, files, folders and what hangs from them, writes `library_removed` and answers `204`; the content stays at the provider. | End |
 | A8 | any | The identity may not see the library. | Answers `404`, as if it did not exist. | End |
+| A9 | 1 | The operator or an application lists the libraries, or reads one (`GET /v1/libraries`, `GET /v1/libraries/{provider}`, `GET /v1/libraries/{provider}/{external_id}`), with the scope `files:read`. | Answers only the libraries the identity may see. | End |
+| A10 | 2 | The deployment holds the key of a Bunny account. | Lists and creates video libraries, registers one with its webhook, and creates storage zones (`/v1/providers/bunny-stream/video-libraries`, `/v1/providers/bunny-storage/storage-zones`). | End |
 
 ## Business rules
 

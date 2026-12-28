@@ -4,12 +4,12 @@ skinparam linetype polyline
 hide empty description
 
 state "orderAttachment" as orderAttachment {
-  state " " as Start
-  state " " as Taken
-  state " " as Queued
-  state " " as Deciding
-  state " " as Writing
-  state " " as Answered
+  state "Waiting" as Start
+  state "Order taken" as Taken
+  state "Queued" as Queued
+  state "Deciding" as Deciding
+  state "Writing" as Writing
+  state "Answered" as Answered
 
   [*] --> Start
   Start --> Taken : Ordering service publishes store_attachment with replace

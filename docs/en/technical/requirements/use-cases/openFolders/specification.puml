@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 90
+
+state "openFolders" as openFolders {
+  state "Folders asked" as Asked
+  state "Folders shown" as Shown
+  state "Not found" as Refused
+
+  [*] -down-> Asked : Application lists the folders
+  Asked -down-> Shown : System answers them\nwith their files
+  Asked -down-> Refused : System finds\nno visible library
+  Shown -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Application: asks, by parent
+    System: counts the files of each
+  end note
+}
+
+@enduml

@@ -2,28 +2,29 @@
 !theme plain
 hide empty members
 skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
 top to bottom direction
 
-class "Operator" as user <<actor>>
-class "HTTP API" as api <<boundary>>
-class "Library manager" as manager <<control>>
-class "Worker" as worker <<control>>
-class "Synchroniser" as sync <<control>>
-class "Provider gateway" as gateway <<control>>
-class "File state keeper" as state <<control>>
-class "Task" as task <<entity>>
-class "File" as file <<entity>>
-class "Event" as event <<entity>>
+class "Operador" as user <<actor>>
+class LibrariesApi <<boundary>>
+class AccessGuard <<control>>
+class LibraryController <<control>>
+class JobController <<control>>
+class ProviderGateway <<control>>
+class FileStateController <<control>>
+class Task <<entity>>
+class Job <<entity>>
+class File <<entity>>
 
-user --> api : 1: synchronise(library)
-api --> manager : 2: synchronise
-manager --> task : 3: create, or answer the running one
-worker --> sync : 4: one page per job
-sync --> gateway : 5: list(cursor)
-sync --> state : 6: apply known files
-sync --> file : 7: adopt unknown files
-sync --> event : 8: file_imported
-sync --> task : 9: counters, close
-sync --> event : 10: library_synchronised
+user -down-> LibrariesApi : 1: POST sync
+LibrariesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+LibrariesApi -down-> LibraryController : 3: synchronise(library)
+LibraryController -down-> Task : 4: createOrFind()
+LibraryController -down-> Job : 5: enqueue(LIBRARY_SYNC)
+JobController -down-> LibraryController : 6: syncPage(cursor)
+LibraryController -down-> ProviderGateway : 7: list(cursor)
+LibraryController -down-> FileStateController : 8: apply(state)
+LibraryController -down-> File : 9: adopt(listed)
 
 @enduml

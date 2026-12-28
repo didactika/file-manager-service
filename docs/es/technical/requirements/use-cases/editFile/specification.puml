@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "editFile" as editFile {
+  state "Cambio pedido" as Asked
+  state "Guardado" as Saved
+  state "Tarea en marcha" as Task
+  state "Rechazado" as Refused
+
+  [*] -down-> Asked : Aplicación cambia uno o varios archivos
+  Asked -down-> Saved : Sistema guarda lo que difiere\ny escribe file_updated
+  Asked -down-> Task : Sistema toma un lote de más de 100
+  Task -down-> Saved : Sistema lo ejecuta por partes
+  Asked -down-> Refused : Sistema no encuentra un archivo visible
+  Task -down-> [*] : Sistema la cierra como fallida
+  Saved -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: nombra archivos y cambios
+    Sistema: guarda y comunica solo cambios reales
+  end note
+}
+
+@enduml

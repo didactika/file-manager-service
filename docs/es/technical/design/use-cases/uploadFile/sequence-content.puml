@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Storage\nProvider" as provider
+database "PostgreSQL" as db
+participant "Uploads\nService" as uploads
+participant "Upload\nVerificationRunner" as runner
+participant "FileState\nService" as state
+
+alt la concesión es una dirección del servicio
+  actor -> uploads : PUT /v1/uploads/{token}
+  uploads -> provider : write(flujo por el contador de bytes)
+  uploads -> provider : stat(ref)
+  uploads -> state : apply(state)
+  uploads --> actor : 200 available
+else el contenido va al proveedor
+  actor -> provider : contenido, con la concesión firmada
+  runner -> provider : stat(ref), al principio cada pocos segundos
+  runner -> state : apply(state)
+end
+state -> db : actualiza el archivo a available; bandeja de salida: file_available (una transacción)
+
+@enduml

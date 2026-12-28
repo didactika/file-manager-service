@@ -1,0 +1,22 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Operator" as actor
+participant "main.keys" as command
+participant "Service\nKeyFormat" as format
+participant "EventCrypto" as crypto
+
+actor -> command : --id --scopes
+command -> command : check the arguments
+command -> command : random secret, Argon2id
+command -> format : write(id, secret)
+command --> actor : key and entry
+actor -> command : --event-keys --namespace
+command -> command : generateKeyPairSync()
+command -> crypto : fingerprint(publicKey)
+command --> actor : keys and entries
+
+@enduml

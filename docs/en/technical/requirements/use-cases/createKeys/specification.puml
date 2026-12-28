@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "createKeys" as createKeys {
+  state "Command run" as Run
+  state "Keys printed" as Printed
+  state "Wrong options" as Wrong
+
+  [*] -down-> Run : Operator runs keys
+  Run -down-> Printed : System prints key and entry
+  Run -down-> Wrong : System reports a wrong option
+  Printed -down-> [*]
+  Wrong -down-> [*]
+
+  note on link
+    Operator: says what the key may do
+    System: prints, stores nothing
+  end note
+}
+
+@enduml

@@ -1,0 +1,52 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 70
+top to bottom direction
+
+package "Nivel 1 - Núcleo" <<level1>> {
+  class "Archivo" as File {
+    uuid
+    name
+    folder
+    media_type
+    size_bytes
+    status
+    provider_ref
+    metadata
+  }
+}
+
+package "Nivel 3 - Detalle" <<level3>> {
+  class "Orden" as Order {
+    request
+    requester
+  }
+  class "Evento" as Event {
+    uuid
+    fired_at
+  }
+}
+
+package "Nivel 4 - Apoyo" <<level4>> {
+  class "Tarea" as Task
+  class "Trabajo" as Job
+  class "Marca de borrado" as DeletionMark
+  class "Entrada de auditoría" as AuditEntry
+}
+
+Order "0..*" -up- "1" File : pregunta por
+Order "1" -down- "0..1" Event : se responde con
+File "1" -down- "0..*" Event : se comunica con
+Task "0..1" -up- "0..*" Job : se lleva a cabo con
+Job "0..*" -up- "0..1" File : comprueba
+DeletionMark "0..1" -up- "0..1" File : recuerda
+AuditEntry "0..*" -up- "0..1" File : registra
+
+legend
+  No dibujado: la biblioteca, su módulo y lo que cuelga de un archivo, en el diagrama principal
+end legend
+@enduml

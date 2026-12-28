@@ -1,6 +1,8 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam nodesep 40
+skinparam wrapWidth 100
 top to bottom direction
 
 actor "Application" as app

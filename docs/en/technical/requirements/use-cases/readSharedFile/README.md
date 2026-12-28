@@ -2,12 +2,13 @@
 id: UC-005
 name: readSharedFile
 title: Read a file with a grant
-actor: Other system
+actor: OtherSystem
 package: Sharing
 status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-008
+entryPoints: "GET /v1/content/:token, HEAD /v1/content/:token"
 includes: 
 extends: 
 ---
@@ -47,18 +48,19 @@ The other system received an address from an application. It holds no key of the
 
 | Step | Actor | System |
 | --- | --- | --- |
-| 1 | Opens the address of the grant (`GET /v1/content/{token}`), with no other credential. | Checks the form of the token and counts one use with a single conditional statement that requires the grant not revoked, not expired and with uses left. |
-| 2 |  | Writes the use in the audit log. |
-| 3 |  | When the module can sign, answers `302` to an address of the provider for the rendition of the grant, signed for `READ_URL_SECONDS`. |
+| 1 | Opens the address of the grant (`GET /v1/content/{token}`), with no other credential. | Checks the form of the token, that the grant is active and that its file is `available`. |
+| 2 |  | When the module can sign, signs an address of the provider for the rendition of the grant, lasting `READ_URL_SECONDS` and never beyond the grant. |
+| 3 |  | Counts one use with a single conditional statement that requires the grant not revoked, not expired and with uses left, writes it in the audit log and answers `302`. |
 | 4 | Reads the content from the provider. |  |
 
 ## Alternative flows
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 3 | The module cannot sign an address. | Reads the rendition from the provider and streams it with `200`, its media type and its size. | End |
+| A1 | 2 | The module cannot sign an address. | Opens the content at the provider, counts the use and streams it with `200`, or `206` for one byte range, cut when the grant expires or is revoked. | End |
 | A2 | 1 | No grant has this token. | Answers `404`. | End |
-| A3 | 1 | The grant was revoked, has expired or has no uses left. | Answers `410` with `grant_revoked`, `grant_expired` or `grant_exhausted`, and writes the refusal in the audit log. | End |
+| A3 | 1 | The grant was revoked, has expired or has no uses left, or its file is no longer `available`. | Answers `410 grant_gone` with the reason and writes the refusal in the audit log. | End |
+| A4 | 1 | The other system asks with `HEAD`. | Answers the media type and size with the same checks, without counting a use. | End |
 
 ## Business rules
 

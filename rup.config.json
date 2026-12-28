@@ -58,5 +58,14 @@
     "persistence": "PostgreSQL with Prisma 7",
     "testing": "Vitest"
   },
-  "traceTag": "@rup"
+  "traceTag": "@rup",
+  "languages": {
+    "en": "docs/en/technical",
+    "es": "docs/es/technical"
+  },
+  "interface": "api, commands",
+  "writtenBy": {
+    "edition": "pro",
+    "version": "2.2.0"
+  }
 }

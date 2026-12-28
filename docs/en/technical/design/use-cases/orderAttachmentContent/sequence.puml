@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Ordering service" as actor
+participant "OrderSubscriber\nService" as subscriber
+database "PostgreSQL" as db
+participant "ReadAttachment\nRunner" as runner
+participant "Attachments\nService" as attachments
+participant "Storage\nProvider" as provider
+participant "Order\nAnswers" as answers
+
+actor -> subscriber : read_attachment (bus)
+subscriber -> db : inbox; queue READ_ATTACHMENT
+runner -> answers : answered(order uuid)?
+runner -> attachments : stored(identity, file, kind)
+attachments -> db : read the file and its attachments
+alt not found, too large or not text
+  runner -> answers : answer attachment_read_refused
+else readable
+  runner -> attachments : read(file, attachment)
+  attachments -> provider : read the content
+  runner -> answers : answer attachment_read
+end
+answers --> actor : one answer, sent by the publisher
+
+@enduml

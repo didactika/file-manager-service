@@ -2,12 +2,13 @@
 id: UC-008
 name: receiveProviderNotice
 title: Recibir un aviso del proveedor
-actor: Storage provider
+actor: StorageProvider
 package: Files
 status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-011
+entryPoints: "POST /v1/providers/:provider/webhooks/:external_id, PROVIDER_NOTIFICATION"
 includes: 
 extends: 
 ---
@@ -23,12 +24,12 @@ extends:
 | Campo | Valor |
 | --- | --- |
 | Actor | Proveedor de almacenamiento |
-| Paquete | Files |
+| Paquete | Archivos |
 | Objetivo | Decir al servicio que algo le pasó a un archivo, para que su registro siga al proveedor. |
 | Tipo | Primario, esencial |
 | Nivel | Objetivo de usuario |
 | Requisito | RF-011 |
-| Entidades del dominio | File, Library, Job, Event, AuditEntry |
+| Entidades del dominio | Archivo, Biblioteca, Trabajo, Evento, Entrada de auditoría |
 
 ## Contexto
 
@@ -50,7 +51,7 @@ Algunos proveedores, como una biblioteca de vídeos que codifica lo que recibe, 
 | 1 | Envía un aviso a `POST /v1/providers/{provider}/webhooks/{external_id}`, sin ninguna clave del servicio. | Abre la biblioteca que la dirección nombra con su proveedor y su `external_id`, y exige la capacidad `webhooks`. |
 | 2 |  | Pide al módulo que compruebe la firma del cuerpo en bruto con el secreto de la biblioteca y que lea qué archivo nombra el aviso. |
 | 3 |  | Encola un trabajo `PROVIDER_NOTIFICATION` para esa biblioteca y ese archivo, y responde `202`. |
-| 4 |  | El trabajador busca el archivo por su lugar en el proveedor, lee allí su estado y lo aplica: `file_available` cuando el contenido quedó listo, `file_updated` cuando cambió su tamaño o su duración, `file_deleted` cuando un archivo disponible ya no está. |
+| 4 |  | El worker busca el archivo por su lugar en el proveedor, lee allí su estado y lo aplica: `file_available` cuando el contenido quedó listo, `file_updated` cuando cambió su tamaño o su duración, `file_deleted` cuando un archivo disponible ya no está. |
 
 ## Flujos alternativos
 
@@ -66,7 +67,7 @@ Algunos proveedores, como una biblioteca de vídeos que codifica lo que recibe, 
 
 | ID | Regla |
 | --- | --- |
-| RN-004 | Un archivo `pending` que el proveedor no tiene no se borra. |
+| RN-004 | Un archivo `pending_upload` que el proveedor no tiene no se borra. |
 | RN-015 | Un aviso es una pista: el estado se lee en el proveedor antes de cambiar nada. |
 | RN-019 | El mismo trabajo no se encola dos veces mientras uno no ha terminado. |
 

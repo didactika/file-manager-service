@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "createFolder" as createFolder {
+  state "Folder asked" as Asked
+  state "Created" as Created
+  state "Refused" as Refused
+
+  [*] -down-> Asked : Application gives a path
+  Asked -down-> Created : System saves the folder
+  Asked -down-> Refused : System reports a wrong path\nor no visible library
+  Created -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Application: names the path
+    System: creating twice is not an error
+  end note
+}
+
+@enduml

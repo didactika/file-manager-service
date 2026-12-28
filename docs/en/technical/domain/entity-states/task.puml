@@ -2,6 +2,11 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "queued" as Queued
+state "running" as Running
+state "completed" as Completed
+state "failed" as Failed
+state "cancelled" as Cancelled
 
 [*] --> Queued : synchronisation or batch over 100 asked for
 Queued --> Running : the worker starts its first job (started_at)

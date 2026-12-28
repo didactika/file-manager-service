@@ -2,12 +2,13 @@
 id: UC-005
 name: readSharedFile
 title: Leer un archivo con un permiso
-actor: Other system
+actor: OtherSystem
 package: Sharing
 status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-008
+entryPoints: "GET /v1/content/:token, HEAD /v1/content/:token"
 includes: 
 extends: 
 ---
@@ -23,12 +24,12 @@ extends:
 | Campo | Valor |
 | --- | --- |
 | Actor | Otro sistema |
-| Paquete | Sharing |
+| Paquete | Compartición |
 | Objetivo | Leer el contenido de un archivo con la dirección de un permiso de lectura y nada más. |
 | Tipo | Primario, esencial |
 | Nivel | Objetivo de usuario |
 | Requisito | RF-008 |
-| Entidades del dominio | ReadGrant, File, Rendition, AuditEntry |
+| Entidades del dominio | Permiso de lectura, Archivo, Variante, Entrada de auditoría |
 
 ## Contexto
 
@@ -47,18 +48,19 @@ El otro sistema recibió una dirección de una aplicación. No tiene ninguna cla
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Abre la dirección del permiso (`GET /v1/content/{token}`), sin ninguna otra credencial. | Comprueba la forma del token y cuenta un uso con una sola sentencia condicional que exige que el permiso no esté revocado, no haya caducado y le queden usos. |
-| 2 |  | Escribe el uso en el registro de auditoría. |
-| 3 |  | Si el módulo puede firmar, responde `302` a una dirección del proveedor para la versión del permiso, firmada durante `READ_URL_SECONDS`. |
+| 1 | Abre la dirección del permiso (`GET /v1/content/{token}`), sin ninguna otra credencial. | Comprueba la forma del token, que el permiso está activo y que su archivo está `available`. |
+| 2 |  | Si el módulo puede firmar, firma una dirección del proveedor para la variante del permiso, que dura `READ_URL_SECONDS` y nunca más que el permiso. |
+| 3 |  | Cuenta un uso con una sola sentencia condicional que exige que el permiso no esté revocado ni caducado y que le queden usos, lo escribe en el registro de auditoría y responde `302`. |
 | 4 | Lee el contenido en el proveedor. |  |
 
 ## Flujos alternativos
 
 | ID | Empieza en el paso | Condición | Comportamiento | Termina |
 | --- | --- | --- | --- | --- |
-| A1 | 3 | El módulo no puede firmar una dirección. | Lee la versión en el proveedor y la envía como flujo con `200`, su tipo de medio y su tamaño. | Fin |
+| A1 | 2 | El módulo no puede firmar una dirección. | Abre el contenido en el proveedor, cuenta el uso y lo transmite con `200`, o `206` para un rango de bytes, cortado cuando el permiso caduca o se revoca. | Fin |
 | A2 | 1 | Ningún permiso tiene este token. | Responde `404`. | Fin |
-| A3 | 1 | El permiso está revocado, ha caducado o no le quedan usos. | Responde `410` con `grant_revoked`, `grant_expired` o `grant_exhausted`, y escribe el rechazo en el registro de auditoría. | Fin |
+| A3 | 1 | El permiso se revocó, ha caducado o no le quedan usos, o su archivo ya no está `available`. | Responde `410 grant_gone` con el motivo y escribe el rechazo en el registro de auditoría. | Fin |
+| A4 | 1 | El otro sistema pregunta con `HEAD`. | Responde el tipo de medio y el tamaño con las mismas comprobaciones, sin contar ningún uso. | Fin |
 
 ## Reglas de negocio
 

@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "deleteFolder" as deleteFolder {
+  state "Deletion asked" as Asked
+  state "Deleted" as Deleted
+  state "Refused" as Refused
+
+  [*] -down-> Asked : Application names a folder
+  Asked -down-> Deleted : System deletes it and its subfolders
+  Asked -down-> Refused : System finds files inside\nor no such folder
+  Deleted -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Application: names the path
+    System: never deletes files
+  end note
+}
+
+@enduml

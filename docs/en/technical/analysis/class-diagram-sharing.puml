@@ -1,0 +1,38 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class GrantsApi <<boundary>>
+class ContentApi <<boundary>>
+class AttachmentsApi <<boundary>>
+class AccessGuard <<control>>
+class ReadGrantController <<control>>
+class ProviderGateway <<control>>
+class AttachmentController <<control>>
+class EventOutbox <<control>>
+class File <<entity>>
+class ReadGrant <<entity>>
+class AuditEntry <<entity>>
+class Attachment <<entity>>
+class Event <<entity>>
+
+GrantsApi -down-> AccessGuard
+GrantsApi -down-> ReadGrantController
+ReadGrantController -down-> File
+ReadGrantController -down-> ProviderGateway
+ReadGrantController -down-> ReadGrant
+ContentApi -down-> ReadGrantController
+ReadGrantController -down-> AuditEntry
+AttachmentsApi -down-> AccessGuard
+AttachmentsApi -down-> AttachmentController
+AttachmentController -down-> File
+AttachmentController -down-> Attachment
+AttachmentController -down-> ProviderGateway
+AttachmentController -down-> EventOutbox
+EventOutbox -down-> Event
+
+@enduml

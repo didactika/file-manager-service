@@ -4,25 +4,25 @@ skinparam linetype polyline
 hide empty description
 
 state "orderReadGrant" as orderReadGrant {
-  state " " as Start
-  state " " as Taken
-  state " " as Queued
-  state " " as Deciding
-  state " " as Answered
+  state "En espera" as Start
+  state "Orden tomada" as Taken
+  state "Encolada" as Queued
+  state "Decidiendo" as Deciding
+  state "Respondida" as Answered
 
   [*] --> Start
-  Start --> Taken : Ordering service publishes issue_read_grant
-  Taken --> [*] : System acknowledges an untrusted or invalid order without answer
-  Taken --> Queued : System stores it through the inbox and queues one job
-  Queued --> Deciding : System finds the file and the rendition
-  Deciding --> Deciding : for audio, System passes over a rendition\nthe provider cannot serve and tries the next lightest
-  Deciding --> Queued : System cannot read the renditions now and tries again
-  Deciding --> Answered : System writes read_grant_issued with the grant, or read_grant_refused
-  Answered --> [*] : Ordering service receives the one answer
+  Start --> Taken : Servicio que ordena publica issue_read_grant
+  Taken --> [*] : Sistema confirma sin respuesta una orden no fiable o no válida
+  Taken --> Queued : Sistema la guarda en la bandeja de entrada y encola un trabajo
+  Queued --> Deciding : Sistema busca el archivo y la variante
+  Deciding --> Deciding : para audio, Sistema salta una variante que el proveedor\nno puede servir y prueba la siguiente más ligera
+  Deciding --> Queued : Sistema no puede leer las variantes ahora y reintenta
+  Deciding --> Answered : Sistema escribe read_grant_issued con el permiso, o read_grant_refused
+  Answered --> [*] : Servicio que ordena recibe la única respuesta
 
   note on link
-    Ordering service: publishes, waits for one answer
-    System: stores once, issues, answers once
+    Servicio que ordena: publica, espera una respuesta
+    Sistema: guarda una vez, emite, responde una vez
   end note
 }
 

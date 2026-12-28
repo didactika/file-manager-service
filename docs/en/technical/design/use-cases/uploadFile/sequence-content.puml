@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Application" as actor
+participant "Storage\nProvider" as provider
+database "PostgreSQL" as db
+participant "Uploads\nService" as uploads
+participant "Upload\nVerificationRunner" as runner
+participant "FileState\nService" as state
+
+alt the grant is an address of the service
+  actor -> uploads : PUT /v1/uploads/{token}
+  uploads -> provider : write(stream through the byte counter)
+  uploads -> provider : stat(ref)
+  uploads -> state : apply(state)
+  uploads --> actor : 200 available
+else the content goes to the provider
+  actor -> provider : content, with the signed grant
+  runner -> provider : stat(ref), every few seconds at first
+  runner -> state : apply(state)
+end
+state -> db : update file to available, outbox file_available (one transaction)
+
+@enduml

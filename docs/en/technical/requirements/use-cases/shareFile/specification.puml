@@ -4,10 +4,10 @@ skinparam linetype polyline
 hide empty description
 
 state "shareFile" as shareFile {
-  state " " as Start
-  state " " as Checking
-  state " " as Granted
-  state " " as Revoked
+  state "Not shared" as Start
+  state "Checking" as Checking
+  state "Granted" as Granted
+  state "Revoked" as Revoked
 
   [*] --> Start
   Start --> Checking : Application asks for a grant with rendition, duration and uses

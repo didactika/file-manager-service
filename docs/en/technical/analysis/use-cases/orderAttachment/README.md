@@ -19,12 +19,13 @@ Requirements: [README](../../../requirements/use-cases/orderAttachment/README.md
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Order intake | boundary | Reads the order, checks it, answers an invalid attachment at once, stores and queues the rest. |
-| Worker | control | Runs the job of the order. |
-| Replace policy | control | Turns `replace` and the attachment there now into write conditions or a refusal. |
-| Attachment manager | control | Writes under the conditions and saves the sheet with the answer. |
-| Order answers | control | Writes the one answer of the order. |
-| Order, Attachment, Event | entity | The order, the attachment and the answer. |
+| OrderConsumer | boundary | Takes the order from the bus and checks it. |
+| JobController | control | Claims the jobs of the queue, runs and retries them. |
+| OrderController | control | Runs the order once and writes its answer. |
+| AttachmentController | control | Decides from `replace` and writes the attachment. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| EventOutbox | control | Writes each event in the transaction of its change. |
+| Order, Job, Attachment, Event | entity | The order, its job, the sheet and the answer. |
 
 ## Collaboration
 

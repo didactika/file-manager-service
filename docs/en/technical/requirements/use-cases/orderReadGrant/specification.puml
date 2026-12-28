@@ -4,11 +4,11 @@ skinparam linetype polyline
 hide empty description
 
 state "orderReadGrant" as orderReadGrant {
-  state " " as Start
-  state " " as Taken
-  state " " as Queued
-  state " " as Deciding
-  state " " as Answered
+  state "Waiting" as Start
+  state "Order taken" as Taken
+  state "Queued" as Queued
+  state "Deciding" as Deciding
+  state "Answered" as Answered
 
   [*] --> Start
   Start --> Taken : Ordering service publishes issue_read_grant

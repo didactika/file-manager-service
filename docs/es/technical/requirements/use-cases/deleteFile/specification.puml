@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 160
+
+state "deleteFile" as deleteFile {
+  state "Borrado pedido" as Asked
+  state "Borrado aquí" as Forgotten
+  state "Tarea en marcha" as Task
+  state "Retirada pendiente" as Pending
+  state "Rechazado" as Refused
+
+  [*] -down-> Asked : Aplicación borra uno o varios archivos
+  Asked -down-> Forgotten : Sistema borra el registro\ny escribe file_deleted
+  Asked -right-> Task : Sistema toma un lote\nde más de 100
+  Task -down-> Forgotten : Sistema lo ejecuta por partes
+  Forgotten -down-> Pending : Sistema no puede quitar\nel contenido ahora
+  Forgotten -down-> [*] : Sistema quita el contenido
+  Pending -down-> [*] : Sistema lo quita con un trabajo
+  Asked -down-> Refused : Sistema responde 404 o 410
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: nombra archivos
+    Sistema: borra primero aquí y luego en el proveedor
+  end note
+}
+
+@enduml

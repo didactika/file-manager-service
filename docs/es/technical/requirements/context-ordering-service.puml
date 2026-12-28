@@ -1,0 +1,23 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 80
+skinparam ranksep 60
+top to bottom direction
+title Contexto - Servicio que ordena
+
+state "PERMISO_RESPONDIDO" as GRANT_ANSWERED
+state "PERMISO_REVOCADO" as GRANT_REVOKED
+state "ADJUNTO_RESPONDIDO" as ATTACHMENT_ANSWERED
+state "CONTENIDO_RESPONDIDO" as CONTENT_ANSWERED
+
+[*] -down-> GRANT_ANSWERED : orderReadGrant
+GRANT_ANSWERED -down-> GRANT_REVOKED : orderGrantRevocation
+[*] -down-> ATTACHMENT_ANSWERED : orderAttachment
+[*] -down-> CONTENT_ANSWERED : orderAttachmentContent
+GRANT_REVOKED -down-> [*]
+ATTACHMENT_ANSWERED -down-> [*]
+CONTENT_ANSWERED -down-> [*]
+
+@enduml

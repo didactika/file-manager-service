@@ -2,27 +2,29 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+skinparam nodesep 240
+skinparam ranksep 80
 
 state "registerLibrary" as registerLibrary {
-  state " " as Start
-  state " " as Checking
-  state " " as Registered
-  state " " as Opening
-  state " " as Ready
+  state "Sin registrar" as Start
+  state "Comprobando" as Checking
+  state "Registrada" as Registered
+  state "Abriendo" as Opening
+  state "Lista" as Ready
 
   [*] --> Start
-  Start --> Checking : Operator registers provider, name and the block of the provider
-  Checking --> Start : System reports an unknown module, an existing library or a wrong setting
-  Checking --> Registered : System saves the library and writes library_registered
-  Registered --> Opening : Operator sets the credentials
-  Opening --> Registered : System reports unknown, missing or refused credentials
-  Opening --> Ready : System opens the library at the provider and keeps the credentials
-  Ready --> Ready : Operator changes the name or the settings
-  Ready --> [*] : Operator removes the library
+  Start --> Checking : Operador registra proveedor, nombre\ny el bloque del proveedor
+  Checking -up-> Start : Sistema informa de un módulo desconocido,\nuna biblioteca existente o un ajuste erróneo
+  Checking --> Registered : Sistema guarda la biblioteca y escribe library_registered
+  Registered --> Opening : Operador pone las credenciales
+  Opening -up-> Registered : Sistema informa de credenciales\ndesconocidas, ausentes o rechazadas
+  Opening --> Ready : Sistema abre la biblioteca en el proveedor y guarda las credenciales
+  Ready --> Ready : Operador cambia el nombre o los ajustes
+  Ready --> [*] : Operador quita la biblioteca
 
   note on link
-    Operator: registers, then sets credentials
-    System: checks with the module and the provider, then saves
+    Operador: registra y luego pone credenciales
+    Sistema: comprueba con el módulo y el proveedor, y guarda
   end note
 }
 

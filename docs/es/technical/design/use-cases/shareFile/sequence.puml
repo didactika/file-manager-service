@@ -1,37 +1,38 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Application" as actor
-participant "GrantsController" as controller
-participant "GrantsService" as service
-participant "FilesService" as files
-participant "StorageProvider" as provider
+actor "Aplicación" as actor
+participant "Grants\nController" as controller
+participant "Grants\nService" as service
+participant "Files\nService" as files
+participant "Storage\nProvider" as provider
 database "access_grant" as table
 
 actor -> controller : POST /v1/files/{uuid}/grants
 controller -> service : create(identity, uuid, body)
 service -> files : find(identity, uuid)
-alt not available
+alt no disponible
   service --> controller : 409 file_not_available
 else
-  opt rendition is not original
+  opt la variante no es original
     service -> provider : renditions(ref)
-    alt unknown rendition
+    alt variante desconocida
       service --> controller : 404
     end
   end
-  service -> service : token = 256 random bits
-  service -> table : insert (sha256 of token, expiry, max uses, creator)
-  service --> controller : grant and address
+  service -> service : token = 256 bits aleatorios
+  service -> table : inserta (sha256 del token, caducidad, usos máximos, creador)
+  service --> controller : permiso y dirección
 end
 controller --> actor : 201
 
 actor -> controller : DELETE /v1/grants/{uuid}
 controller -> service : revoke(identity, uuid)
-service -> files : find(identity, file of the grant)
-service -> table : set revoked_at
+service -> files : find(identity, archivo del permiso)
+service -> table : pone revoked_at
 controller --> actor : 204
 
 @enduml

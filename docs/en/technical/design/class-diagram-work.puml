@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 50
+top to bottom direction
+
+class FileManagerWorker
+abstract class RoutedWorker
+abstract class BaseWorker
+class ProcessQueueService
+class "UploadsService\nWebhooksService\nTasksService" as Others
+class FileStateService
+class EventOutbox
+class EventStores
+class EventPublisherService
+
+FileManagerWorker -|> RoutedWorker
+RoutedWorker -|> BaseWorker
+BaseWorker --> ProcessQueueService
+Others --> ProcessQueueService
+Others --> FileStateService
+FileStateService --> EventOutbox
+EventOutbox --> EventStores
+EventPublisherService --> EventStores
+@enduml

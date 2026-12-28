@@ -19,10 +19,10 @@ Requisitos: [README](../../../requirements/use-cases/readSharedFile/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| Direcciones públicas | frontera | Recibe la dirección del permiso; no necesita clave. |
-| Gestor de permisos | control | Cuenta el uso, dice por qué se rechaza un permiso y elige una redirección o un flujo. |
-| Pasarela de proveedores | control | Firma una dirección de lectura o lee el contenido. |
-| Permiso de lectura, Entrada de auditoría | entidad | El permiso y su contador; el rastro de cada uso y de cada rechazo. |
+| ContentApi | frontera | La dirección de un permiso, que no necesita clave. |
+| ReadGrantController | control | Comprueba el permiso, cuenta su uso y lo registra. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| ReadGrant, AuditEntry | entidad | El permiso y el registro de cada uso o rechazo. |
 
 ## Colaboración
 

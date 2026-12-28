@@ -2,12 +2,13 @@
 id: UC-010
 name: orderReadGrant
 title: Order a read grant through the bus
-actor: Ordering service
+actor: OrderingService
 package: Orders
 status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-013
+entryPoints: "{namespace}.issue_read_grant, ISSUE_READ_GRANT"
 includes: 
 extends: 
 ---
@@ -59,10 +60,10 @@ A service that processes files, for example one that needs the audio of a video,
 
 | ID | Starts at step | Condition | Behaviour | Ends |
 | --- | --- | --- | --- | --- |
-| A1 | 1 | The signature is wrong, or missing when required, or the order does not follow its schema. | Acknowledges and logs it, never retries it, and answers nothing. | End |
+| A1 | 1 | The signature is wrong, or missing when required, or the order does not name its request, requester and file. | Acknowledges and logs it, never retries it, and answers nothing. An order that names them and does not follow its schema otherwise is answered `read_grant_refused` with `invalid_order`. | End |
 | A2 | 2 | Storing the order fails. | The order goes to `ORDER_RETRY_QUEUE` (`<ORDER_QUEUE>.retry` by default) and, after `ORDER_MAX_ATTEMPTS`, to `ORDER_DEAD_LETTER_QUEUE` (`<ORDER_QUEUE>.dead` by default). | End |
 | A3 | 2 | The same order arrives again, or its job runs again. | The inbox does nothing twice, the job is not queued twice, and a job that finds the answer stops. | End |
-| A4 | 3 | The file does not exist, or its content has not arrived. | Writes `read_grant_refused` with `file_not_found` (`retryable: false`) or `file_not_available` (`retryable: true`). | End |
+| A4 | 3 | The file does not exist, or its content will not arrive (`failed` or `expired`). | Writes `read_grant_refused` with `file_not_found` or `file_not_available`. While the file is `pending_upload` or `processing`, the job waits and looks again every `ORDER_PENDING_RETRY_MS`. | End |
 | A5 | 4 | No rendition has audio, or the rendition named does not exist. | Writes `read_grant_refused` with `no_audio` or `rendition_not_found`. | End |
 | A6 | 4 | The provider cannot tell the renditions now. | The job is tried again by the queue. | Step 3 |
 | A7 | 3 | The job runs out of attempts. | Writes `read_grant_refused` with `retries_exhausted` (`retryable: true`) when the order has no answer yet. | End |

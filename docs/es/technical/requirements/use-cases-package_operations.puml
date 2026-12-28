@@ -1,0 +1,23 @@
+@startuml
+' generated (index); edit the use-case cards, not this file
+!theme plain
+skinparam linetype polyline
+left to right direction
+
+actor "Operador" as A_Operator
+
+rectangle "file-manager-service" {
+  package "Operaciones" {
+    usecase "Operar el servicio" as UC_operateService
+    usecase "Crear claves" as UC_createKeys
+  }
+}
+
+A_Operator --> UC_operateService
+A_Operator --> UC_createKeys
+
+legend
+  No dibujados: 19 casos de uso de otros paquetes
+end legend
+
+@enduml

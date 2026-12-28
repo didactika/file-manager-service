@@ -19,12 +19,12 @@ Requirements: [README](../../../requirements/use-cases/registerLibrary/README.md
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| HTTP API | boundary | Receives the routes of libraries and credentials. |
-| Access guard | control | Checks the key or token, the scope `libraries:admin` and the libraries the identity may see. |
-| Library manager | control | Validates settings and credentials, saves the library and its credentials. |
-| Provider gateway | control | Opens the library at the provider to prove that it exists and that the credentials work. |
-| Event outbox | control | Writes the event with the change. |
-| Library | entity | The registered library and its credentials. |
+| LibrariesApi | boundary | Receives the library routes. |
+| AccessGuard | control | Checks the key or token, the scope of the route and the libraries the identity may see. |
+| LibraryController | control | Registers libraries and checks their settings and credentials. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| EventOutbox | control | Writes each event in the transaction of its change. |
+| Library, LibraryCredential, ProviderModule, Event | entity | What is registered, how it is opened and what is told. |
 
 ## Collaboration
 

@@ -1,9 +1,16 @@
 {
   "kind": "service",
+  "standard": { "external": ["technical"], "brand": "didactika" },
   "slug": "file-manager-service",
   "title": { "en": "File manager service", "es": "Servicio gestor de archivos" },
   "summary": {
     "en": "One API to create, organise, read, share and delete files at any storage provider, with the content sent straight to the provider, short-lived read grants for other systems, provider credentials kept only in the service, and every change published as an event.",
     "es": "Una sola API para crear, organizar, leer, compartir y eliminar archivos en cualquier proveedor de almacenamiento, con el contenido enviado directamente al proveedor, permisos de lectura de corta duración para otros sistemas, credenciales de los proveedores guardadas solo en el servicio y cada cambio publicado como un evento."
+  },
+  "redirects": {
+    "technical/requirements/use-cases/manageFiles": "technical/requirements/use-cases/openFiles",
+    "technical/analysis/use-cases/manageFiles": "technical/analysis/use-cases/openFiles",
+    "technical/design/use-cases/manageFiles": "technical/design/use-cases/openFiles",
+    "technical/implementation/use-cases/manageFiles": "technical/implementation/use-cases/openFiles"
   }
 }

@@ -47,13 +47,13 @@ other system ──(6) GET /v1/content/{token} ──► file manager ──302�
 The service keeps a record of each file (its `uuid`, name, folder, metadata and state) so that listing, filtering and access rules are the same for every provider.
 Files created outside the service are adopted by a synchronisation, asked for when
 needed and never run on its own. A synchronisation removes only files whose content had
-arrived and that the provider no longer has; a file still arriving (`pending`) is kept.
+arrived and that the provider no longer has; a file still arriving (`pending_upload`) is kept.
 
 Lists answer HAL pages as @didactika/prisma-autoread does (`data`, `pagination`,
 `_links`; `page` and `limit`). `GET /v1/libraries/{provider}/{external_id}/files` also pages by
 `cursor` and filters by `folder`,
-`status` (`pending` or `available`), `media_type` (`video/*` is accepted), `language`
-(the file has that tag), `q` (the name contains it, whatever the case) and
+`status`, `media_type` (`video/*` is accepted),
+`q` (the name contains it, whatever the case) and
 `updated_since`. Folders filter by `parent` (only those directly inside it) and the
 attachments of a file by `kind`. A parameter the contract does
 not have answers `400`.

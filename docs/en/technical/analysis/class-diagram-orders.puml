@@ -1,0 +1,35 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class OrderConsumer <<boundary>>
+class JobController <<control>>
+class OrderController <<control>>
+class ReadGrantController <<control>>
+class EventOutbox <<control>>
+class AttachmentController <<control>>
+class ProviderGateway <<control>>
+class Order <<entity>>
+class Job <<entity>>
+class File <<entity>>
+class ReadGrant <<entity>>
+class Event <<entity>>
+class Attachment <<entity>>
+
+OrderConsumer -down-> Order
+OrderConsumer -down-> Job
+JobController -down-> OrderController
+OrderController -down-> File
+OrderController -down-> ReadGrantController
+ReadGrantController -down-> ReadGrant
+OrderController -down-> EventOutbox
+EventOutbox -down-> Event
+OrderController -down-> AttachmentController
+AttachmentController -down-> Attachment
+AttachmentController -down-> ProviderGateway
+
+@enduml

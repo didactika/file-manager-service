@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 50
+top to bottom direction
+
+class LibraryResolver
+class ProviderRegistry
+abstract class StorageProvider
+abstract class ObjectStoreProvider
+class "local, s3, gcs, azure-blob,\nwebdav, bunny-storage" as ObjectModules
+class "bunny-stream" as StreamModule
+class ProviderCallsService
+
+LibraryResolver --> ProviderRegistry
+ProviderRegistry --> StorageProvider
+ObjectStoreProvider -up-|> StorageProvider
+ObjectModules -up-|> ObjectStoreProvider
+StreamModule -up-|> StorageProvider
+ObjectModules ..> ProviderCallsService
+StreamModule ..> ProviderCallsService
+@enduml

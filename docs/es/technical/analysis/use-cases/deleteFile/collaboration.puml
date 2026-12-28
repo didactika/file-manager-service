@@ -1,0 +1,34 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Aplicación" as user <<actor>>
+class FilesApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class FileStateController <<control>>
+class ProviderGateway <<control>>
+class JobController <<control>>
+class File <<entity>>
+class DeletionMark <<entity>>
+class Event <<entity>>
+class Job <<entity>>
+class Task <<entity>>
+
+user -down-> FilesApi : 1: DELETE, POST batch
+FilesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FilesApi -down-> FileController : 3: delete(uuids)
+FileController -down-> FileStateController : 4: forget(file)
+FileStateController -down-> File : 5: delete()
+FileStateController -down-> DeletionMark : 6: create()
+FileStateController -down-> Event : 7: record(file_deleted)
+FileController -down-> Job : 8: scheduleDeletion()
+FileController -down-> ProviderGateway : 9: removeMany(refs)
+FileController -down-> Task : 10: [más de 100] create()
+JobController -down-> FileController : 11: deleteMany(chunk)
+
+@enduml

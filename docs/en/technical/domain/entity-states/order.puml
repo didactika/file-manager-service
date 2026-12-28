@@ -2,6 +2,10 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "Received" as Received
+state "Queued" as Queued
+state "Ignored" as Ignored
+state "Answered" as Answered
 
 [*] --> Received : delivered from ORDER_QUEUE
 Received --> Ignored : untrusted, or not following its schema

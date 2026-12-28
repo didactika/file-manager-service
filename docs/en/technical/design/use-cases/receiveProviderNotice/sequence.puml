@@ -1,14 +1,15 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
 actor "Storage provider" as actor
-participant "WebhooksService" as service
-participant "BunnyStreamProvider" as provider
+participant "Webhooks\nService" as service
+participant "BunnyStream\nProvider" as provider
 database "PostgreSQL" as db
-participant "ProviderNotificationRunner" as runner
-participant "FileStateService" as state
+participant "Provider\nNotificationRunner" as runner
+participant "FileState\nService" as state
 
 actor -> service : POST /v1/providers/{provider}/webhooks/{external_id}
 service -> service : open the library, require webhooks

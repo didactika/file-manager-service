@@ -2,12 +2,13 @@
 id: UC-011
 name: orderAttachment
 title: Pedir un adjunto por el bus
-actor: Ordering service
+actor: OrderingService
 package: Orders
 status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-014
+entryPoints: "{namespace}.store_attachment, STORE_ATTACHMENT"
 includes: 
 extends: 
 ---
@@ -22,13 +23,13 @@ extends:
 
 | Campo | Valor |
 | --- | --- |
-| Actor | Servicio solicitante |
-| Paquete | Orders |
+| Actor | Servicio que ordena |
+| Paquete | Órdenes |
 | Objetivo | Guardar un adjunto de un archivo enviando un mensaje, sin sustituir lo que escribió una persona salvo que la orden lo diga. |
 | Tipo | Primario, esencial |
 | Nivel | Objetivo de usuario |
 | Requisito | RF-014 |
-| Entidades del dominio | Order, Attachment, File, Job, Event |
+| Entidades del dominio | Orden, Adjunto, Archivo, Trabajo, Evento |
 
 ## Contexto
 
@@ -36,7 +37,7 @@ Un servicio que produce adjuntos, como subtítulos o miniaturas que genera un pr
 
 ## Precondiciones
 
-- El suscriptor lee `ORDER_QUEUE`, enlazada con la clave de enrutado `<EVENT_NAMESPACE>.store_attachment`.
+- El subscriber lee `ORDER_QUEUE`, enlazada con la clave de enrutado `<EVENT_NAMESPACE>.store_attachment`.
 - Cuando `EVENT_SIGNATURE_CHECK` es `require`, la orden viene firmada por una clave que puede firmar este tipo.
 
 ## Postcondiciones
@@ -48,9 +49,9 @@ Un servicio que produce adjuntos, como subtítulos o miniaturas que genera un pr
 
 | Paso | Actor | Sistema |
 | --- | --- | --- |
-| 1 | Publica `<EVENT_NAMESPACE>.store_attachment` con `request`, `requester`, el archivo, el adjunto (tipo, clave, tipo de medio, contenido, codificación, etiqueta, idioma, origen) y `replace` (`always`, `generated_only` o `never`). | El suscriptor comprueba la firma y valida la orden contra su esquema. |
+| 1 | Publica `<EVENT_NAMESPACE>.store_attachment` con `request`, `requester`, el archivo, el adjunto (tipo, clave, tipo de medio, contenido, codificación, etiqueta, idioma, origen) y `replace` (`always`, `generated_only` o `never`). | El subscriber comprueba la firma y valida la orden contra su esquema. |
 | 2 |  | La guarda a través de la bandeja de entrada y encola un trabajo `STORE_ATTACHMENT`, identificado por el `uuid` de la orden, con prioridad 50. |
-| 3 |  | El trabajador comprueba que la orden aún no tiene respuesta, lee el adjunto guardado ahora y decide según `replace`: escribir sin condición (`always`), con `If-None-Match: *` si no hay ninguno, o con `If-Match` y su huella si el que hay se generó (`generated_only`). |
+| 3 |  | El worker comprueba que la orden aún no tiene respuesta, lee el adjunto guardado ahora y decide según `replace`: escribir sin condición (`always`), con `If-None-Match: *` si no hay ninguno, o con `If-Match` y su huella si el que hay se generó (`generated_only`). |
 | 4 |  | Escribe el contenido en el proveedor y, en una transacción, guarda la ficha y escribe `attachment_stored` con `request` y `requester` con un `uuid` derivado de la orden. |
 | 5 | Recibe `attachment_stored`. |  |
 
@@ -58,8 +59,8 @@ Un servicio que produce adjuntos, como subtítulos o miniaturas que genera un pr
 
 | ID | Empieza en el paso | Condición | Comportamiento | Termina |
 | --- | --- | --- | --- | --- |
-| A1 | 1 | Solo el adjunto de la orden no es válido; su petición, solicitante, archivo y nombres del adjunto sí lo son. | El suscriptor responde en ese momento con `attachment_refused` e `invalid_attachment`. | Fin |
-| A2 | 1 | La orden no es de confianza, o no sigue su esquema por otro motivo. | La confirma y la registra, sin respuesta. | Fin |
+| A1 | 1 | Solo el adjunto de la orden no es válido; su petición, solicitante, archivo y nombres del adjunto sí lo son. | El subscriber responde en ese momento con `attachment_refused` e `invalid_attachment`. | Fin |
+| A2 | 1 | La orden no es de fiar, o no nombra su petición, su solicitante y su archivo. | La confirma y la anota, sin respuesta. Una orden que los nombra y no es válida fuera de su adjunto se responde con `attachment_refused` e `invalid_order`. | Fin |
 | A3 | 3 | `replace` es `never` y ya existe uno, o `generated_only` y lo escribió una persona. | Escribe `attachment_refused` con `exists` o `manual_exists`. | Fin |
 | A3b | 3 | El adjunto guarda una escritura pedida después de la orden, por `fired_at` (otra orden o la API). | Escribe `attachment_refused` con `superseded`, diga lo que diga `replace`. | Fin |
 | A4 | 4 | Alguien cambia el adjunto entre la decisión y la escritura. | La escritura se rechaza por su condición y la decisión se toma otra vez sobre lo que hay ahora, hasta tres veces; después la cola vuelve a probar el trabajo. | Paso 3 |

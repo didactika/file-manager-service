@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Files\nController" as controller
+participant "Files\nService" as service
+participant "Renditions\nCache" as cache
+participant "Storage\nProvider" as provider
+database "PostgreSQL" as db
+
+actor -> controller : GET /v1/libraries/{provider}/{external_id}/files
+controller -> service : list(identity, library, query)
+service -> service : abre la biblioteca para la identidad
+service -> db : cuenta y lee una página, de más nuevo a más antiguo
+opt include=renditions
+  service -> cache : of(library, file)
+  cache -> provider : renditions(ref)\nsolo si lo guardado es antiguo
+end
+service --> controller : página y cursor siguiente
+controller --> actor : 200 HAL
+
+@enduml

@@ -19,12 +19,11 @@ Requirements: [README](../../../requirements/use-cases/receiveProviderNotice/REA
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Public addresses | boundary | Receives the notice; it needs no key. |
-| Notice intake | control | Opens the library, has the module check the signature and queues the job. |
-| Provider gateway | control | Checks the signature and reads the state of the file. |
-| Worker | control | Runs the job. |
-| File state keeper | control | Applies the state and writes the fact. |
-| File, Job, Event | entity | The record, the queued check and the facts. |
+| WebhooksApi | boundary | Receives the signed notices of providers. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| JobController | control | Claims the jobs of the queue, runs and retries them. |
+| FileStateController | control | Applies what the provider says to a file and publishes only what changed. |
+| Job, File, Event | entity | The pending notice, the record and its facts. |
 
 ## Collaboration
 

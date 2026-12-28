@@ -1,14 +1,14 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
 actor "Operator" as actor
-participant "LibrariesController" as controller
-participant "LibrariesService" as service
-participant "ProviderRegistry" as registry
-participant "StorageProvider" as provider
-participant "SecretStore" as secrets
+participant "Libraries\nController" as controller
+participant "Libraries\nService" as service
+participant "Provider\nRegistry" as registry
+participant "Storage\nProvider" as provider
 database "file_manager" as db
 participant "EventOutbox" as outbox
 
@@ -30,19 +30,5 @@ else new
   service --> controller : library
 end
 controller --> actor : 201
-
-actor -> controller : PUT /v1/libraries/{provider}/{external_id}/credentials
-controller -> service : setCredentials(identity, library, body)
-service -> service : check names, resolve secret references
-service -> provider : verifyLibrary(context with the credentials)
-alt the provider refuses
-  provider --> service : ProviderError
-  service --> controller : 422 or 502
-else accepted
-  service -> secrets : encrypt(value)
-  service -> db : upsert library_credential (one transaction)
-  service --> controller : names, sources, dates, last4
-end
-controller --> actor : 200
 
 @enduml

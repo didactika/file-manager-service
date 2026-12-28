@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Application" as user <<actor>>
+class FilesApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class ProviderGateway <<control>>
+class FileStateController <<control>>
+class File <<entity>>
+class Event <<entity>>
+
+user -down-> FilesApi : 1: POST refresh
+FilesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FilesApi -down-> FileController : 3: refresh(uuid)
+FileController -down-> File : 4: find(uuid)
+FileController -down-> ProviderGateway : 5: stat(ref)
+FileController -down-> FileStateController : 6: apply(state)
+FileStateController -down-> File : 7: update() or delete()
+FileStateController -down-> Event : 8: record(fact)
+
+@enduml

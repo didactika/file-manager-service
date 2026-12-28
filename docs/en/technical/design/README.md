@@ -16,7 +16,7 @@ One image runs as four processes. Each entry point names its runtime in `RUNTIME
 | Process | Entry point | What it does | Talks to |
 | --- | --- | --- | --- |
 | `api` | `src/main.api.ts` | The HTTP API v1: libraries, files, folders, attachments, grants, uploads through the service, provider notices, tasks, queue, metrics and health. It runs no background work. | The database; the providers |
-| `worker` | `src/main.worker.ts` | Runs the jobs of the queue: notices, upload checks, synchronisations, batches, orders and retention. Several replicas can run; each job is taken by one. | The database; the providers |
+| `worker` | `src/main.worker.ts` | Runs the jobs of the queue: notices, upload checks, synchronisations, batches, orders, removals at the providers and retention. Several replicas can run; each job is taken by one. | The database; the providers |
 | `publisher` | `src/main.publisher.ts` | Sends the events of the outbox to the broker. | The database; the broker |
 | `subscriber` | `src/main.subscriber.ts` | Takes the orders from the broker, checks them, stores them through the inbox and queues one job per order. It calls no provider. | The broker; the database |
 
@@ -38,6 +38,22 @@ Three choices shape the design. First, **every change writes its event in its ow
 ## Design classes
 
 ![Design classes](./class-diagram.svg)
+
+### Domain services
+
+![Design classes: domain services](./class-diagram-domain.svg)
+
+### Providers
+
+![Design classes: providers](./class-diagram-providers.svg)
+
+### Orders
+
+![Design classes: orders](./class-diagram-orders.svg)
+
+### Jobs and events
+
+![Design classes: jobs and events](./class-diagram-work.svg)
 
 `StorageProvider` is the base of every module. What a module does not implement falls to defaults that answer `501 not_supported`, except the read address, whose default makes the service stream the content, and the renditions, whose default is the original only. `ObjectStoreProvider` turns five operations on keys into files, attachments, deletion and listing, with one layout under the optional prefix of the library:
 
@@ -77,6 +93,8 @@ The repository ships two ways to run the service, with the same image and the sa
 
 ![Data model](./data-model/data-model.svg)
 
+![Data model: what hangs from a file](./data-model/data-model-files.svg)
+
 The database has three schemas. Only `_prisma_migrations` lives in `public`. Times are stored with millisecond precision and a time zone; every identifier that leaves the database is a `uuid`.
 
 `file_manager` holds the libraries, the files and what belongs to them:
@@ -85,7 +103,7 @@ The database has three schemas. Only `_prisma_migrations` lives in `public`. Tim
 | --- | --- | --- |
 | `library` | Each library: its provider and external id (unique together), name and settings | Until removed |
 | `library_credential` | One row per credential: its name, `value` (encrypted with AES-256-GCM) or `reference`, the last four characters of a long value and when it was set | Until the library is removed; a credential is replaced, never removed alone |
-| `file` | The record of each file: `uuid`, folder, name, media type, size, duration, status (`pending`, `available`), fingerprint, the reference at the provider (unique within the library), metadata and when a synchronisation last saw it | Until deleted |
+| `file` | The record of each file: `uuid`, folder, name, media type, size, duration, status (`pending_upload`, `processing`, `available`, `failed`, `expired`), fingerprint, the reference at the provider (unique within the library), metadata and when a synchronisation last saw it | Until deleted |
 | `folder` | Folders, by path (unique within the library) | Until deleted |
 | `attachment` | The sheet of each attachment: kind and key (unique within the file), label, language, origin, fingerprint, media type, size and the reference at the provider | Until deleted, or with its file |
 | `upload` | Pending uploads: protocol, the SHA-256 of the token of an upload through the service, and expiry | Until the upload ends, or until retention finds it expired |
@@ -117,7 +135,7 @@ Removing a library removes its credentials, files and folders, and, through its 
 | --- | --- | --- |
 | UC-001 | [Register and maintain a library](./use-cases/registerLibrary/README.md) | [sequence](./use-cases/registerLibrary/sequence.svg) |
 | UC-002 | [Upload a file](./use-cases/uploadFile/README.md) | [sequence](./use-cases/uploadFile/sequence.svg) |
-| UC-003 | [Find, change and delete files](./use-cases/manageFiles/README.md) | [sequence](./use-cases/manageFiles/sequence.svg) |
+| UC-003 | [Find files](./use-cases/openFiles/README.md) | [sequence](./use-cases/openFiles/sequence.svg) |
 | UC-004 | [Share a file with a read grant](./use-cases/shareFile/README.md) | [sequence](./use-cases/shareFile/sequence.svg) |
 | UC-005 | [Read a file with a grant](./use-cases/readSharedFile/README.md) | [sequence](./use-cases/readSharedFile/sequence.svg) |
 | UC-006 | [Keep attachments of a file](./use-cases/keepAttachments/README.md) | [sequence](./use-cases/keepAttachments/sequence.svg) |
@@ -126,3 +144,13 @@ Removing a library removes its credentials, files and folders, and, through its 
 | UC-009 | [Operate the service](./use-cases/operateService/README.md) | [sequence](./use-cases/operateService/sequence.svg) |
 | UC-010 | [Order a read grant through the bus](./use-cases/orderReadGrant/README.md) | [sequence](./use-cases/orderReadGrant/sequence.svg) |
 | UC-011 | [Order an attachment through the bus](./use-cases/orderAttachment/README.md) | [sequence](./use-cases/orderAttachment/sequence.svg) |
+| UC-012 | [Read a file](./use-cases/openFile/README.md) | [sequence](./use-cases/openFile/sequence.svg) |
+| UC-013 | [Change a file](./use-cases/editFile/README.md) | [sequence](./use-cases/editFile/sequence.svg) |
+| UC-014 | [Refresh a file from its provider](./use-cases/refreshFile/README.md) | [sequence](./use-cases/refreshFile/sequence.svg) |
+| UC-015 | [Delete files](./use-cases/deleteFile/README.md) | [sequence](./use-cases/deleteFile/sequence.svg) |
+| UC-016 | [List the folders](./use-cases/openFolders/README.md) | [sequence](./use-cases/openFolders/sequence.svg) |
+| UC-017 | [Create a folder](./use-cases/createFolder/README.md) | [sequence](./use-cases/createFolder/sequence.svg) |
+| UC-018 | [Delete a folder](./use-cases/deleteFolder/README.md) | [sequence](./use-cases/deleteFolder/sequence.svg) |
+| UC-019 | [Order the content of an attachment through the bus](./use-cases/orderAttachmentContent/README.md) | [sequence](./use-cases/orderAttachmentContent/sequence.svg) |
+| UC-020 | [Order the revocation of read grants through the bus](./use-cases/orderGrantRevocation/README.md) | [sequence](./use-cases/orderGrantRevocation/sequence.svg) |
+| UC-021 | [Create keys](./use-cases/createKeys/README.md) | [sequence](./use-cases/createKeys/sequence.svg) |

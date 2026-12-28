@@ -1,32 +1,36 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Other system" as actor
-participant "GrantsController" as controller
-participant "GrantsService" as service
+actor "Otro sistema" as actor
+participant "Grants\nController" as controller
+participant "Grants\nService" as service
 database "access_grant" as table
-participant "AuditService" as audit
-participant "StorageProvider" as provider
+participant "Audit\nService" as audit
+participant "Storage\nProvider" as provider
 
 actor -> controller : GET /v1/content/{token}
 controller -> service : redeem(token)
-service -> table : UPDATE uses = uses + 1 WHERE not revoked, not expired, uses left
-service -> table : read the grant by the sha256 of the token
-alt no grant
+service -> table : lee el permiso por el sha256 del token
+alt sin permiso
   service --> controller : 404
-else the update counted nothing
-  service -> audit : redeem_grant, grant_revoked / grant_expired / grant_exhausted
-  service --> controller : 410 with the reason
-else counted
-  service -> audit : redeem_grant, ok
-  alt the module can sign
+else revocado, caducado, agotado o archivo no disponible
+  service -> audit : redeem_grant, grant_revoked / grant_expired / grant_exhausted / grant_file_unavailable
+  service --> controller : 410 con el motivo
+else el permiso sirve
+  alt el módulo puede firmar
     service -> provider : signedReadUrl(ref, rendition, READ_URL_SECONDS)
-    controller --> actor : 302 Location
   else
     service -> provider : read(ref, rendition)
-    controller --> actor : 200 content stream
+  end
+  service -> table : UPDATE uses = uses + 1 WHERE no revocado, no caducado, quedan usos
+  alt contado
+    service -> audit : redeem_grant, ok
+    controller --> actor : 302 Location, o 200 contenido en streaming
+  else la actualización no contó nada
+    service --> controller : 410 con el motivo
   end
 end
 

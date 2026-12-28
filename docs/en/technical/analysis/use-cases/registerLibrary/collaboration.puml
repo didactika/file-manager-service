@@ -2,21 +2,29 @@
 !theme plain
 hide empty members
 skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
 top to bottom direction
 
 class "Operator" as user <<actor>>
-class "HTTP API" as api <<boundary>>
-class "Access guard" as guard <<control>>
-class "Library manager" as manager <<control>>
-class "Provider gateway" as gateway <<control>>
-class "Event outbox" as outbox <<control>>
-class "Library" as library <<entity>>
+class LibrariesApi <<boundary>>
+class AccessGuard <<control>>
+class LibraryController <<control>>
+class ProviderGateway <<control>>
+class EventOutbox <<control>>
+class ProviderModule <<entity>>
+class Library <<entity>>
+class LibraryCredential <<entity>>
+class Event <<entity>>
 
-user --> api : 1: register, set credentials
-api --> guard : 2: key, scope, libraries
-api --> manager : 3: register(library) / setCredentials(values)
-manager --> gateway : 4: open the library with them
-manager --> library : 5: save, encrypt the values
-manager --> outbox : 6: library_registered
+user -down-> LibrariesApi : 1: register, set credentials
+LibrariesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+LibrariesApi -down-> LibraryController : 3: register(), setCredentials()
+LibraryController -down-> ProviderModule : 4: validate(settings)
+LibraryController -down-> ProviderGateway : 5: verifyLibrary()
+LibraryController -down-> Library : 6: save()
+LibraryController -down-> LibraryCredential : 7: encryptAndSave()
+LibraryController -down-> EventOutbox : 8: record(library_registered)
+EventOutbox -down-> Event : 9: create()
 
 @enduml

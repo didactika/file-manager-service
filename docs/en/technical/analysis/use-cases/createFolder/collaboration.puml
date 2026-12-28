@@ -1,0 +1,22 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Application" as user <<actor>>
+class FoldersApi <<boundary>>
+class AccessGuard <<control>>
+class FolderController <<control>>
+class Folder <<entity>>
+class File <<entity>>
+
+user -down-> FoldersApi : 1: POST path
+FoldersApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FoldersApi -down-> FolderController : 3: create(library, path)
+FolderController -down-> Folder : 4: [new] create(path)
+FolderController -down-> File : 5: count(path)
+
+@enduml

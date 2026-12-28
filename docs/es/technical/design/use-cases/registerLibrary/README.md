@@ -35,7 +35,13 @@ Análisis: [README](../../../analysis/use-cases/registerLibrary/README.md)
 
 ## Secuencia
 
-![Secuencia](./sequence.svg)
+### Registro
+
+![Secuencia: registro](./sequence.svg)
+
+### Credenciales
+
+![Secuencia: credenciales](./sequence-credentials.svg)
 
 ## Contratos
 

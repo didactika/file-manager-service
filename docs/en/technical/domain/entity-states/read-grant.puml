@@ -2,6 +2,10 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "active" as Active
+state "exhausted" as Exhausted
+state "expired" as Expired
+state "revoked" as Revoked
 
 [*] --> Active : issued for an available file; expires_at by the database clock
 Active --> Active : redeemed, one use counted once the answer is ready
@@ -12,7 +16,7 @@ Exhausted --> [*]
 Expired --> [*]
 Revoked --> [*]
 
-note right of Active
+note left of Active
   The status is computed by the database.
   The use is counted by one conditional
   UPDATE, so two readers cannot both take

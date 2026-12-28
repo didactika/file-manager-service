@@ -2,30 +2,34 @@
 !theme plain
 hide empty members
 skinparam linetype polyline
-top to bottom direction
+skinparam nodesep 60
+skinparam ranksep 60
+left to right direction
 
 class "Application" as user <<actor>>
-class "HTTP API" as api <<boundary>>
-class "Public addresses" as addresses <<boundary>>
-class "File manager" as manager <<control>>
-class "Provider gateway" as gateway <<control>>
-class "File state keeper" as state <<control>>
-class "Worker" as worker <<control>>
-class "File" as file <<entity>>
-class "Upload" as upload <<entity>>
-class "Event" as event <<entity>>
+class FilesApi <<boundary>>
+class UploadsApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class ProviderGateway <<control>>
+class JobController <<control>>
+class FileStateController <<control>>
+class File <<entity>>
+class Upload <<entity>>
+class Job <<entity>>
+class Event <<entity>>
 
-user --> api : 1: create(name, media type)
-api --> manager : 2: create
-manager --> gateway : 3: reserve, sign the grant
-manager --> file : 4: write as pending
-manager --> upload : 5: write the upload
-manager --> event : 6: file_created
-user --> addresses : 7: content (when the service relays it)
-addresses --> gateway : 8: write the stream
-worker --> state : 9: check later
-state --> gateway : 10: read the state
-state --> file : 11: make available
-state --> event : 12: file_available
+user -right-> FilesApi : 1: POST file
+FilesApi -right-> AccessGuard : 2: authorize(scope, libraries)
+FilesApi -right-> FileController : 3: create(library, file)
+FileController -down-> File : 4: create(pending_upload)
+FileController -down-> ProviderGateway : 5: reserve(), uploadGrant()
+FileController -down-> Upload : 6: create()
+FileController -down-> Job : 7: enqueue(UPLOAD_VERIFICATION)
+user -right-> UploadsApi : 8: PUT content
+UploadsApi -right-> FileController : 9: receive(stream)
+JobController -down-> FileStateController : 10: apply(state)
+FileStateController -down-> ProviderGateway : 11: stat(ref)
+FileStateController -down-> Event : 12: record(file_available)
 
 @enduml

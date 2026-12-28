@@ -4,25 +4,25 @@ skinparam linetype polyline
 hide empty description
 
 state "synchroniseLibrary" as synchroniseLibrary {
-  state " " as Start
-  state " " as Queued
-  state " " as Paging
-  state " " as Finishing
-  state " " as Done
+  state "En reposo" as Start
+  state "Encolada" as Queued
+  state "Paginando" as Paging
+  state "Terminando" as Finishing
+  state "Hecha" as Done
 
   [*] --> Start
-  Start --> Queued : Operator asks for a synchronisation
-  Start --> [*] : System answers the running task, or 501 when the module cannot list
-  Queued --> Paging : System marks the task running and reads the first page
-  Paging --> Paging : System applies a page, adopts unknown files and reads the next page
-  Paging --> Finishing : System reaches the last page
-  Finishing --> Done : System removes unlisted available files and writes library_synchronised
-  Paging --> [*] : System closes the task failed after the last attempt
+  Start --> Queued : Operador pide una sincronización
+  Start --> [*] : Sistema responde la tarea en marcha, o 501 cuando el módulo no puede listar
+  Queued --> Paging : Sistema marca la tarea en marcha y lee la primera página
+  Paging --> Paging : Sistema aplica una página, adopta los archivos desconocidos y lee la siguiente
+  Paging --> Finishing : Sistema llega a la última página
+  Finishing --> Done : Sistema quita los archivos disponibles no listados y escribe library_synchronised
+  Paging --> [*] : Sistema cierra la tarea como fallida tras el último intento
   Done --> [*]
 
   note on link
-    Operator: asks, then follows the task
-    System: pages, adopts, removes
+    Operador: pide y sigue la tarea
+    Sistema: pagina, adopta, quita
   end note
 }
 

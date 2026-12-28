@@ -19,13 +19,14 @@ Requirements: [README](../../../requirements/use-cases/uploadFile/README.md)
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| HTTP API | boundary | Receives the request for a file. |
-| Public addresses | boundary | Receives the content of an upload through the service. |
-| File manager | control | Validates the request, reserves the file and writes it with its upload and first check. |
-| Provider gateway | control | Reserves the file, signs the grant or writes the content, reads the state. |
-| File state keeper | control | Applies the state of the provider and writes `file_available` once. |
-| Worker | control | Runs the check job, every few seconds while the file is new. |
-| File, Upload, Job, Event | entity | The record, the pending upload, the check and the facts. |
+| FilesApi | boundary | Receives the creation of a file. |
+| UploadsApi | boundary | Receives the content that goes through the service. |
+| AccessGuard | control | Checks the key or token, the scope of the route and the libraries the identity may see. |
+| FileController | control | Creates the file and hands out its upload. |
+| JobController | control | Claims the jobs of the queue, runs and retries them. |
+| FileStateController | control | Applies what the provider says to a file and publishes only what changed. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| File, Upload, Job, Event | entity | The record, the upload in progress, the check and the facts. |
 
 ## Collaboration
 

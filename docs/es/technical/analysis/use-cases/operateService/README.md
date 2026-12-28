@@ -19,11 +19,11 @@ Requisitos: [README](../../../requirements/use-cases/operateService/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| API HTTP | frontera | Recibe las rutas de salud, cola y métricas. |
-| Guardián de acceso | control | Comprueba `operations:read` y escribe cada rechazo. |
-| Lector de operaciones | control | Cuenta la cola, las llamadas a proveedores, los permisos y las cifras de la biblioteca de mensajería. |
-| Trabajador | control | Ejecuta los trabajos, registra los fallos con su aviso y encola la retención. |
-| Trabajo, Tarea, Entrada de auditoría, Evento | entidad | La cola, el trabajo largo, el rastro de los rechazos y los avisos. |
+| OperationsApi | frontera | Recibe las rutas de salud, cola y métricas. |
+| AccessGuard | control | Comprueba la clave o el token, el permiso de la ruta y las bibliotecas que la identidad puede ver. |
+| JobController | control | Lee la cola, cierra lo que falló y barre lo que cumplió su retención. |
+| EventOutbox | control | Escribe cada evento en la transacción de su cambio. |
+| Job, Task, Event, AuditEntry | entidad | El trabajo, su final y lo que se comunica y se guarda. |
 
 ## Colaboración
 

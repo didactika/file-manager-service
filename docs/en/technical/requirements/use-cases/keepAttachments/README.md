@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-009
+entryPoints: "GET /v1/files/:uuid/attachments, POST /v1/files/:uuid/attachments/batch, GET /v1/files/:uuid/attachments/:kind/:key, PUT /v1/files/:uuid/attachments/:kind/:key, DELETE /v1/files/:uuid/attachments/:kind/:key"
 includes: 
 extends: 
 ---

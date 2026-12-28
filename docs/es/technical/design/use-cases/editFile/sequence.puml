@@ -1,0 +1,35 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Files\nController" as controller
+participant "Files\nService" as service
+database "PostgreSQL" as db
+participant "BatchRunner" as runner
+
+actor -> controller : PATCH /v1/files/{uuid}
+controller -> service : update(identity, uuid, changes)
+service -> db : busca el archivo en una biblioteca visible
+alt nada difiere
+  service --> controller : archivo como estaba
+else algo difiere
+  service -> db : carpeta nueva, archivo y file_updated\n(una transacción)
+  service --> controller : archivo
+end
+controller --> actor : 200
+actor -> controller : POST /v1/files/batch/update
+controller -> service : batchUpdate(identity, body)
+alt más de 100
+  service -> db : inserta la tarea, encola BATCH_UPDATE
+  controller --> actor : 202 tarea
+  runner -> service : updateMany(identity, chunk)
+  runner -> db : mueve los contadores, cierra la tarea
+else hasta 100
+  service -> service : updateMany(identity, items)
+  controller --> actor : 200 results
+end
+
+@enduml

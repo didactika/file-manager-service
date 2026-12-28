@@ -19,11 +19,12 @@ Requirements: [README](../../../requirements/use-cases/keepAttachments/README.md
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| HTTP API | boundary | Receives the routes of attachments and their conditions. |
-| Access guard | control | Checks `files:read` or `attachments:write` and the libraries the identity may see. |
-| Attachment manager | control | Checks conditions and sizes, writes at the provider and saves the sheets with their facts. |
-| Provider gateway | control | Writes, reads and deletes the content of attachments. |
-| Attachment, Event | entity | The sheet of the attachment and the facts. |
+| AttachmentsApi | boundary | Receives the attachment routes. |
+| AccessGuard | control | Checks the key or token, the scope of the route and the libraries the identity may see. |
+| AttachmentController | control | Writes attachments under their conditions and saves their sheets. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| EventOutbox | control | Writes each event in the transaction of its change. |
+| File, Attachment, Event | entity | The file, the sheet and what is told. |
 
 ## Collaboration
 

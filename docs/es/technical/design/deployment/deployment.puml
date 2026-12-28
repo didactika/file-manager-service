@@ -3,11 +3,11 @@
 skinparam linetype polyline
 left to right direction
 
-node "Cluster or Compose host" {
-  node "migrate (job)" as migrate {
+node "Host del clúster o de Compose" {
+  node "migrate (trabajo)" as migrate {
     artifact "prisma migrate deploy" as migrateArt
   }
-  node "api (2 replicas)" as api {
+  node "api (2 réplicas)" as api {
     artifact "main.api.js" as apiArt
   }
   node "worker" as worker {
@@ -19,23 +19,23 @@ node "Cluster or Compose host" {
   node "publisher" as publisher {
     artifact "main.publisher.js" as publisherArt
   }
-  folder "/run/secrets/file-manager\n(read-only)" as secrets
-  folder "/data\n(local library)" as data
+  folder "/run/secrets/file-manager\n(solo lectura)" as secrets
+  folder "/data\n(biblioteca local)" as data
 }
 
-cloud "Storage providers" as storage
+cloud "Proveedores de almacenamiento" as storage
 database "PostgreSQL\nfile_manager, operations, resilientmq" as db
 queue "RabbitMQ" as broker
 
-migrate --> db : migrations
+migrate --> db : migraciones
 api --> db
 worker --> db
 subscriber --> db
 publisher --> db
 api --> storage : HTTPS
 worker --> storage : HTTPS
-subscriber --> broker : orders
-publisher --> broker : events
+subscriber --> broker : órdenes
+publisher --> broker : eventos
 api ..> secrets
 worker ..> secrets
 subscriber ..> secrets

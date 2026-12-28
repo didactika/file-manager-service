@@ -1,0 +1,38 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Application" as actor
+participant "Files\nController" as controller
+participant "Files\nService" as service
+participant "FileState\nService" as state
+database "PostgreSQL" as db
+participant "Storage\nProvider" as provider
+participant "BatchRunner" as runner
+
+actor -> controller : DELETE /v1/files/{uuid}
+controller -> service : delete(identity, uuid)
+service -> state : forget(file)
+state -> db : delete, mark, file_deleted,\nPROVIDER_OBJECT_DELETION (one transaction)
+service -> provider : removeMany(refs)
+alt removed
+  service -> db : cancel the job
+else the provider fails
+  service -> service : leave it to the job
+end
+controller --> actor : 204
+actor -> controller : POST /v1/files/batch/delete
+controller -> service : batchDelete(identity, body)
+alt more than 100
+  service -> db : insert task, queue BATCH_DELETE
+  controller --> actor : 202 task
+  runner -> service : deleteMany(identity, chunk)
+  runner -> db : move the counters, finish the task
+else up to 100
+  service -> service : deleteMany(identity, uuids)
+  controller --> actor : 200 results
+end
+
+@enduml

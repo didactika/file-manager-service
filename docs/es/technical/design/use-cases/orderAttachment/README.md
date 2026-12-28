@@ -19,7 +19,7 @@ Análisis: [README](../../../analysis/use-cases/orderAttachment/README.md)
 
 | Elemento de diseño | Tipo | Código |
 | --- | --- | --- |
-| `OrderSubscriberService.takeAttachment`, `queueAttachment` | suscriptor | `src/modules/orders/order-subscriber.service.ts` |
+| `OrderSubscriberService.takeAttachment`, `queueAttachment` | subscriber | `src/modules/orders/order-subscriber.service.ts` |
 | `StoreAttachmentRunner` | ejecutor de trabajos | `src/modules/attachments/store-attachment.runner.ts` |
 | `AttachmentReplacePolicy.decide` | regla | `src/modules/attachments/attachment-replace-policy.ts` |
 | `AttachmentsService.current`, `storeForOrder` | servicio | `src/modules/attachments/attachments.service.ts` |

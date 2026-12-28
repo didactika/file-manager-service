@@ -19,12 +19,12 @@ Requirements: [README](../../../requirements/use-cases/orderReadGrant/README.md)
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Order intake | boundary | Reads the orders from the bus, checks signatures and schemas, stores them and queues one job. |
-| Worker | control | Runs the job of the order. |
-| Grant manager | control | Checks the file and the rendition and issues the grant. |
-| Order answers | control | Derives the `uuid` of the answer and writes it once. |
-| Field sealer | control | Seals the address for the requester. |
-| Order, Read grant, Event | entity | The order, the grant issued and the answer. |
+| OrderConsumer | boundary | Takes the order from the bus and checks it. |
+| JobController | control | Claims the jobs of the queue, runs and retries them. |
+| OrderController | control | Runs the order once and writes its answer. |
+| ReadGrantController | control | Chooses the rendition and issues the grant. |
+| EventOutbox | control | Writes each event in the transaction of its change. |
+| Order, Job, File, ReadGrant, Event | entity | The order, its job, the grant and the answer. |
 
 ## Collaboration
 

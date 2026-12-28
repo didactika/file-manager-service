@@ -32,7 +32,17 @@ Analysis: [README](../../../analysis/use-cases/orderReadGrant/README.md)
 
 ## Sequence
 
-![Sequence](./sequence.svg)
+### Taking the order
+
+![Sequence: taking the order](./sequence.svg)
+
+### Issuing and answering
+
+![Sequence: issuing and answering](./sequence-issue.svg)
+
+### Choosing the rendition for audio
+
+![Sequence: choosing the rendition for audio](./sequence-rendition.svg)
 
 ## Contracts
 

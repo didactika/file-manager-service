@@ -4,24 +4,25 @@ skinparam linetype polyline
 hide empty description
 
 state "uploadFile" as uploadFile {
-  state " " as Start
-  state " " as Checking
-  state " " as Pending
-  state " " as Arriving
-  state " " as Available
+  state "Sin archivo" as Start
+  state "Comprobando" as Checking
+  state "Subida pendiente" as Pending
+  state "Llegando" as Arriving
+  state "Disponible" as Available
 
   [*] --> Start
-  Start --> Checking : Application asks for a file with name and media type
-  Checking --> [*] : System reports a wrong request, an address it refuses or content too large
-  Checking --> Pending : System reserves the file, signs the grant and writes it as pending
-  Pending --> Arriving : Application sends the content as the grant says
-  Arriving --> Pending : System finds no content yet and checks again later
-  Arriving --> Available : System reads the state at the provider and writes file_available
+  Start --> Checking : Aplicación pide un archivo con nombre y tipo de contenido
+  Checking --> [*] : Sistema informa de una petición errónea, una dirección que rechaza o un contenido demasiado grande
+  Checking --> Pending : Sistema reserva el archivo, firma la concesión y lo escribe como pending_upload
+  Pending --> Arriving : Aplicación envía el contenido como indica la concesión
+  Arriving --> Pending : Sistema aún no encuentra contenido y vuelve a comprobar más tarde
+  Arriving --> Available : Sistema lee el estado en el proveedor y escribe file_available
+  Pending --> [*] : Sistema lo marca expired si no llega contenido a tiempo
   Available --> [*]
 
   note on link
-    Application: asks, then sends the content
-    System: reserves, signs, waits for the provider
+    Aplicación: pide y envía el contenido
+    Sistema: reserva, firma, espera al proveedor
   end note
 }
 

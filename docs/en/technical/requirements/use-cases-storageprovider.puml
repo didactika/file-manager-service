@@ -1,0 +1,21 @@
+@startuml
+' generated (index); edit the use-case cards, not this file
+!theme plain
+skinparam linetype polyline
+left to right direction
+
+actor "Storage provider" as A_StorageProvider
+
+rectangle "file-manager-service" {
+  package "Files" {
+    usecase "Receive a provider notice" as UC_receiveProviderNotice
+  }
+}
+
+A_StorageProvider --> UC_receiveProviderNotice
+
+legend
+  Not drawn: 20 use cases of other actors
+end legend
+
+@enduml

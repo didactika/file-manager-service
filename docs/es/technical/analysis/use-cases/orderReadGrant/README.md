@@ -19,12 +19,12 @@ Requisitos: [README](../../../requirements/use-cases/orderReadGrant/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| Recepción de órdenes | frontera | Lee las órdenes del bus, comprueba firmas y esquemas, las guarda y encola un trabajo. |
-| Trabajador | control | Ejecuta el trabajo de la orden. |
-| Gestor de permisos | control | Comprueba el archivo y la versión y emite el permiso. |
-| Respuestas a órdenes | control | Deriva el `uuid` de la respuesta y la escribe una sola vez. |
-| Sellador de campos | control | Sella la dirección para el solicitante. |
-| Orden, Permiso de lectura, Evento | entidad | La orden, el permiso emitido y la respuesta. |
+| OrderConsumer | frontera | Recibe la orden del bus y la comprueba. |
+| JobController | control | Toma los trabajos de la cola, los ejecuta y los reintenta. |
+| OrderController | control | Ejecuta la orden una vez y escribe su respuesta. |
+| ReadGrantController | control | Elige la variante y emite el permiso. |
+| EventOutbox | control | Escribe cada evento en la transacción de su cambio. |
+| Order, Job, File, ReadGrant, Event | entidad | La orden, su trabajo, el permiso y la respuesta. |
 
 ## Colaboración
 

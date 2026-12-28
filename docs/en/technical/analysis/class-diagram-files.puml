@@ -1,0 +1,57 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 25
+skinparam ranksep 120
+left to right direction
+
+class FilesApi <<boundary>>
+class UploadsApi <<boundary>>
+class FoldersApi <<boundary>>
+class WebhooksApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class ProviderGateway <<control>>
+class JobController <<control>>
+class FileStateController <<control>>
+class EventOutbox <<control>>
+class FolderController <<control>>
+class File <<entity>>
+class Upload <<entity>>
+class Job <<entity>>
+class Event <<entity>>
+class Attachment <<entity>>
+class DeletionMark <<entity>>
+class Folder <<entity>>
+class Task <<entity>>
+
+FilesApi -right-> AccessGuard
+FilesApi -right-> FileController
+FileController -right-> File
+FileController -right-> ProviderGateway
+FileController -right-> Upload
+FileController -right-> Job
+UploadsApi -right-> FileController
+JobController -right-> FileStateController
+FileStateController -right-> ProviderGateway
+FileStateController -right-> Event
+FileController -right-> Attachment
+FileController -right-> DeletionMark
+FileController -right-> Folder
+FileController -right-> EventOutbox
+EventOutbox -right-> Event
+FileController -right-> Task
+JobController -right-> FileController
+FileController -right-> FileStateController
+FileStateController -right-> File
+FileStateController -right-> DeletionMark
+FoldersApi -right-> AccessGuard
+FoldersApi -right-> FolderController
+FolderController -right-> Folder
+FolderController -right-> File
+WebhooksApi -right-> ProviderGateway
+WebhooksApi -right-> Job
+JobController -right-> Job
+
+@enduml

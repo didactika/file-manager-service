@@ -19,11 +19,11 @@ Requirements: [README](../../../requirements/use-cases/operateService/README.md)
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| HTTP API | boundary | Receives the routes of health, queue and metrics. |
-| Access guard | control | Checks `operations:read` and writes every refusal. |
-| Operations reader | control | Counts the queue, the provider calls, the grants and the figures of the messaging library. |
-| Worker | control | Runs the jobs, records failures with their notice and queues retention. |
-| Job, Task, Audit entry, Event | entity | The queue, the long work, the trace of refusals and the notices. |
+| OperationsApi | boundary | Receives the health, queue and metrics routes. |
+| AccessGuard | control | Checks the key or token, the scope of the route and the libraries the identity may see. |
+| JobController | control | Reads the queue, closes what failed and sweeps what passed its retention. |
+| EventOutbox | control | Writes each event in the transaction of its change. |
+| Job, Task, Event, AuditEntry | entity | The work, its ending and what is told and kept. |
 
 ## Collaboration
 

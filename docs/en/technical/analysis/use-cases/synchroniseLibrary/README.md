@@ -19,13 +19,13 @@ Requirements: [README](../../../requirements/use-cases/synchroniseLibrary/README
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| HTTP API | boundary | Receives the request and the follow-up of the task. |
-| Library manager | control | Creates the task or answers the running one. |
-| Synchroniser | control | Reads the provider page by page, adopts, brings in line and removes. |
-| File state keeper | control | Applies the state of each known file and forgets the missing ones. |
-| Provider gateway | control | Lists the library. |
-| Worker | control | Runs one page per job; each page queues the next. |
-| Library, File, Task, Event | entity | The library, its files, the progress and the facts. |
+| LibrariesApi | boundary | Receives the request to synchronise. |
+| AccessGuard | control | Checks the key or token, the scope of the route and the libraries the identity may see. |
+| LibraryController | control | Starts the synchronisation and reads the library page by page. |
+| JobController | control | Claims the jobs of the queue, runs and retries them. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| FileStateController | control | Applies what the provider says to a file and publishes only what changed. |
+| Task, Job, File | entity | The long work, its pages and the records. |
 
 ## Collaboration
 

@@ -19,10 +19,10 @@ Requirements: [README](../../../requirements/use-cases/readSharedFile/README.md)
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| Public addresses | boundary | Receives the address of the grant; it needs no key. |
-| Grant manager | control | Counts the use, tells why a grant is refused and picks a redirection or a stream. |
-| Provider gateway | control | Signs a reading address or reads the content. |
-| Read grant, Audit entry | entity | The grant and its counter; the trace of each use and refusal. |
+| ContentApi | boundary | The address of a grant, which needs no key. |
+| ReadGrantController | control | Checks the grant, counts its use and records it. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| ReadGrant, AuditEntry | entity | The grant and the record of each use or refusal. |
 
 ## Collaboration
 

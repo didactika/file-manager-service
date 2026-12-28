@@ -1,0 +1,27 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "editFile" as editFile {
+  state "Change asked" as Asked
+  state "Saved" as Saved
+  state "Task running" as Task
+  state "Refused" as Refused
+
+  [*] -down-> Asked : Application changes a file or many
+  Asked -down-> Saved : System saves what differs\nand writes file_updated
+  Asked -down-> Task : System takes a batch over 100
+  Task -down-> Saved : System runs it in chunks
+  Asked -down-> Refused : System finds no visible file
+  Task -down-> [*] : System closes it failed
+  Saved -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Application: names files and changes
+    System: saves and tells only real changes
+  end note
+}
+
+@enduml

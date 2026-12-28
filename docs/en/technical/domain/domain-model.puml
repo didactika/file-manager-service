@@ -63,21 +63,6 @@ package "Level 3 - Detail" <<level3>> {
     key
     has_audio
   }
-  class Order {
-    request
-    requester
-  }
-  class Event {
-    uuid
-    fired_at
-  }
-}
-
-package "Level 4 - Support" <<level4>> {
-  class Task
-  class Job
-  class DeletionMark
-  class AuditEntry
 }
 
 Library "1" *-up- "0..*" File : holds
@@ -89,12 +74,8 @@ Library "1" *-down- "0..*" Folder : groups in
 File "1" *-down- "0..1" Upload : awaits content through
 File "1" -down- "1..*" Rendition : is read as
 ReadGrant "0..*" -down- "1" Rendition : reads
-Order "0..*" -up- "1" File : asks about
-Order "1" -down- "0..1" Event : is answered by
-File "1" -down- "0..*" Event : is told by
-Task "0..1" -up- "0..*" Job : is carried out by
-Job "0..*" -up- "0..1" File : checks
-DeletionMark "0..1" -up- "0..1" File : remembers
-AuditEntry "0..*" -up- "0..1" File : records
 
+legend
+  Not drawn: orders, events, tasks, jobs, deletion marks and audit entries, in a view of their own
+end legend
 @enduml

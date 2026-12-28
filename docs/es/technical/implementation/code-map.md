@@ -9,9 +9,9 @@ sourceOfTruth: code
 
 | Elemento del modelo | Tipo | Ubicación en el código | Verificado |
 | --- | --- | --- | --- |
-| Library, LibraryCredential, File, Folder, Attachment, Upload, ReadGrant, Task | tablas | `src/database/prisma/schemas/file-manager.prisma` | sí |
+| Biblioteca, Credencial de biblioteca, Archivo, Carpeta, Adjunto, Subida, Permiso de lectura, Tarea | tablas | `src/database/prisma/schemas/file-manager.prisma` | sí |
 | Job, registro de llamadas a proveedores, AuditEntry, DeletionMark | tablas | `src/database/prisma/schemas/operations.prisma` | sí |
-| Event, Order (buzones de salida y de entrada) | tablas | `src/database/prisma/schemas/resilientmq.prisma` | sí |
+| Event, Order (bandejas de salida y de entrada) | tablas | `src/database/prisma/schemas/resilientmq.prisma` | sí |
 | Entornos de ejecución y los módulos que carga cada uno | constante | `src/app.module.ts:16` | sí |
 | Variables por entorno de ejecución | carpeta | `src/config/schemas/` | sí |
 | Guardián de acceso | clase | `src/modules/auth/auth.guard.ts:20` | sí |
@@ -43,16 +43,20 @@ sourceOfTruth: code
 | Módulos de proveedor activos | clase | `src/modules/providers/core/provider-registry.ts:17` | sí |
 | Límites, reintentos y registro de las llamadas a proveedores | clase | `src/modules/providers/core/provider-calls.service.ts:34` | sí |
 | Comprobación de la firma de un aviso | método | `src/modules/providers/bunny/bunny-stream.provider.ts:334` | sí |
-| Buzón de salida de eventos | clase | `src/modules/events/event-outbox.ts:20` | sí |
-| Publicador | clase | `src/modules/events/event-publisher.service.ts:15` | sí |
+| Bandeja de salida de eventos | clase | `src/modules/events/event-outbox.ts:20` | sí |
+| Publisher | clase | `src/modules/events/event-publisher.service.ts:15` | sí |
 | Firmas, comprobaciones y campos sellados de los mensajes | clases | `src/modules/events/security/` | sí |
 | Entrada de órdenes | clase | `src/modules/orders/order-subscriber.service.ts:44` | sí |
 | Respuestas a las órdenes | clase | `src/modules/orders/order-answers.ts:24` | sí |
 | Cola de trabajos: encolar y tomar | métodos | `src/modules/queue/process-queue.service.ts:116`, `src/modules/queue/process-queue.service.ts:211` | sí |
-| Resultados, reintentos y concesiones de los trabajos | clase | `src/modules/queue/base.worker.ts:26` | sí |
+| Resultados, reintentos y bloqueos de los trabajos | clase | `src/modules/queue/base.worker.ts:26` | sí |
 | Claves de duplicado por tipo de trabajo | clase | `src/modules/queue/process-identity.registry.ts:16` | sí |
-| Trabajador | clase | `src/modules/worker/file-manager.worker.ts:56` | sí |
+| Worker | clase | `src/modules/worker/file-manager.worker.ts:56` | sí |
 | Ejecutores de avisos, comprobaciones de subida, sincronizaciones, lotes y retención | carpeta | `src/modules/worker/runners/` | sí |
 | Ejecutor de una orden de permiso de lectura | clase | `src/modules/grants/issue-read-grant.runner.ts:34` | sí |
 | Ejecutor de una orden de adjunto | clase | `src/modules/attachments/store-attachment.runner.ts:29` | sí |
+| Ejecutor de una orden de lectura de adjunto | clase | `src/modules/attachments/read-attachment.runner.ts:31` | sí |
+| Ejecutor de una orden de revocación | clase | `src/modules/grants/revoke-read-grant.runner.ts:26` | sí |
+| Retirada del proveedor de lo que no es de ningún archivo | clase | `src/modules/files/provider-cleanup.ts:28` | sí |
+| Programador de sincronizaciones | clase | `src/modules/worker/library-sync.scheduler.ts:28` | sí |
 | Cola, métricas y salud | clase | `src/modules/operations/operations.service.ts:16` | sí |

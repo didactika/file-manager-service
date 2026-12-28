@@ -19,12 +19,13 @@ Requisitos: [README](../../../requirements/use-cases/orderAttachment/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| Recepción de órdenes | frontera | Lee la orden, la comprueba, responde en el momento un adjunto no válido, guarda y encola lo demás. |
-| Trabajador | control | Ejecuta el trabajo de la orden. |
-| Política de sustitución | control | Convierte `replace` y el adjunto que hay ahora en condiciones de escritura o en un rechazo. |
-| Gestor de adjuntos | control | Escribe bajo las condiciones y guarda la ficha con la respuesta. |
-| Respuestas a órdenes | control | Escribe la única respuesta de la orden. |
-| Orden, Adjunto, Evento | entidad | La orden, el adjunto y la respuesta. |
+| OrderConsumer | frontera | Recibe la orden del bus y la comprueba. |
+| JobController | control | Toma los trabajos de la cola, los ejecuta y los reintenta. |
+| OrderController | control | Ejecuta la orden una vez y escribe su respuesta. |
+| AttachmentController | control | Decide según `replace` y escribe el adjunto. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| EventOutbox | control | Escribe cada evento en la transacción de su cambio. |
+| Order, Job, Attachment, Event | entidad | La orden, su trabajo, la ficha y la respuesta. |
 
 ## Colaboración
 

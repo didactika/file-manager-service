@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Aplicación" as user <<actor>>
+class FilesApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class EventOutbox <<control>>
+class JobController <<control>>
+class File <<entity>>
+class Folder <<entity>>
+class Event <<entity>>
+class Task <<entity>>
+
+user -down-> FilesApi : 1: PATCH, POST batch
+FilesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FilesApi -down-> FileController : 3: update(changes)
+FileController -down-> File : 4: save(changes)
+FileController -down-> Folder : 5: [nueva] create(path)
+FileController -down-> EventOutbox : 6: record(file_updated)
+EventOutbox -down-> Event : 7: create()
+FileController -down-> Task : 8: [más de 100] create()
+JobController -down-> FileController : 9: updateMany(chunk)
+
+@enduml

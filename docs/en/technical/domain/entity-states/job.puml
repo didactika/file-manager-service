@@ -1,24 +1,31 @@
 @startuml
 !theme plain
-skinparam linetype polyline
 hide empty description
 
-[*] --> PENDING : queued once per identity
-PENDING --> PROCESSING : claimed with a lease
-PROCESSING --> COMPLETED : succeeded
-PROCESSING --> PENDING : not yet, waits without spending an attempt
-PROCESSING --> RETRYING : retry, failure or error, attempts left
-RETRYING --> PROCESSING : claimed again after a growing wait
-PROCESSING --> FAILED : last attempt spent
-PROCESSING --> SKIPPED : nothing to do, or too many waits
-PROCESSING --> CANCELED : no runner for its type
-PROCESSING --> PENDING : lease expired, taken back
-COMPLETED --> [*]
-FAILED --> [*]
-SKIPPED --> [*]
-CANCELED --> [*]
+state "PENDING" as Pending
+state "PROCESSING" as Processing
+state "COMPLETED" as Completed
+state "RETRYING" as Retrying
+state "FAILED" as Failed
+state "SKIPPED" as Skipped
+state "CANCELED" as Canceled
 
-note right of FAILED
+[*] -down-> Pending : queued once per identity
+Pending -down-> Processing : claimed with a lease
+Processing --> Completed : succeeded
+Processing -up-> Pending : not yet, waits without\nspending an attempt
+Processing -right-> Retrying : retry, failure or error,\nattempts left
+Retrying -left-> Processing : claimed again after\na growing wait
+Processing --> Failed : last attempt spent
+Processing ---> Skipped : nothing to do,\nor too many waits
+Processing ---> Canceled : no runner for its type
+Processing -up-> Pending : lease expired,\ntaken back
+Completed --> [*]
+Failed --> [*]
+Skipped --> [*]
+Canceled --> [*]
+
+note right of Failed
   Writes notification_generated, closes the
   task and answers the order in the same
   transaction.

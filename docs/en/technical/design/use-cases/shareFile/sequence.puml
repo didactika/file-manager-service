@@ -1,13 +1,14 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
 actor "Application" as actor
-participant "GrantsController" as controller
-participant "GrantsService" as service
-participant "FilesService" as files
-participant "StorageProvider" as provider
+participant "Grants\nController" as controller
+participant "Grants\nService" as service
+participant "Files\nService" as files
+participant "Storage\nProvider" as provider
 database "access_grant" as table
 
 actor -> controller : POST /v1/files/{uuid}/grants

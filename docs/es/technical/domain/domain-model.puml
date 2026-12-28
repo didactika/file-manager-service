@@ -7,8 +7,8 @@ skinparam nodesep 60
 skinparam ranksep 70
 top to bottom direction
 
-package "Level 1 - Core" <<level1>> {
-  class File {
+package "Nivel 1 - Núcleo" <<level1>> {
+  class "Archivo" as File {
     uuid
     name
     folder
@@ -20,25 +20,25 @@ package "Level 1 - Core" <<level1>> {
   }
 }
 
-package "Level 2 - Structural" <<level2>> {
-  class Library {
+package "Nivel 2 - Estructural" <<level2>> {
+  class "Biblioteca" as Library {
     provider
     external_id
     name
     settings
   }
-  class ProviderModule {
+  class "Módulo de proveedor" as ProviderModule {
     name
     terms
     capabilities
   }
-  class Attachment {
+  class "Adjunto" as Attachment {
     kind
     key
     origin
     sha256
   }
-  class ReadGrant {
+  class "Permiso de lectura" as ReadGrant {
     rendition
     expires_at
     max_uses
@@ -47,54 +47,35 @@ package "Level 2 - Structural" <<level2>> {
   }
 }
 
-package "Level 3 - Detail" <<level3>> {
-  class LibraryCredential {
+package "Nivel 3 - Detalle" <<level3>> {
+  class "Credencial de biblioteca" as LibraryCredential {
     name
     source
   }
-  class Folder {
+  class "Carpeta" as Folder {
     path
   }
-  class Upload {
+  class "Subida" as Upload {
     protocol
     expires_at
   }
-  class Rendition {
+  class "Variante" as Rendition {
     key
     has_audio
   }
-  class Order {
-    request
-    requester
-  }
-  class Event {
-    uuid
-    fired_at
-  }
 }
 
-package "Level 4 - Support" <<level4>> {
-  class Task
-  class Job
-  class DeletionMark
-  class AuditEntry
-}
+Library "1" *-up- "0..*" File : contiene
+Library "0..*" -right- "1" ProviderModule : lo sirve
+File "1" *-down- "0..*" Attachment : lleva
+File "1" *-down- "0..*" ReadGrant : se lee con
+Library "1" *-down- "0..*" LibraryCredential : se abre con
+Library "1" *-down- "0..*" Folder : agrupa en
+File "1" *-down- "0..1" Upload : espera contenido con
+File "1" -down- "1..*" Rendition : se lee como
+ReadGrant "0..*" -down- "1" Rendition : lee
 
-Library "1" *-up- "0..*" File : holds
-Library "0..*" -right- "1" ProviderModule : is served by
-File "1" *-down- "0..*" Attachment : carries
-File "1" *-down- "0..*" ReadGrant : is read through
-Library "1" *-down- "0..*" LibraryCredential : is opened with
-Library "1" *-down- "0..*" Folder : groups in
-File "1" *-down- "0..1" Upload : awaits content through
-File "1" -down- "1..*" Rendition : is read as
-ReadGrant "0..*" -down- "1" Rendition : reads
-Order "0..*" -up- "1" File : asks about
-Order "1" -down- "0..1" Event : is answered by
-File "1" -down- "0..*" Event : is told by
-Task "0..1" -up- "0..*" Job : is carried out by
-Job "0..*" -up- "0..1" File : checks
-DeletionMark "0..1" -up- "0..1" File : remembers
-AuditEntry "0..*" -up- "0..1" File : records
-
+legend
+  No dibujado: órdenes, eventos, tareas, trabajos, marcas de borrado y entradas de auditoría, en una vista aparte
+end legend
 @enduml

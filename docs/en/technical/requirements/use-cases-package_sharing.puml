@@ -1,0 +1,24 @@
+@startuml
+' generated (index); edit the use-case cards, not this file
+!theme plain
+skinparam linetype polyline
+left to right direction
+
+actor "Application" as A_Application
+actor "Other system" as A_OtherSystem
+
+rectangle "file-manager-service" {
+  package "Sharing" {
+    usecase "Share a file with a read grant" as UC_shareFile
+    usecase "Read a file with a grant" as UC_readSharedFile
+  }
+}
+
+A_Application --> UC_shareFile
+A_OtherSystem --> UC_readSharedFile
+
+legend
+  Not drawn: 19 use cases of other packages
+end legend
+
+@enduml

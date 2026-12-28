@@ -2,22 +2,27 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "queued" as Queued
+state "running" as Running
+state "completed" as Completed
+state "failed" as Failed
+state "cancelled" as Cancelled
 
-[*] --> Queued : synchronisation or batch over 100 asked for
-Queued --> Running : the worker starts its first job (started_at)
-Running --> Running : counters of each page or chunk, counted once
-Running --> Completed : last page or chunk done
+[*] --> Queued : pedida una sincronización o un lote de más de 100
+Queued --> Running : el worker empieza su primer trabajo (started_at)
+Running --> Running : contadores de cada página o parte, contados una vez
+Running --> Completed : hecha la última página o parte
 Queued --> Failed : library_removed, requester_revoked, scope_missing
-Running --> Failed : retries_exhausted, or the library was removed
-Queued --> Cancelled : a later decision
+Running --> Failed : retries_exhausted, o se quitó la biblioteca
+Queued --> Cancelled : una decisión posterior
 Completed --> [*]
 Failed --> [*]
 Cancelled --> [*]
 
 note right of Completed
-  outcome: clean, partial (some items not done)
-  or withheld (a synchronisation held its
-  removals back)
+  resultado: clean, partial (algún elemento sin hacer)
+  o withheld (una sincronización retuvo sus
+  retiradas)
 end note
 
 @enduml

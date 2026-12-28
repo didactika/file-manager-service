@@ -1,0 +1,36 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 80
+skinparam ranksep 60
+top to bottom direction
+title Contexto - Aplicación
+
+state "ARCHIVOS_LISTADOS" as FILES_LISTED
+state "ARCHIVO_ABIERTO" as FILE_OPEN
+state "ARCHIVO_BORRADO" as FILE_GONE
+state "ARCHIVO_COMPARTIDO" as FILE_SHARED
+state "ADJUNTOS_GUARDADOS" as ATTACHMENTS_STORED
+state "CARPETAS_LISTADAS" as FOLDERS_LISTED
+state "CARPETA_AÑADIDA" as FOLDER_ADDED
+state "CARPETA_BORRADA" as FOLDER_GONE
+
+[*] -down-> FILES_LISTED : openFiles
+[*] -down-> FILE_OPEN : uploadFile
+FILES_LISTED -down-> FILE_OPEN : openFile
+FILE_OPEN -left-> FILE_OPEN : editFile
+FILE_OPEN -right-> FILE_OPEN : refreshFile
+FILE_OPEN -down-> FILE_SHARED : shareFile
+FILE_OPEN -down-> ATTACHMENTS_STORED : keepAttachments
+FILE_OPEN ---> FILE_GONE : deleteFile
+[*] -down-> FOLDERS_LISTED : openFolders
+FOLDERS_LISTED -down-> FOLDER_ADDED : createFolder
+FOLDERS_LISTED -down-> FOLDER_GONE : deleteFolder
+FILE_SHARED -down-> [*]
+ATTACHMENTS_STORED -down-> [*]
+FILE_GONE -down-> [*]
+FOLDER_ADDED -down-> [*]
+FOLDER_GONE -down-> [*]
+
+@enduml

@@ -1,0 +1,19 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Folders\nController" as controller
+participant "Folders\nService" as service
+database "PostgreSQL" as db
+
+actor -> controller : GET /v1/libraries/{provider}/{external_id}/folders
+controller -> service : list(identity, library, parent)
+service -> service : abre la biblioteca para la identidad
+service -> db : lee las carpetas y cuenta los archivos de cada una
+service --> controller : carpetas por ruta
+controller --> actor : 200 HAL
+
+@enduml

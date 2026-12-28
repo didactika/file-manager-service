@@ -1,0 +1,52 @@
+@startuml
+!theme plain
+hide empty members
+hide circle
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 70
+top to bottom direction
+
+package "Level 1 - Core" <<level1>> {
+  class File {
+    uuid
+    name
+    folder
+    media_type
+    size_bytes
+    status
+    provider_ref
+    metadata
+  }
+}
+
+package "Level 3 - Detail" <<level3>> {
+  class Order {
+    request
+    requester
+  }
+  class Event {
+    uuid
+    fired_at
+  }
+}
+
+package "Level 4 - Support" <<level4>> {
+  class Task
+  class Job
+  class DeletionMark
+  class AuditEntry
+}
+
+Order "0..*" -up- "1" File : asks about
+Order "1" -down- "0..1" Event : is answered by
+File "1" -down- "0..*" Event : is told by
+Task "0..1" -up- "0..*" Job : is carried out by
+Job "0..*" -up- "0..1" File : checks
+DeletionMark "0..1" -up- "0..1" File : remembers
+AuditEntry "0..*" -up- "0..1" File : records
+
+legend
+  Not drawn: the library, its module and what a file carries, in the main diagram
+end legend
+@enduml

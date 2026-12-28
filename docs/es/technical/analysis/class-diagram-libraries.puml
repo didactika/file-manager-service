@@ -1,0 +1,49 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 25
+skinparam ranksep 120
+left to right direction
+
+class LibrariesApi <<boundary>>
+class OperationsApi <<boundary>>
+class CreateKeysCommand <<boundary>>
+class AccessGuard <<control>>
+class LibraryController <<control>>
+class ProviderGateway <<control>>
+class EventOutbox <<control>>
+class JobController <<control>>
+class FileStateController <<control>>
+class CreateKeysController <<control>>
+class ProviderModule <<entity>>
+class Library <<entity>>
+class LibraryCredential <<entity>>
+class Event <<entity>>
+class Task <<entity>>
+class Job <<entity>>
+class File <<entity>>
+class AuditEntry <<entity>>
+
+LibrariesApi -right-> AccessGuard
+LibrariesApi -right-> LibraryController
+LibraryController -right-> ProviderModule
+LibraryController -right-> ProviderGateway
+LibraryController -right-> Library
+LibraryController -right-> LibraryCredential
+LibraryController -right-> EventOutbox
+EventOutbox -right-> Event
+LibraryController -right-> Task
+LibraryController -right-> Job
+JobController -right-> LibraryController
+LibraryController -right-> FileStateController
+LibraryController -right-> File
+OperationsApi -right-> AccessGuard
+OperationsApi -right-> JobController
+JobController -right-> Job
+JobController -right-> Task
+JobController -right-> EventOutbox
+JobController -right-> AuditEntry
+CreateKeysCommand -right-> CreateKeysController
+
+@enduml

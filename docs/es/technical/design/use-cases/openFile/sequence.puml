@@ -1,0 +1,31 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Files\nController" as controller
+participant "Files\nService" as service
+participant "Storage\nProvider" as provider
+database "PostgreSQL" as db
+
+actor -> controller : GET /v1/files/{uuid}
+controller -> service : get(identity, uuid, include)
+service -> db : busca el archivo en una biblioteca visible
+alt no encontrado
+  service --> controller : 404, o 410 file_deleted
+else encontrado
+  opt include=renditions
+    service -> provider : renditions(ref)\nsolo si lo guardado es antiguo
+  end
+  service --> controller : archivo
+  controller --> actor : 200
+end
+actor -> controller : POST /v1/files/batch/get
+controller -> service : batchGet(identity, body)
+service -> db : lee los archivos y deja los visibles
+service --> controller : items, not_found
+controller --> actor : 200
+
+@enduml

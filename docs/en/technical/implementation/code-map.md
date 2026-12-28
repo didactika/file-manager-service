@@ -55,4 +55,8 @@ sourceOfTruth: code
 | Runners of notices, upload checks, synchronisations, batches and retention | folder | `src/modules/worker/runners/` | yes |
 | Runner of a read grant order | class | `src/modules/grants/issue-read-grant.runner.ts:34` | yes |
 | Runner of an attachment order | class | `src/modules/attachments/store-attachment.runner.ts:29` | yes |
+| Runner of an attachment read order | class | `src/modules/attachments/read-attachment.runner.ts:31` | yes |
+| Runner of a revocation order | class | `src/modules/grants/revoke-read-grant.runner.ts:26` | yes |
+| Removal at the provider of what no file owns | class | `src/modules/files/provider-cleanup.ts:28` | yes |
+| Scheduler of library synchronisations | class | `src/modules/worker/library-sync.scheduler.ts:28` | yes |
 | Queue, metrics and health | class | `src/modules/operations/operations.service.ts:16` | yes |

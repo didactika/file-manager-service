@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-012
+entryPoints: main.api, main.worker, main.publisher, main.subscriber, GET /v1/openapi.json, GET /v1/openapi.yaml, GET /v1/asyncapi.json, GET /v1/asyncapi.yaml, GET /v1/operations/queue, GET /v1/operations/metrics, GET /health/live, GET /health/ready, RETENTION_CLEANUP
 includes: 
 extends: 
 ---
@@ -52,6 +53,7 @@ Whoever runs the service needs to know that it is up, whether background work is
 | 3 | Reads the figures of the last hour (`GET /v1/operations/metrics`), in JSON or, with `Accept: text/plain`, in the text format of Prometheus. | Answers messages published, consumed, retried, dead-lettered and reconnections; the queue; calls per provider with failures and average duration; grants created, used and refused. |
 | 4 | Receives `notification_generated` on the bus. | Writes it when a job ends `FAILED`, in the transaction that records the failure, and in the same transaction closes its task as failed and answers its order with `retries_exhausted`. |
 | 5 |  | Once per `RETENTION_INTERVAL_MS`, the worker queues one retention job per target, and each one deletes in batches of 5,000 what passed its retention. |
+| 6 | Reads the contracts of the API and of the messages (`GET /v1/openapi.json`, `openapi.yaml`, `asyncapi.json`, `asyncapi.yaml`), with `files:read`. | Answers the documents of the running version. |
 
 ## Alternative flows
 

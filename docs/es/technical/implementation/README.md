@@ -15,7 +15,7 @@ Las pruebas viven en `tests/`: `unit` para las reglas que no necesitan nada más
 | --- | --- | --- |
 | UC-001 | Registrar y mantener una biblioteca | [implementación](./use-cases/registerLibrary/README.md) |
 | UC-002 | Subir un archivo | [implementación](./use-cases/uploadFile/README.md) |
-| UC-003 | Buscar, cambiar y borrar archivos | [implementación](./use-cases/manageFiles/README.md) |
+| UC-003 | Buscar archivos | [implementación](./use-cases/openFiles/README.md) |
 | UC-004 | Compartir un archivo con un permiso de lectura | [implementación](./use-cases/shareFile/README.md) |
 | UC-005 | Leer un archivo con un permiso | [implementación](./use-cases/readSharedFile/README.md) |
 | UC-006 | Guardar los adjuntos de un archivo | [implementación](./use-cases/keepAttachments/README.md) |
@@ -24,3 +24,13 @@ Las pruebas viven en `tests/`: `unit` para las reglas que no necesitan nada más
 | UC-009 | Operar el servicio | [implementación](./use-cases/operateService/README.md) |
 | UC-010 | Pedir un permiso de lectura por el bus | [implementación](./use-cases/orderReadGrant/README.md) |
 | UC-011 | Pedir un adjunto por el bus | [implementación](./use-cases/orderAttachment/README.md) |
+| UC-012 | Leer un archivo | [implementación](./use-cases/openFile/README.md) |
+| UC-013 | Cambiar un archivo | [implementación](./use-cases/editFile/README.md) |
+| UC-014 | Actualizar un archivo desde su proveedor | [implementación](./use-cases/refreshFile/README.md) |
+| UC-015 | Borrar archivos | [implementación](./use-cases/deleteFile/README.md) |
+| UC-016 | Listar las carpetas | [implementación](./use-cases/openFolders/README.md) |
+| UC-017 | Crear una carpeta | [implementación](./use-cases/createFolder/README.md) |
+| UC-018 | Borrar una carpeta | [implementación](./use-cases/deleteFolder/README.md) |
+| UC-019 | Pedir por el bus el contenido de un adjunto | [implementación](./use-cases/orderAttachmentContent/README.md) |
+| UC-020 | Pedir por el bus la revocación de permisos de lectura | [implementación](./use-cases/orderGrantRevocation/README.md) |
+| UC-021 | Crear claves | [implementación](./use-cases/createKeys/README.md) |

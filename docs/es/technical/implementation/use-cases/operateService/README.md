@@ -22,8 +22,8 @@ Diseño: [README](../../../design/use-cases/operateService/README.md)
 | `OperationsController` | controlador | `src/modules/operations/operations.controller.ts:10` | sí |
 | `OperationsService.queue` | servicio | `src/modules/operations/operations.service.ts:38` | sí |
 | `OperationsService.metrics` | servicio | `src/modules/operations/operations.service.ts:71` | sí |
-| `FileManagerWorker.saveResult` | trabajador | `src/modules/worker/file-manager.worker.ts:175` | sí |
-| `FileManagerWorker.onIdle` | trabajador | `src/modules/worker/file-manager.worker.ts:261` | sí |
+| `FileManagerWorker.saveResult` | worker | `src/modules/worker/file-manager.worker.ts:175` | sí |
+| `FileManagerWorker.onIdle` | worker | `src/modules/worker/file-manager.worker.ts:261` | sí |
 | `RetentionRunner.run` | ejecutor de trabajos | `src/modules/worker/runners/retention.runner.ts:36` | sí |
 | `AuthGuard.canActivate` | guardián | `src/modules/auth/auth.guard.ts:44` | sí |
 | `RetryBackoffUtils` | utilidad | `src/shared/utils/retry-backoff.utils.ts` | sí |

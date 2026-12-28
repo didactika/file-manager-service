@@ -1,14 +1,15 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
 actor "Operator" as actor
-participant "OperationsController" as controller
-participant "OperationsService" as service
+participant "Operations\nController" as controller
+participant "Operations\nService" as service
 database "PostgreSQL" as db
-participant "FileManagerWorker" as worker
-participant "RetentionRunner" as retention
+participant "FileManager\nWorker" as worker
+participant "Retention\nRunner" as retention
 
 actor -> controller : GET /health/ready
 controller -> service : databaseReady()

@@ -26,13 +26,15 @@ The vertical position of an entity expresses its importance to the project objec
 
 ![Domain model](./domain-model.svg)
 
+![Domain model: orders, work and records](./domain-model-work.svg)
+
 ![Simplified domain model](./domain-model-simple.svg)
 
 ## Entity dictionary
 
 | Entity | Level | Definition | Key attributes | Omitted attributes and why |
 | --- | --- | --- | --- | --- |
-| File | 1 | A video, an audio or a document of a library. Its content is only at the provider; the service keeps its record. | `uuid`, `name`, `folder`, `media_type`, `size_bytes`, `duration_seconds`, `status` (`pending`, `available`), `sha256`, `provider_ref`, `metadata` | `provider_data`, `synced_at` and the times are in the [data model](../design/data-model/data-model.svg). |
+| File | 1 | A video, an audio or a document of a library. Its content is only at the provider; the service keeps its record. | `uuid`, `name`, `folder`, `media_type`, `size_bytes`, `duration_seconds`, `status` (`pending_upload`, `processing`, `available`, `failed`, `expired`), `sha256`, `provider_ref`, `metadata` | `provider_data`, `synced_at` and the times are in the [data model](../design/data-model/data-model.svg). |
 | Library | 2 | A container of files at a provider: a bucket, a container, a video library, a folder of a disk. Known outside by its provider and by what identifies it there, which never change. | `provider`, `external_id` (what identifies it at the provider, shown in the block of the provider under the provider's own word, such as `bucket`), `name`, `settings` | Its internal id never leaves the database. |
 | ProviderModule | 2 | The code that speaks to one kind of provider: `local`, `s3`, `gcs`, `azure-blob`, `webdav`, `bunny-storage`, `bunny-stream`. It declares its capabilities, credentials and settings, and its own words for its block, its libraries and its files. | `name`, `terms` (`block`, `library`, `file`), `capabilities`, `credentialNames`, `settingsSchema` | It is code, not a table; `PROVIDERS` turns modules on. |
 | Attachment | 2 | A small file attached to a file, such as a caption or a thumbnail, at most 5 MiB. Its content is at the provider; the service keeps its sheet. | `kind`, `key`, `media_type`, `language`, `label`, `origin` (`manual`, `generated`), `sha256` | `provider_ref` and `size_bytes` are in the data model. |
@@ -41,7 +43,7 @@ The vertical position of an entity expresses its importance to the project objec
 | Folder | 3 | A grouping of files inside a library, identified by its path. | `path` | A file names its folder by path. |
 | Upload | 3 | A permission to send the content of a new file that has not ended yet. | `protocol`, `expires_at` | The token of an upload through the service is kept only as SHA-256. |
 | Rendition | 3 | A version of a file that can be read: the original, or one the provider made, such as a resolution of a video. | `key`, `kind`, `media_type`, `has_audio`, `has_video`, `size_bytes` | It is told by the provider when asked, not stored. |
-| Order | 3 | A message of another service that asks for a read grant (`issue_read_grant`) or for an attachment to be stored (`store_attachment`). | `uuid`, `request`, `requester`, `file`, `rendition` or `attachment` and `replace` | It is kept as a message of the inbox and a job. |
+| Order | 3 | A message of another service that asks for a read grant (`issue_read_grant`), for read grants to be revoked (`revoke_read_grant`), or for an attachment to be stored (`store_attachment`) or read (`read_attachment`). | `uuid`, `request`, `requester`, `file`, `rendition`, `attachment`, `replace`, `grants` | It is kept as a message of the inbox and a job. |
 | Event | 3 | A fact the service publishes on the bus after a change, or the answer to an order. | `uuid`, `fired_at`, type, body | It is a row of the outbox until it is published. |
 | Task | 4 | Work too long for one call: a library synchronisation or a large batch, with its progress. | `uuid`, `kind`, `status`, `total`, `done`, `failed`, `result` | |
 | Job | 4 | One unit of background work in the queue: a notice, an upload check, a page of a synchronisation, a batch, an order, a retention sweep. | `type`, `status`, `details`, `priority`, `attempts`, `dedupe_key`, `available_at` | The lease columns are in the data model. |
@@ -55,7 +57,7 @@ The vertical position of an entity expresses its importance to the project objec
 | RN-001 | Every identifier the service shows is a `uuid`; no internal identifier of the database leaves it. | File, ReadGrant, Task, Event | `FileMapper` |
 | RN-002 | A library is known by its provider and its `external_id`, never changed, and a place of a provider is registered once; a library an identity may not see answers as if it did not exist. | Library | `LibraryNames`, `LibraryAccess`, `LibraryResolver.find` |
 | RN-003 | Credentials are checked at the provider before they are kept, kept encrypted or as references, and never returned: only their name, source, date and the last four characters of a value of at least 12. | LibraryCredential | `LibrariesService.setCredentials` |
-| RN-004 | A file becomes `available` only when the provider says its content is ready, also when the provider had given up preparing it (`provider_processing_failed`), never when its content was refused or did not arrive in time; a `pending` file the provider does not have is not deleted. | File | `FileStateService.apply` |
+| RN-004 | A file becomes `available` only when the provider says its content is ready, also when the provider had given up preparing it (`provider_processing_failed`), never when its content was refused or did not arrive in time; a `pending_upload` file the provider does not have is not deleted. | File | `FileStateService.apply` |
 | RN-005 | Every change writes its event in the same transaction: there is no change without its event and no event without its change. | Event | `EventOutbox.record` |
 | RN-006 | A change publishes `file_updated` only with the fields that really changed, and nothing when nothing did. | File, Event | `FilesService.applyChanges`, `FileStateService.apply` |
 | RN-007 | A batch changes or deletes up to 10,000 files; up to 100 are done inside the call, more become a task. | File, Task | `BATCH_SYNC_LIMIT` in `files.service.ts` |

@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 90
+
+state "refreshFile" as refreshFile {
+  state "Actualización pedida" as Asked
+  state "Estado aplicado" as Applied
+  state "Olvidado" as Gone
+
+  [*] -down-> Asked : Aplicación pide actualizar un archivo
+  Asked -down-> Applied : Sistema lee el proveedor y lo aplica
+  Asked -down-> Gone : Sistema no lo encuentra\ny escribe file_deleted
+  Applied -down-> [*]
+  Gone -down-> [*]
+
+  note on link
+    Aplicación: pide
+    Sistema: manda el proveedor
+  end note
+}
+
+@enduml

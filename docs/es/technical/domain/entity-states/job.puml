@@ -1,27 +1,34 @@
 @startuml
 !theme plain
-skinparam linetype polyline
 hide empty description
 
-[*] --> PENDING : queued once per identity
-PENDING --> PROCESSING : claimed with a lease
-PROCESSING --> COMPLETED : succeeded
-PROCESSING --> PENDING : not yet, waits without spending an attempt
-PROCESSING --> RETRYING : retry, failure or error, attempts left
-RETRYING --> PROCESSING : claimed again after a growing wait
-PROCESSING --> FAILED : last attempt spent
-PROCESSING --> SKIPPED : nothing to do, or too many waits
-PROCESSING --> CANCELED : no runner for its type
-PROCESSING --> PENDING : lease expired, taken back
-COMPLETED --> [*]
-FAILED --> [*]
-SKIPPED --> [*]
-CANCELED --> [*]
+state "PENDING" as Pending
+state "PROCESSING" as Processing
+state "COMPLETED" as Completed
+state "RETRYING" as Retrying
+state "FAILED" as Failed
+state "SKIPPED" as Skipped
+state "CANCELED" as Canceled
 
-note right of FAILED
-  Writes notification_generated, closes the
-  task and answers the order in the same
-  transaction.
+[*] -down-> Pending : encolado una vez por identidad
+Pending -down-> Processing : tomado con un bloqueo
+Processing --> Completed : terminado bien
+Processing -up-> Pending : aún no, espera\nsin gastar un intento
+Processing -right-> Retrying : reintento, fallo o error,\nquedan intentos
+Retrying -left-> Processing : tomado otra vez tras\nuna espera creciente
+Processing --> Failed : gastado el último intento
+Processing ---> Skipped : nada que hacer,\no demasiadas esperas
+Processing ---> Canceled : sin ejecutor para su tipo
+Processing -up-> Pending : bloqueo caducado,\nrecuperado
+Completed --> [*]
+Failed --> [*]
+Skipped --> [*]
+Canceled --> [*]
+
+note right of Failed
+  Escribe notification_generated, cierra la
+  tarea y responde la orden en la misma
+  transacción.
 end note
 
 @enduml

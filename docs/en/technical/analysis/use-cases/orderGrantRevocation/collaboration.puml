@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Ordering service" as user <<actor>>
+class OrderConsumer <<boundary>>
+class JobController <<control>>
+class OrderController <<control>>
+class ReadGrantController <<control>>
+class EventOutbox <<control>>
+class Order <<entity>>
+class Job <<entity>>
+class ReadGrant <<entity>>
+class Event <<entity>>
+
+user -down-> OrderConsumer : 1: revoke_read_grant
+OrderConsumer -down-> Order : 2: storeOnce()
+OrderConsumer -down-> Job : 3: enqueue(REVOKE_READ_GRANT)
+JobController -down-> OrderController : 4: run(job)
+OrderController -down-> ReadGrantController : 5: revokeOwned(uuids)
+ReadGrantController -down-> ReadGrant : 6: revoke()
+OrderController -down-> EventOutbox : 7: answer(order)
+EventOutbox -down-> Event : 8: create()
+
+@enduml

@@ -4,23 +4,23 @@ skinparam linetype polyline
 hide empty description
 
 state "operateService" as operateService {
-  state " " as Start
-  state " " as Watching
-  state " " as Alerted
-  state " " as Cleaned
+  state "En marcha" as Start
+  state "Vigilando" as Watching
+  state "Aviso lanzado" as Alerted
+  state "Limpiado" as Cleaned
 
   [*] --> Start
-  Start --> Watching : Operator reads health, queue and metrics
-  Watching --> Start : System answers 401 or 403 and audits it
-  Watching --> Alerted : System writes notification_generated for a job that ended FAILED
-  Alerted --> Watching : Operator looks at the queue and the provider calls
-  Watching --> Cleaned : System deletes what passed its retention
+  Start --> Watching : Operador lee salud,\ncola y métricas
+  Watching --> Start : Sistema responde 401 o 403\ny lo registra
+  Watching --> Alerted : Sistema escribe notification_generated por un trabajo que acabó FAILED
+  Alerted --> Watching : Operador mira la cola y las llamadas a proveedores
+  Watching --> Cleaned : Sistema borra lo que superó su retención
   Cleaned --> Watching
   Watching --> [*]
 
   note on link
-    Operator: watches and reacts
-    System: counts, notifies, cleans
+    Operador: vigila y reacciona
+    Sistema: cuenta, avisa, limpia
   end note
 }
 

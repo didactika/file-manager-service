@@ -19,13 +19,14 @@ Requisitos: [README](../../../requirements/use-cases/uploadFile/README.md)
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| API HTTP | frontera | Recibe la petición de un archivo. |
-| Direcciones públicas | frontera | Recibe el contenido de una subida a través del servicio. |
-| Gestor de archivos | control | Valida la petición, reserva el archivo y lo escribe con su subida y su primera comprobación. |
-| Pasarela de proveedores | control | Reserva el archivo, firma el permiso o escribe el contenido, lee el estado. |
-| Guardián del estado de los archivos | control | Aplica el estado del proveedor y escribe `file_available` una sola vez. |
-| Trabajador | control | Ejecuta el trabajo de comprobación, cada pocos segundos mientras el archivo es nuevo. |
-| Archivo, Subida, Trabajo, Evento | entidad | El registro, la subida pendiente, la comprobación y los hechos. |
+| FilesApi | frontera | Recibe la creación de un archivo. |
+| UploadsApi | frontera | Recibe el contenido que pasa por el servicio. |
+| AccessGuard | control | Comprueba la clave o el token, el permiso de la ruta y las bibliotecas que la identidad puede ver. |
+| FileController | control | Crea el archivo y entrega su subida. |
+| JobController | control | Toma los trabajos de la cola, los ejecuta y los reintenta. |
+| FileStateController | control | Aplica a un archivo lo que dice el proveedor y publica solo lo que cambió. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| File, Upload, Job, Event | entidad | El registro, la subida en curso, la comprobación y los hechos. |
 
 ## Colaboración
 

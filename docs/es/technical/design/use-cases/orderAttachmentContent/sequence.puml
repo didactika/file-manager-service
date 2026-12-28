@@ -1,0 +1,29 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Servicio que ordena" as actor
+participant "OrderSubscriber\nService" as subscriber
+database "PostgreSQL" as db
+participant "ReadAttachment\nRunner" as runner
+participant "Attachments\nService" as attachments
+participant "Storage\nProvider" as provider
+participant "Order\nAnswers" as answers
+
+actor -> subscriber : read_attachment (bus)
+subscriber -> db : bandeja de entrada; encola READ_ATTACHMENT
+runner -> answers : answered(order uuid)?
+runner -> attachments : stored(identity, file, kind)
+attachments -> db : lee el archivo y sus adjuntos
+alt no está, demasiado grande o no es texto
+  runner -> answers : answer attachment_read_refused
+else legible
+  runner -> attachments : read(file, attachment)
+  attachments -> provider : lee el contenido
+  runner -> answers : answer attachment_read
+end
+answers --> actor : una respuesta, enviada por el publisher
+
+@enduml

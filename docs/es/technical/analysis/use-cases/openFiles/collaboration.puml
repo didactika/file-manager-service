@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Aplicación" as user <<actor>>
+class FilesApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class ProviderGateway <<control>>
+class File <<entity>>
+class Attachment <<entity>>
+
+user -down-> FilesApi : 1: GET files
+FilesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FilesApi -down-> FileController : 3: list(library, query)
+FileController -down-> File : 4: findPage(filters)
+FileController -down-> Attachment : 5: findByFiles()
+FileController -down-> ProviderGateway : 6: [antiguo] renditions()
+
+@enduml

@@ -2,25 +2,26 @@
 !theme plain
 hide empty members
 skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
 top to bottom direction
 
-class "Storage provider" as user <<actor>>
-class "Public addresses" as addresses <<boundary>>
-class "Notice intake" as intake <<control>>
-class "Provider gateway" as gateway <<control>>
-class "Worker" as worker <<control>>
-class "File state keeper" as state <<control>>
-class "Job" as job <<entity>>
-class "File" as file <<entity>>
-class "Event" as event <<entity>>
+class "Proveedor de almacenamiento" as user <<actor>>
+class WebhooksApi <<boundary>>
+class ProviderGateway <<control>>
+class JobController <<control>>
+class FileStateController <<control>>
+class Job <<entity>>
+class File <<entity>>
+class Event <<entity>>
 
-user --> addresses : 1: POST the notice
-addresses --> intake : 2: receive(provider, library, body)
-intake --> gateway : 3: verify the signature
-intake --> job : 4: queue one job per file
-worker --> state : 5: run the job
-state --> gateway : 6: read the state
-state --> file : 7: apply it
-state --> event : 8: the fact
+user -down-> WebhooksApi : 1: POST notice
+WebhooksApi -down-> ProviderGateway : 2: verifyNotice()
+WebhooksApi -down-> Job : 3: enqueue(PROVIDER_NOTIFICATION)
+JobController -down-> Job : 4: claim()
+JobController -down-> FileStateController : 5: apply(file)
+FileStateController -down-> ProviderGateway : 6: stat(ref)
+FileStateController -down-> File : 7: update() o delete()
+FileStateController -down-> Event : 8: record(fact)
 
 @enduml

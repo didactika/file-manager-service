@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-001, RF-002
+entryPoints: "GET /v1/providers, GET /v1/providers/:provider, GET /v1/libraries, GET /v1/libraries/:provider, POST /v1/libraries/:provider, GET /v1/libraries/:provider/:external_id, PATCH /v1/libraries/:provider/:external_id, DELETE /v1/libraries/:provider/:external_id, PUT /v1/libraries/:provider/:external_id/credentials, GET /v1/providers/bunny-stream/video-libraries, POST /v1/providers/bunny-stream/video-libraries, POST /v1/providers/bunny-stream/video-libraries/:id/registration, PUT /v1/providers/bunny-stream/video-libraries/:id/webhook, POST /v1/providers/bunny-storage/storage-zones"
 includes: 
 extends: 
 ---
@@ -23,12 +24,12 @@ extends:
 | Campo | Valor |
 | --- | --- |
 | Actor | Operador |
-| Paquete | Libraries |
+| Paquete | Bibliotecas |
 | Objetivo | Poner a disposición de las aplicaciones un lugar de almacenamiento de un proveedor, con sus ajustes y credenciales, y mantenerlo al día. |
 | Tipo | Primario, esencial |
 | Nivel | Objetivo de usuario |
 | Requisito | RF-001, RF-002 |
-| Entidades del dominio | Library, LibraryCredential, ProviderModule, Event |
+| Entidades del dominio | Biblioteca, Credencial de biblioteca, Módulo de proveedor, Evento |
 
 ## Contexto
 
@@ -36,7 +37,7 @@ Una biblioteca es un lugar donde un proveedor guarda archivos: un bucket, un con
 
 ## Precondiciones
 
-- El operador llama con una clave de servicio o un token que tiene el alcance `libraries:admin` y puede ver la biblioteca, o todas las de su proveedor.
+- El operador llama con una clave de servicio o un token que tiene el permiso `libraries:admin` y puede ver la biblioteca, o todas las de su proveedor.
 - El módulo del proveedor está activado en `PROVIDERS`.
 
 ## Postcondiciones
@@ -67,6 +68,8 @@ Una biblioteca es un lugar donde un proveedor guarda archivos: un bucket, un con
 | A6 | 2 | El operador cambia el nombre o los ajustes del bloque del proveedor (`PATCH /v1/libraries/{provider}/{external_id}`). | Los guarda; escribe `library_updated` cuando cambió el nombre. Un bloque que nombra otro lugar del proveedor responde `422 library_place_fixed`. | Fin |
 | A7 | 2 | El operador elimina la biblioteca (`DELETE /v1/libraries/{provider}/{external_id}`). | La borra con sus credenciales, archivos, carpetas y lo que cuelga de ellos, escribe `library_removed` y responde `204`; el contenido sigue en el proveedor. | Fin |
 | A8 | cualquiera | La identidad no puede ver la biblioteca. | Responde `404`, como si no existiera. | Fin |
+| A9 | 1 | El operador o una aplicación lista las bibliotecas, o lee una (`GET /v1/libraries`, `GET /v1/libraries/{provider}`, `GET /v1/libraries/{provider}/{external_id}`), con el permiso `files:read`. | Responde solo las bibliotecas que la identidad puede ver. | Fin |
+| A10 | 2 | El despliegue tiene la clave de una cuenta de Bunny. | Lista y crea bibliotecas de vídeos, registra una con su webhook y crea zonas de almacenamiento (`/v1/providers/bunny-stream/video-libraries`, `/v1/providers/bunny-storage/storage-zones`). | Fin |
 
 ## Reglas de negocio
 

@@ -2,20 +2,24 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "Recibida" as Received
+state "Encolada" as Queued
+state "Ignorada" as Ignored
+state "Respondida" as Answered
 
-[*] --> Received : delivered from ORDER_QUEUE
-Received --> Ignored : untrusted, or not following its schema
-Received --> Answered : store_attachment whose attachment alone is invalid
-Received --> Queued : stored through the inbox, one job
-Queued --> Queued : tried again by the queue
-Queued --> Answered : granted, stored or refused
+[*] --> Received : entregada desde ORDER_QUEUE
+Received --> Ignored : no fiable, o no sigue su esquema
+Received --> Answered : store_attachment con solo el adjunto no válido
+Received --> Queued : guardada por la bandeja de entrada, un trabajo
+Queued --> Queued : reintentada por la cola
+Queued --> Answered : concedida, guardada o rechazada
 Queued --> Answered : retries_exhausted
 Ignored --> [*]
 Answered --> [*]
 
 note right of Answered
-  The answer has a uuid derived from the order,
-  so a second answer is refused by the outbox.
+  La respuesta tiene un uuid derivado de la orden,
+  así que la bandeja de salida rechaza una segunda.
 end note
 
 @enduml

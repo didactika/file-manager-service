@@ -4,10 +4,10 @@ skinparam linetype polyline
 hide empty description
 
 state "receiveProviderNotice" as receiveProviderNotice {
-  state " " as Start
-  state " " as Verifying
-  state " " as Queued
-  state " " as Applied
+  state "Waiting" as Start
+  state "Verifying" as Verifying
+  state "Queued" as Queued
+  state "State applied" as Applied
 
   [*] --> Start
   Start --> Verifying : Storage provider posts a signed notice

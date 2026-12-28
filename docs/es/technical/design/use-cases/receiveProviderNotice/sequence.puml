@@ -1,32 +1,33 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Storage provider" as actor
-participant "WebhooksService" as service
-participant "BunnyStreamProvider" as provider
+actor "Proveedor de almacenamiento" as actor
+participant "Webhooks\nService" as service
+participant "BunnyStream\nProvider" as provider
 database "PostgreSQL" as db
-participant "ProviderNotificationRunner" as runner
-participant "FileStateService" as state
+participant "Provider\nNotificationRunner" as runner
+participant "FileState\nService" as state
 
 actor -> service : POST /v1/providers/{provider}/webhooks/{external_id}
-service -> service : open the library, require webhooks
+service -> service : abre la biblioteca, exige webhooks
 service -> provider : verifyNotice(headers, raw body)
-alt no valid signature
-  service -> db : audit receive_notice unauthorized
+alt sin firma válida
+  service -> db : registra receive_notice unauthorized
   service --> actor : 401 invalid_signature
 else
-  service -> db : queue PROVIDER_NOTIFICATION (library, place), once
+  service -> db : encola PROVIDER_NOTIFICATION (biblioteca, lugar), una vez
   service --> actor : 202
 end
-runner -> db : find the file by library and place
-alt unknown file
-  runner -> runner : skipped
+runner -> db : busca el archivo por biblioteca y lugar
+alt archivo desconocido
+  runner -> runner : omitido
 else
   runner -> provider : stat(ref)
   runner -> state : apply(state)
-  state -> db : update or delete file, outbox the fact (one transaction)
+  state -> db : actualiza o borra el archivo, hecho en la bandeja de salida (una transacción)
 end
 
 @enduml

@@ -19,7 +19,7 @@ Análisis: [README](../../../analysis/use-cases/orderReadGrant/README.md)
 
 | Elemento de diseño | Tipo | Código |
 | --- | --- | --- |
-| `OrderSubscriberService.handlers`, `queueGrant` | suscriptor | `src/modules/orders/order-subscriber.service.ts` |
+| `OrderSubscriberService.handlers`, `queueGrant` | subscriber | `src/modules/orders/order-subscriber.service.ts` |
 | `MessageGuard` | seguridad de mensajes | `src/modules/events/security/message-guard.ts` |
 | `IssueReadGrantRunner` | ejecutor de trabajos | `src/modules/grants/issue-read-grant.runner.ts` |
 | `RenditionPicker.lightestWithAudio` | servicio | `src/modules/grants/rendition-picker.ts` |
@@ -32,7 +32,17 @@ Análisis: [README](../../../analysis/use-cases/orderReadGrant/README.md)
 
 ## Secuencia
 
-![Secuencia](./sequence.svg)
+### Recogida de la orden
+
+![Secuencia: recogida de la orden](./sequence.svg)
+
+### Emisión y respuesta
+
+![Secuencia: emisión y respuesta](./sequence-issue.svg)
+
+### Elección de la variante para audio
+
+![Secuencia: elección de la variante para audio](./sequence-rendition.svg)
 
 ## Contratos
 

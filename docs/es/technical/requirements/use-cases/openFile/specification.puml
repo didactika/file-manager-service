@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 90
+
+state "openFile" as openFile {
+  state "Archivos pedidos" as Asked
+  state "Archivos mostrados" as Shown
+  state "No encontrado" as Refused
+
+  [*] -down-> Asked : Aplicación lee un archivo o varios
+  Asked -down-> Shown : Sistema responde los archivos visibles
+  Asked -down-> Refused : Sistema responde 404,\no 410 file_deleted
+  Shown -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: nombra archivos por uuid
+    Sistema: responde solo bibliotecas visibles
+  end note
+}
+
+@enduml

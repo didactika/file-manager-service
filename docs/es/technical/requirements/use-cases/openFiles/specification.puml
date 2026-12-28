@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "openFiles" as openFiles {
+  state "Lista pedida" as Asked
+  state "Página mostrada" as Shown
+  state "Rechazada" as Refused
+
+  [*] -down-> Asked : Aplicación lista los archivos de una biblioteca
+  Asked -down-> Shown : Sistema responde una página, de más nuevo a más antiguo
+  Shown -up-> Asked : Aplicación pide la página siguiente
+  Asked -down-> Refused : Sistema encuentra un filtro erróneo\no una biblioteca no visible
+  Shown -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: filtra y pagina
+    Sistema: responde solo bibliotecas visibles
+  end note
+}
+
+@enduml

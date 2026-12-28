@@ -1,0 +1,40 @@
+@startuml
+' generated (index); edit the use-case cards, not this file
+!theme plain
+skinparam linetype polyline
+left to right direction
+
+actor "Aplicación" as A_Application
+actor "Proveedor de almacenamiento" as A_StorageProvider
+
+rectangle "file-manager-service" {
+  package "Archivos" {
+    usecase "Subir un archivo" as UC_uploadFile
+    usecase "Buscar archivos" as UC_openFiles
+    usecase "Recibir un aviso del proveedor" as UC_receiveProviderNotice
+    usecase "Leer un archivo" as UC_openFile
+    usecase "Cambiar un archivo" as UC_editFile
+    usecase "Actualizar un archivo desde su proveedor" as UC_refreshFile
+    usecase "Borrar archivos" as UC_deleteFile
+    usecase "Listar las carpetas" as UC_openFolders
+    usecase "Crear una carpeta" as UC_createFolder
+    usecase "Borrar una carpeta" as UC_deleteFolder
+  }
+}
+
+A_Application --> UC_uploadFile
+A_Application --> UC_openFiles
+A_StorageProvider --> UC_receiveProviderNotice
+A_Application --> UC_openFile
+A_Application --> UC_editFile
+A_Application --> UC_refreshFile
+A_Application --> UC_deleteFile
+A_Application --> UC_openFolders
+A_Application --> UC_createFolder
+A_Application --> UC_deleteFolder
+
+legend
+  No dibujados: 11 casos de uso de otros paquetes
+end legend
+
+@enduml

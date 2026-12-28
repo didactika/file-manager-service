@@ -4,11 +4,11 @@ skinparam linetype polyline
 hide empty description
 
 state "synchroniseLibrary" as synchroniseLibrary {
-  state " " as Start
-  state " " as Queued
-  state " " as Paging
-  state " " as Finishing
-  state " " as Done
+  state "Idle" as Start
+  state "Queued" as Queued
+  state "Paging" as Paging
+  state "Finishing" as Finishing
+  state "Done" as Done
 
   [*] --> Start
   Start --> Queued : Operator asks for a synchronisation

@@ -2,24 +2,28 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "active" as Active
+state "exhausted" as Exhausted
+state "expired" as Expired
+state "revoked" as Revoked
 
-[*] --> Active : issued for an available file; expires_at by the database clock
-Active --> Active : redeemed, one use counted once the answer is ready
-Active --> Exhausted : last use counted
-Active --> Expired : expires_at reached
-Active --> Revoked : revoked (the first revocation is kept)
+[*] --> Active : emitido para un archivo disponible; expires_at según el reloj de la base de datos
+Active --> Active : canjeado, un uso contado cuando la respuesta está lista
+Active --> Exhausted : contado el último uso
+Active --> Expired : llega expires_at
+Active --> Revoked : revocado (se conserva la primera revocación)
 Exhausted --> [*]
 Expired --> [*]
 Revoked --> [*]
 
-note right of Active
-  The status is computed by the database.
-  The use is counted by one conditional
-  UPDATE, so two readers cannot both take
-  the last use. A stream is cut when the
-  grant expires or is revoked. Retention
-  removes the row RETENTION_GRANT_DAYS
-  after its revocation or expiry.
+note left of Active
+  La base de datos calcula el estado.
+  El uso se cuenta con un único UPDATE
+  condicionado, así que dos lectores no pueden
+  gastar ambos el último uso. Un flujo se corta
+  al caducar o revocarse el permiso. La retención
+  quita la fila RETENTION_GRANT_DAYS después
+  de su revocación o caducidad.
 end note
 
 @enduml

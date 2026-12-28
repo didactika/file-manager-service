@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Aplicación" as actor
+participant "Folders\nController" as controller
+participant "Folders\nService" as service
+database "PostgreSQL" as db
+
+actor -> controller : DELETE /v1/libraries/{provider}/{external_id}/folders
+controller -> service : delete(identity, library, path)
+service -> service : abre la biblioteca para la identidad
+service -> db : cuenta los archivos que contiene
+alt tiene archivos
+  service --> controller : 409 folder_not_empty
+else vacía
+  service -> db : la borra con sus subcarpetas
+  service --> controller : hecho
+end
+controller --> actor : 204
+
+@enduml

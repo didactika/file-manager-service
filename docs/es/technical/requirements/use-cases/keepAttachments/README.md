@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-009
+entryPoints: "GET /v1/files/:uuid/attachments, POST /v1/files/:uuid/attachments/batch, GET /v1/files/:uuid/attachments/:kind/:key, PUT /v1/files/:uuid/attachments/:kind/:key, DELETE /v1/files/:uuid/attachments/:kind/:key"
 includes: 
 extends: 
 ---
@@ -23,12 +24,12 @@ extends:
 | Campo | Valor |
 | --- | --- |
 | Actor | Aplicación |
-| Paquete | Attachments |
+| Paquete | Adjuntos |
 | Objetivo | Guardar, leer y borrar los archivos pequeños que acompañan a un archivo, como subtítulos y miniaturas, sin sobrescribir lo que no se quería. |
 | Tipo | Primario, esencial |
 | Nivel | Objetivo de usuario |
 | Requisito | RF-009 |
-| Entidades del dominio | Attachment, File, Event |
+| Entidades del dominio | Adjunto, Archivo, Evento |
 
 ## Contexto
 

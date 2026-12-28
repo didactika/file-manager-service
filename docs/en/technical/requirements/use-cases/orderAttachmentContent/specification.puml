@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+
+state "orderAttachmentContent" as orderAttachmentContent {
+  state "Order taken" as Taken
+  state "Queued" as Queued
+  state "Answered" as Answered
+
+  [*] -down-> Taken : Ordering service publishes read_attachment
+  Taken -down-> Queued : System stores it and queues one job
+  Taken -right-> Answered : System answers invalid_order
+  Queued -down-> Answered : System writes attachment_read\nor attachment_read_refused
+  Queued -left-> Queued : System tries again
+  Taken -left-> [*] : System drops an\nuntrusted order
+  Answered -down-> [*]
+
+  note on link
+    Ordering service: names the attachment
+    System: answers once, content included
+  end note
+}
+
+@enduml

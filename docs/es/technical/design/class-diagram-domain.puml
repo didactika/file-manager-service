@@ -1,0 +1,55 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 50
+top to bottom direction
+
+class "Controladores HTTP" as Controllers
+class LibrariesService {
+  +register()
+  +update()
+  +remove()
+  +setCredentials()
+  +synchronise()
+}
+class FilesService {
+  +create()
+  +list()
+  +update()
+  +delete()
+  +refresh()
+  +batchUpdate()
+  +batchDelete()
+}
+class GrantsService {
+  +create()
+  +redeem()
+  +revoke()
+}
+class AttachmentsService {
+  +put()
+  +content()
+  +delete()
+  +storeForOrder()
+}
+class "UploadsService\nWebhooksService\nTasksService" as Others
+class FileStateService {
+  +apply()
+  +forget()
+}
+class LibraryResolver
+
+Controllers --> LibrariesService
+Controllers --> FilesService
+Controllers --> GrantsService
+Controllers --> AttachmentsService
+Controllers --> Others
+FilesService --> FileStateService
+Others --> FileStateService
+LibrariesService --> LibraryResolver
+FilesService --> LibraryResolver
+GrantsService --> LibraryResolver
+AttachmentsService --> LibraryResolver
+@enduml

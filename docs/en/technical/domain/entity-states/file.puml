@@ -2,6 +2,15 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "pending_upload" as PendingUpload
+state "processing" as Processing
+state "available" as Available
+state "failed" as Failed
+state "expired" as Expired
+state "Deleted" as Deleted
+skinparam nodesep 25
+skinparam wrapWidth 150
+skinparam maxMessageSize 150
 
 [*] --> PendingUpload : row written, then reserved at the provider
 [*] --> Available : adopted by a synchronisation, already ready
@@ -15,7 +24,7 @@ Processing --> Failed : the provider gave up (file_failed)
 Failed --> Available : the provider gave up and has prepared\nit since; renditions read first (file_available)
 PendingUpload --> Expired : expires_at passed (file_expired)
 Available --> Available : size, duration or type changed (file_updated)
-PendingUpload --> Deleted : deleted through the API
+PendingUpload ---> Deleted : deleted through the API
 Processing --> Deleted : deleted, or gone at the provider
 Available --> Deleted : deleted, or gone at the provider
 Failed --> Deleted : deleted, or gone at the provider

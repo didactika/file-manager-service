@@ -4,25 +4,25 @@ skinparam linetype polyline
 hide empty description
 
 state "keepAttachments" as keepAttachments {
-  state " " as Start
-  state " " as Checking
-  state " " as Writing
-  state " " as Stored
-  state " " as Removed
+  state "Preparado" as Start
+  state "Comprobando" as Checking
+  state "Escribiendo" as Writing
+  state "Guardado" as Stored
+  state "Quitado" as Removed
 
   [*] --> Start
-  Start --> Checking : Application sends an attachment with its condition
-  Checking --> Start : System answers 412, or reports a size or kind it refuses
-  Checking --> Writing : System finds the condition holds
-  Writing --> Stored : System writes at the provider, saves the sheet and writes attachment_stored
-  Stored --> Stored : Application reads the sheet or the content
-  Stored --> Removed : Application deletes it, optionally with If-Match
-  Removed --> [*] : System writes attachment_removed
+  Start --> Checking : Aplicación envía un adjunto\ncon su condición
+  Checking --> Start : Sistema responde 412, o informa\nde un tamaño o tipo que rechaza
+  Checking --> Writing : Sistema comprueba que se cumple la condición
+  Writing --> Stored : Sistema escribe en el proveedor, guarda la ficha y escribe attachment_stored
+  Stored --> Stored : Aplicación lee la ficha o el contenido
+  Stored --> Removed : Aplicación lo borra, con If-Match si quiere
+  Removed --> [*] : Sistema escribe attachment_removed
   Stored --> [*]
 
   note on link
-    Application: writes with a condition
-    System: checks, writes, keeps the fingerprint
+    Aplicación: escribe con una condición
+    Sistema: comprueba, escribe, guarda la huella
   end note
 }
 

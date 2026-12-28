@@ -1,0 +1,26 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Application" as user <<actor>>
+class FilesApi <<boundary>>
+class AccessGuard <<control>>
+class FileController <<control>>
+class ProviderGateway <<control>>
+class File <<entity>>
+class DeletionMark <<entity>>
+class Attachment <<entity>>
+
+user -down-> FilesApi : 1: GET, POST batch/get
+FilesApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FilesApi -down-> FileController : 3: get(uuids, include)
+FileController -down-> File : 4: find(uuid)
+FileController -down-> DeletionMark : 5: [no file] exists(uuid)
+FileController -down-> Attachment : 6: findByFiles()
+FileController -down-> ProviderGateway : 7: [old] renditions()
+
+@enduml

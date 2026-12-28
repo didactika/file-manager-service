@@ -19,12 +19,11 @@ Requisitos: [README](../../../requirements/use-cases/receiveProviderNotice/READM
 
 | Clase | Estereotipo | Responsabilidad |
 | --- | --- | --- |
-| Direcciones públicas | frontera | Recibe el aviso; no necesita clave. |
-| Recepción de avisos | control | Abre la biblioteca, pide al módulo que compruebe la firma y encola el trabajo. |
-| Pasarela de proveedores | control | Comprueba la firma y lee el estado del archivo. |
-| Trabajador | control | Ejecuta el trabajo. |
-| Guardián del estado de los archivos | control | Aplica el estado y escribe el hecho. |
-| Archivo, Trabajo, Evento | entidad | El registro, la comprobación encolada y los hechos. |
+| WebhooksApi | frontera | Recibe los avisos firmados de los proveedores. |
+| ProviderGateway | control | Habla con el proveedor mediante su módulo. |
+| JobController | control | Toma los trabajos de la cola, los ejecuta y los reintenta. |
+| FileStateController | control | Aplica a un archivo lo que dice el proveedor y publica solo lo que cambió. |
+| Job, File, Event | entidad | El aviso pendiente, el registro y sus hechos. |
 
 ## Colaboración
 
@@ -32,4 +31,4 @@ Requisitos: [README](../../../requirements/use-cases/receiveProviderNotice/READM
 
 ## Notas
 
-La API nunca aplica un aviso por sí misma: solo encola el trabajo, así que una ráfaga de avisos cuesta una fila cada uno y el trabajo se hace al ritmo del trabajador. De los módulos del servicio, Bunny Stream acepta avisos, firmados con HMAC-SHA256 y comparados en tiempo constante.
+La API nunca aplica un aviso por sí misma: solo encola el trabajo, así que una ráfaga de avisos cuesta una fila cada uno y el trabajo se hace al ritmo del worker. De los módulos del servicio, Bunny Stream acepta avisos, firmados con HMAC-SHA256 y comparados en tiempo constante.

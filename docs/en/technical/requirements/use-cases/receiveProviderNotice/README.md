@@ -2,12 +2,13 @@
 id: UC-008
 name: receiveProviderNotice
 title: Receive a provider notice
-actor: Storage provider
+actor: StorageProvider
 package: Files
 status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-011
+entryPoints: "POST /v1/providers/:provider/webhooks/:external_id, PROVIDER_NOTIFICATION"
 includes: 
 extends: 
 ---
@@ -66,7 +67,7 @@ Some providers, such as a video library that encodes what it receives, send a no
 
 | ID | Rule |
 | --- | --- |
-| RN-004 | A `pending` file the provider does not have is not deleted. |
+| RN-004 | A `pending_upload` file the provider does not have is not deleted. |
 | RN-015 | A notice is a hint: the state is read from the provider before anything changes. |
 | RN-019 | The same job is not queued twice while one is unfinished. |
 

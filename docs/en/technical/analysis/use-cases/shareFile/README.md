@@ -19,11 +19,11 @@ Requirements: [README](../../../requirements/use-cases/shareFile/README.md)
 
 | Class | Stereotype | Responsibility |
 | --- | --- | --- |
-| HTTP API | boundary | Receives the creation and the revocation of grants. |
-| Access guard | control | Checks `grants:create` and the libraries the identity may see. |
-| Grant manager | control | Checks the file and the rendition, creates the token and keeps its fingerprint. |
-| Provider gateway | control | Tells the renditions of the file. |
-| File, Read grant | entity | The file shared and the grant. |
+| GrantsApi | boundary | Receives the grant routes. |
+| AccessGuard | control | Checks the key or token, the scope of the route and the libraries the identity may see. |
+| ReadGrantController | control | Issues, reads and revokes read grants. |
+| ProviderGateway | control | Speaks to the provider through its module. |
+| File, ReadGrant | entity | The file and the grant. |
 
 ## Collaboration
 

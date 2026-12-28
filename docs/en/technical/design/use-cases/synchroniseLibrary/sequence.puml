@@ -1,15 +1,16 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
 actor "Operator" as actor
-participant "LibrariesService" as service
+participant "Libraries\nService" as service
 database "PostgreSQL" as db
-participant "LibrarySyncRunner" as start
-participant "LibrarySyncPageRunner" as page
-participant "StorageProvider" as provider
-participant "FileStateService" as state
+participant "Library\nSyncRunner" as start
+participant "LibrarySync\nPageRunner" as page
+participant "Storage\nProvider" as provider
+participant "FileState\nService" as state
 
 actor -> service : POST /v1/libraries/{provider}/{external_id}/sync
 service -> provider : require listing

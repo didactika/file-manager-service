@@ -1,0 +1,24 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 90
+
+state "openFolders" as openFolders {
+  state "Carpetas pedidas" as Asked
+  state "Carpetas mostradas" as Shown
+  state "No encontrada" as Refused
+
+  [*] -down-> Asked : Aplicación lista las carpetas
+  Asked -down-> Shown : Sistema las responde con sus archivos
+  Asked -down-> Refused : Sistema no encuentra la biblioteca
+  Shown -down-> [*]
+  Refused -down-> [*]
+
+  note on link
+    Aplicación: pide, por carpeta padre
+    Sistema: cuenta los archivos de cada una
+  end note
+}
+
+@enduml

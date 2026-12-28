@@ -4,28 +4,28 @@ skinparam linetype polyline
 hide empty description
 
 state "orderAttachment" as orderAttachment {
-  state " " as Start
-  state " " as Taken
-  state " " as Queued
-  state " " as Deciding
-  state " " as Writing
-  state " " as Answered
+  state "En espera" as Start
+  state "Orden tomada" as Taken
+  state "Encolada" as Queued
+  state "Decidiendo" as Deciding
+  state "Escribiendo" as Writing
+  state "Respondida" as Answered
 
   [*] --> Start
-  Start --> Taken : Ordering service publishes store_attachment with replace
-  Taken --> Answered : System answers attachment_refused for an invalid attachment
-  Taken --> [*] : System acknowledges an untrusted or invalid order without answer
-  Taken --> Queued : System stores it through the inbox and queues one job
-  Queued --> Deciding : System reads the attachment there now and applies replace
-  Deciding --> Answered : System refuses with exists or manual_exists
-  Deciding --> Writing : System writes under the condition of the decision
-  Writing --> Deciding : System finds the attachment changed and decides again
-  Writing --> Answered : System saves the sheet and writes attachment_stored
+  Start --> Taken : Servicio que ordena publica store_attachment con replace
+  Taken --> Answered : Sistema responde attachment_refused a un adjunto no válido
+  Taken --> [*] : Sistema confirma sin respuesta una orden no fiable o no válida
+  Taken --> Queued : Sistema la guarda en la bandeja de entrada y encola un trabajo
+  Queued --> Deciding : Sistema lee el adjunto que hay ahora y aplica replace
+  Deciding --> Answered : Sistema rechaza con exists o manual_exists
+  Deciding --> Writing : Sistema escribe con la condición de la decisión
+  Writing --> Deciding : Sistema ve que el adjunto cambió y vuelve a decidir
+  Writing --> Answered : Sistema guarda la ficha y escribe attachment_stored
   Answered --> [*]
 
   note on link
-    Ordering service: says what to do with an existing attachment
-    System: decides and writes as one step, answers once
+    Servicio que ordena: dice qué hacer con un adjunto existente
+    Sistema: decide y escribe en un solo paso, responde una vez
   end note
 }
 

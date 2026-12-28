@@ -1,20 +1,21 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
 actor "Ordering service" as actor
-participant "OrderSubscriberService" as subscriber
+participant "OrderSubscriber\nService" as subscriber
 database "PostgreSQL" as db
-participant "StoreAttachmentRunner" as runner
-participant "AttachmentReplacePolicy" as policy
-participant "AttachmentsService" as attachments
-participant "StorageProvider" as provider
+participant "StoreAttachment\nRunner" as runner
+participant "Attachment\nReplacePolicy" as policy
+participant "Attachments\nService" as attachments
+participant "Storage\nProvider" as provider
 
 actor -> subscriber : store_attachment (bus)
 alt only the attachment is invalid
   subscriber -> db : outbox attachment_refused invalid_attachment
-else untrusted or invalid
+else untrusted or not answerable
   subscriber --> actor : acknowledged, no answer
 else valid
   subscriber -> db : inbox; queue STORE_ATTACHMENT by order uuid, priority 50

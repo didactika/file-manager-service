@@ -2,21 +2,23 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+skinparam nodesep 240
+skinparam ranksep 80
 
 state "registerLibrary" as registerLibrary {
-  state " " as Start
-  state " " as Checking
-  state " " as Registered
-  state " " as Opening
-  state " " as Ready
+  state "Not registered" as Start
+  state "Checking" as Checking
+  state "Registered" as Registered
+  state "Opening" as Opening
+  state "Ready" as Ready
 
   [*] --> Start
-  Start --> Checking : Operator registers provider, name and the block of the provider
-  Checking --> Start : System reports an unknown module, an existing library or a wrong setting
+  Start --> Checking : Operator registers provider,\nname and the block\nof the provider
+  Checking -up-> Start : System reports an unknown\nmodule, an existing library\nor a wrong setting
   Checking --> Registered : System saves the library and writes library_registered
   Registered --> Opening : Operator sets the credentials
-  Opening --> Registered : System reports unknown, missing or refused credentials
-  Opening --> Ready : System opens the library at the provider and keeps the credentials
+  Opening -up-> Registered : System reports unknown,\nmissing or refused credentials
+  Opening --> Ready : System opens the library at the provider\nand keeps the credentials
   Ready --> Ready : Operator changes the name or the settings
   Ready --> [*] : Operator removes the library
 

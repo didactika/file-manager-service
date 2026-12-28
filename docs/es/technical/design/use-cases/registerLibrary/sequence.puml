@@ -1,48 +1,34 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Operator" as actor
-participant "LibrariesController" as controller
-participant "LibrariesService" as service
-participant "ProviderRegistry" as registry
-participant "StorageProvider" as provider
-participant "SecretStore" as secrets
+actor "Operador" as actor
+participant "Libraries\nController" as controller
+participant "Libraries\nService" as service
+participant "Provider\nRegistry" as registry
+participant "Storage\nProvider" as provider
 database "file_manager" as db
 participant "EventOutbox" as outbox
 
 actor -> controller : POST /v1/libraries/{provider}
 controller -> service : register(identity, provider, body)
 service -> registry : get(provider)
-service -> service : read the block of the provider: place and settings
-service -> service : validate settings with the module
-alt the place is already registered
+service -> service : lee el bloque del proveedor: lugar y ajustes
+service -> service : valida los ajustes con el módulo
+alt el lugar ya está registrado
   service --> controller : 409 library_exists
-else new
-  opt the module needs no credentials
+else nuevo
+  opt el módulo no necesita credenciales
     service -> provider : verifyLibrary(context)
   end
   service -> db : begin
-  service -> db : insert library
+  service -> db : inserta la biblioteca
   service -> outbox : record(library_registered)
   service -> db : commit
   service --> controller : library
 end
 controller --> actor : 201
-
-actor -> controller : PUT /v1/libraries/{provider}/{external_id}/credentials
-controller -> service : setCredentials(identity, library, body)
-service -> service : check names, resolve secret references
-service -> provider : verifyLibrary(context with the credentials)
-alt the provider refuses
-  provider --> service : ProviderError
-  service --> controller : 422 or 502
-else accepted
-  service -> secrets : encrypt(value)
-  service -> db : upsert library_credential (one transaction)
-  service --> controller : names, sources, dates, last4
-end
-controller --> actor : 200
 
 @enduml

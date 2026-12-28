@@ -1,0 +1,31 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Servicio que ordena" as user <<actor>>
+class OrderConsumer <<boundary>>
+class JobController <<control>>
+class OrderController <<control>>
+class AttachmentController <<control>>
+class ProviderGateway <<control>>
+class EventOutbox <<control>>
+class Order <<entity>>
+class Job <<entity>>
+class Attachment <<entity>>
+class Event <<entity>>
+
+user -down-> OrderConsumer : 1: read_attachment
+OrderConsumer -down-> Order : 2: storeOnce()
+OrderConsumer -down-> Job : 3: enqueue(READ_ATTACHMENT)
+JobController -down-> OrderController : 4: run(job)
+OrderController -down-> AttachmentController : 5: find(name)
+AttachmentController -down-> Attachment : 6: choose(kind)
+AttachmentController -down-> ProviderGateway : 7: read(ref)
+OrderController -down-> EventOutbox : 8: answer(order)
+EventOutbox -down-> Event : 9: create()
+
+@enduml

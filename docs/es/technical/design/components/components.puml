@@ -1,46 +1,48 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam nodesep 40
+skinparam wrapWidth 100
 top to bottom direction
 
-actor "Application" as app
-actor "Other system" as reader
-actor "Ordering service" as orderer
+actor "Aplicación" as app
+actor "Otro sistema" as reader
+actor "Servicio que ordena" as orderer
 
 package "file-manager-service" {
-  component "HTTP API (api)" as api
-  component "Worker (worker)" as worker
-  component "Publisher (publisher)" as publisher
-  component "Subscriber (subscriber)" as subscriber
-  component "Provider core and modules" as providers
-  component "Job queue" as queue
-  component "Event outbox" as outbox
+  component "API HTTP (api)" as api
+  component "Proceso worker" as worker
+  component "Proceso publisher" as publisher
+  component "Proceso subscriber" as subscriber
+  component "Núcleo y módulos de proveedor" as providers
+  component "Cola de trabajos" as queue
+  component "Bandeja de salida de eventos" as outbox
 }
 
-cloud "Storage providers" as storage
+cloud "Proveedores de almacenamiento" as storage
 database "PostgreSQL" as db
 queue "RabbitMQ" as broker
 
-app --> api : HTTPS, key or token
-reader --> api : grant address
-storage --> api : notices
-orderer --> broker : orders
+app --> api : HTTPS, clave o token
+reader --> api : dirección del permiso
+storage --> api : avisos
+orderer --> broker : órdenes
 
 api --> providers
 worker --> providers
-providers --> storage : provider APIs
-api --> queue : enqueues
-worker --> queue : claims
-api --> outbox : writes events
-worker --> outbox : writes events and answers
-queue --> db : operations
+providers --> storage : API de los proveedores
+api --> queue : encola
+worker --> queue : toma
+api --> outbox : escribe eventos
+worker --> outbox : escribe eventos y respuestas
+queue --> db : operaciones
 outbox --> db : resilientmq
 api --> db : file_manager
 worker --> db : file_manager
-publisher --> outbox : reads
-publisher --> broker : events and answers
-subscriber --> broker : consumes orders
-subscriber --> queue : one job per order
-broker --> orderer : answers
+publisher --> outbox : lee
+publisher --> broker : eventos y respuestas
+subscriber --> broker : consume órdenes
+subscriber --> queue : un trabajo por orden
+broker --> orderer : respuestas
 
 @enduml

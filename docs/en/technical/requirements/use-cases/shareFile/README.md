@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-007
+entryPoints: "POST /v1/files/:uuid/grants, GET /v1/grants/:uuid, DELETE /v1/grants/:uuid"
 includes: 
 extends: 
 ---
@@ -53,6 +54,7 @@ Another system, such as a player or a processing service, needs to read a file. 
 | 3 |  | Creates a token of 256 random bits and keeps only its SHA-256, with an expiry of at most `READ_GRANT_MAX_SECONDS`, the uses allowed and who created it. |
 | 4 |  | Answers `201` with the `uuid` of the grant and its address `<PUBLIC_BASE_URL>/v1/content/<token>`. |
 | 5 | Gives the address to the other system. |  |
+| 5b | Reads the state of a grant when it needs it (`GET /v1/grants/{uuid}`). | Answers its status, rendition, expiry and uses, never its address. |
 | 6 | Revokes the grant when it is no longer needed (`DELETE /v1/grants/{uuid}`). | Marks it revoked; it stops working at once and answers `204`. |
 
 ## Alternative flows

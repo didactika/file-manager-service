@@ -1,0 +1,18 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Operator" as user <<actor>>
+class CreateKeysCommand <<boundary>>
+class CreateKeysController <<control>>
+
+user -down-> CreateKeysCommand : 1: arguments
+CreateKeysCommand -down-> CreateKeysController : 2: createKeys(options)
+CreateKeysController --> CreateKeysController : 3: fingerprint(secret)
+CreateKeysCommand -up-> user : 4: key and entry
+
+@enduml

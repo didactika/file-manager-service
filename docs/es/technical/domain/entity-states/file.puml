@@ -2,39 +2,48 @@
 !theme plain
 skinparam linetype polyline
 hide empty description
+state "pending_upload" as PendingUpload
+state "processing" as Processing
+state "available" as Available
+state "failed" as Failed
+state "expired" as Expired
+state "Borrado" as Deleted
+skinparam nodesep 25
+skinparam wrapWidth 150
+skinparam maxMessageSize 150
 
-[*] --> PendingUpload : row written, then reserved at the provider
-[*] --> Available : adopted by a synchronisation, already ready
-[*] --> Processing : adopted while the provider prepares it
-PendingUpload --> Processing : the content arrived; the provider prepares it
-PendingUpload --> Available : the content arrived ready (object stores)
-Processing --> Available : ready; renditions read first (file_available)
-PendingUpload --> Failed : the provider refused the content (file_failed)
-Processing --> Failed : the provider gave up (file_failed)
-[*] --> Failed : adopted when the provider had given up
-Failed --> Available : the provider gave up and has prepared\nit since; renditions read first (file_available)
-PendingUpload --> Expired : expires_at passed (file_expired)
-Available --> Available : size, duration or type changed (file_updated)
-PendingUpload --> Deleted : deleted through the API
-Processing --> Deleted : deleted, or gone at the provider
-Available --> Deleted : deleted, or gone at the provider
-Failed --> Deleted : deleted, or gone at the provider
-Expired --> Deleted : deleted, or gone at the provider
+[*] --> PendingUpload : fila escrita, luego reservada en el proveedor
+[*] --> Available : adoptado por una sincronización, ya preparado
+[*] --> Processing : adoptado mientras el proveedor lo prepara
+PendingUpload --> Processing : llegó el contenido; el proveedor lo prepara
+PendingUpload --> Available : el contenido llegó preparado (almacenes de objetos)
+Processing --> Available : preparado; antes se leen las variantes (file_available)
+PendingUpload --> Failed : el proveedor rechazó el contenido (file_failed)
+Processing --> Failed : el proveedor desistió (file_failed)
+[*] --> Failed : adoptado cuando el proveedor había desistido
+Failed --> Available : el proveedor desistió y lo ha preparado\ndespués; antes se leen las variantes (file_available)
+PendingUpload --> Expired : pasó expires_at (file_expired)
+Available --> Available : cambió el tamaño, la duración o el tipo (file_updated)
+PendingUpload ---> Deleted : borrado por la API
+Processing --> Deleted : borrado, o desaparecido en el proveedor
+Available --> Deleted : borrado, o desaparecido en el proveedor
+Failed --> Deleted : borrado, o desaparecido en el proveedor
+Expired --> Deleted : borrado, o desaparecido en el proveedor
 Deleted --> [*]
 
 note right of PendingUpload
-  A file pending its upload that the provider
-  does not have is still arriving: it is never
-  deleted for that reason. Every move of status
-  is a conditional update on the status it
-  moves from.
+  Un archivo pendiente de subida que el proveedor
+  no tiene está aún llegando: nunca se borra
+  por ese motivo. Cada cambio de estado es
+  una actualización condicionada al estado del
+  que parte.
 end note
 
 note right of Deleted
-  The record is removed and deletion marks
-  keep a late notice or page from bringing
-  the file back, and answer 410, until they
-  expire.
+  El registro se quita y las marcas de borrado
+  impiden que un aviso o una página tardíos
+  devuelvan el archivo, y responden 410,
+  hasta que caducan.
 end note
 
 @enduml

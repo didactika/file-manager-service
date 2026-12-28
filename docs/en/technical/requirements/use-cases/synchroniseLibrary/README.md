@@ -8,6 +8,7 @@ status: draft
 origin: code
 sourceOfTruth: code
 requirement: RF-010
+entryPoints: "POST /v1/libraries/:provider/:external_id/sync, GET /v1/tasks/:uuid, LIBRARY_SYNC, LIBRARY_SYNC_PAGE"
 includes: 
 extends: 
 ---
@@ -32,7 +33,7 @@ extends:
 
 ## Context
 
-A library may already hold files when it is registered, and files can be added or removed at the provider by other means. A synchronisation reads the provider page by page and brings the records of the service in line, publishing a fact only for what really differed. It runs only when the operator asks for it.
+A library may already hold files when it is registered, and files can be added or removed at the provider by other means. A synchronisation reads the provider page by page and brings the records of the service in line, publishing a fact only for what really differed. It runs when the operator asks for it and, when `LIBRARY_SYNC_INTERVAL_MINUTES` is over `0`, on that interval.
 
 ## Preconditions
 
@@ -63,10 +64,12 @@ A library may already hold files when it is registered, and files can be added o
 | A1 | 1 | A synchronisation of the library is queued or running. | Answers `202` with that task instead of starting another one. | End |
 | A2 | 1 | The module cannot list. | Answers `501 not_supported`. | End |
 | A3 | 4 | A listed file has a deletion mark. | Does not adopt it. | Step 4 |
-| A4 | 5 | A `pending` file is not listed. | Keeps it: its content is still arriving. | Step 6 |
+| A4 | 5 | A file that is not `available` is not listed. | Keeps it: its content may still be arriving. | Step 6 |
 | A5 | 2, 3 | The library was removed meanwhile. | Closes the task `failed` with the reason and skips the job. | End |
 | A6 | 3 | A page keeps failing until `WORKER_MAX_ATTEMPTS`. | The job ends `FAILED`, `notification_generated` is written and the task is closed `failed` with `retries_exhausted`. | End |
 | A7 | 3 | The provider now has ready a file it had given up preparing. | Makes it `available` and publishes `file_available`. | Step 4 |
+| A8 | 1 | `LIBRARY_SYNC_INTERVAL_MINUTES` is over `0` and the library is due. | The worker starts the synchronisation itself, as `scheduler`. | Step 2 |
+| A9 | 5 | The provider lists nothing, or the files left out are more than `LIBRARY_SYNC_MAX_DELETE_PERCENT` of the library. | Withholds the removals, writes `notification_generated` and closes the task `completed` with the outcome `withheld`. | Step 6 |
 
 ## Business rules
 

@@ -1,35 +1,36 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Operator" as actor
-participant "OperationsController" as controller
-participant "OperationsService" as service
+actor "Operador" as actor
+participant "Operations\nController" as controller
+participant "Operations\nService" as service
 database "PostgreSQL" as db
-participant "FileManagerWorker" as worker
-participant "RetentionRunner" as retention
+participant "FileManager\nWorker" as worker
+participant "Retention\nRunner" as retention
 
 actor -> controller : GET /health/ready
 controller -> service : databaseReady()
 service -> db : SELECT 1
-controller --> actor : 200 or 503
+controller --> actor : 200 o 503
 
 actor -> controller : GET /v1/operations/metrics
 controller -> service : metrics()
-service -> db : metric_events, process_queue, provider_call, access_grant, audit_log (last hour)
-controller --> actor : 200 JSON or Prometheus text
+service -> db : metric_events, process_queue, provider_call, access_grant, audit_log (última hora)
+controller --> actor : 200 JSON o texto Prometheus
 
-worker -> worker : a job reaches WORKER_MAX_ATTEMPTS
+worker -> worker : un trabajo llega a WORKER_MAX_ATTEMPTS
 worker -> db : begin
-worker -> db : job FAILED
-worker -> db : outbox notification_generated
-worker -> db : task failed, order answered with retries_exhausted
+worker -> db : trabajo FAILED
+worker -> db : bandeja de salida: notification_generated
+worker -> db : tarea fallida, orden respondida con retries_exhausted
 worker -> db : commit
 
-worker -> db : on idle, every RETENTION_INTERVAL_MS, queue RETENTION_CLEANUP per target
-loop batches of 5,000
-  retention -> db : DELETE rows past their retention
+worker -> db : en reposo, cada RETENTION_INTERVAL_MS, encola RETENTION_CLEANUP por objetivo
+loop lotes de 5.000
+  retention -> db : DELETE de las filas que superan su retención
 end
 
 @enduml

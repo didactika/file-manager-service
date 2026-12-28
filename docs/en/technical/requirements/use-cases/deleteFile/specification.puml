@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+hide empty description
+skinparam nodesep 160
+
+state "deleteFile" as deleteFile {
+  state "Deletion asked" as Asked
+  state "Deleted here" as Forgotten
+  state "Task running" as Task
+  state "Removal pending" as Pending
+  state "Refused" as Refused
+
+  [*] -down-> Asked : Application deletes a file or many
+  Asked -down-> Forgotten : System deletes the record\nand writes file_deleted
+  Asked -right-> Task : System takes a batch over 100
+  Task -down-> Forgotten : System runs it in chunks
+  Forgotten -down-> Pending : System cannot remove\nthe content now
+  Forgotten -down-> [*] : System removes the content
+  Pending -down-> [*] : System removes it with a job
+  Asked -down-> Refused : System answers 404 or 410
+  Refused -down-> [*]
+
+  note on link
+    Application: names files
+    System: deletes here first, then at the provider
+  end note
+}
+
+@enduml

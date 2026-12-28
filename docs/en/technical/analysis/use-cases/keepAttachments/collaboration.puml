@@ -2,22 +2,28 @@
 !theme plain
 hide empty members
 skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
 top to bottom direction
 
 class "Application" as user <<actor>>
-class "HTTP API" as api <<boundary>>
-class "Access guard" as guard <<control>>
-class "Attachment manager" as manager <<control>>
-class "Provider gateway" as gateway <<control>>
-class "Attachment" as attachment <<entity>>
-class "Event" as event <<entity>>
+class AttachmentsApi <<boundary>>
+class AccessGuard <<control>>
+class AttachmentController <<control>>
+class ProviderGateway <<control>>
+class EventOutbox <<control>>
+class File <<entity>>
+class Attachment <<entity>>
+class Event <<entity>>
 
-user --> api : 1: put, read, delete with a condition
-api --> guard : 2: scope and libraries
-api --> manager : 3: the operation
-manager --> attachment : 4: does the condition hold?
-manager --> gateway : 5: write or read the content
-manager --> attachment : 6: save the sheet with its fingerprint
-manager --> event : 7: attachment_stored or attachment_removed
+user -down-> AttachmentsApi : 1: PUT, GET, DELETE
+AttachmentsApi -down-> AccessGuard : 2: authorize(scope, libraries)
+AttachmentsApi -down-> AttachmentController : 3: put(), read(), delete()
+AttachmentController -down-> File : 4: find(uuid)
+AttachmentController -down-> Attachment : 5: checkCondition()
+AttachmentController -down-> ProviderGateway : 6: putAttachment()
+AttachmentController -down-> Attachment : 7: save(sha256)
+AttachmentController -down-> EventOutbox : 8: record(attachment_stored)
+EventOutbox -down-> Event : 9: create()
 
 @enduml

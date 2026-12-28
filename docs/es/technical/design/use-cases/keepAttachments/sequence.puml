@@ -1,36 +1,37 @@
 @startuml
 !theme plain
 skinparam linetype polyline
+skinparam maxMessageSize 100
 skinparam responseMessageBelowArrow true
 
-actor "Application" as actor
-participant "AttachmentsController" as controller
-participant "AttachmentsService" as service
-participant "StorageProvider" as provider
+actor "Aplicación" as actor
+participant "Attachments\nController" as controller
+participant "Attachments\nService" as service
+participant "Storage\nProvider" as provider
 database "PostgreSQL" as db
 
-actor -> controller : PUT /v1/files/{uuid}/attachments/{kind}/{key}\nIf-Match or If-None-Match
+actor -> controller : PUT /v1/files/{uuid}/attachments/{kind}/{key}\nIf-Match o If-None-Match
 controller -> service : put(identity, uuid, kind, key, body, conditions)
-service -> db : find the file and the attachment stored now
-service -> service : require attachments, decode, check 5 MiB
-alt the condition fails
+service -> db : busca el archivo y el adjunto guardado ahora
+service -> service : exige adjuntos, descodifica, comprueba los 5 MiB
+alt la condición no se cumple
   service --> controller : 412 precondition_failed
 else
   service -> provider : putAttachment(file ref, content)
   service -> db : begin
-  service -> db : upsert attachment (sha256, origin, language)
-  opt content, origin or language changed
-    service -> db : outbox attachment_stored
+  service -> db : inserta o actualiza el adjunto (sha256, origin, language)
+  opt cambió el contenido, el origen o el idioma
+    service -> db : bandeja de salida: attachment_stored
   end
   service -> db : commit
-  service --> controller : sheet, created or replaced
+  service --> controller : ficha, creada o sustituida
 end
-controller --> actor : 201 or 200, ETag
+controller --> actor : 201 o 200, ETag
 
 actor -> controller : DELETE .../{kind}/{key}, If-Match
 controller -> service : delete(identity, uuid, kind, key, ifMatch)
 service -> provider : removeAttachment(refs)
-service -> db : delete attachment, outbox attachment_removed (one transaction)
+service -> db : borra el adjunto; bandeja de salida: attachment_removed (una transacción)
 controller --> actor : 204
 
 @enduml

@@ -1,0 +1,32 @@
+@startuml
+!theme plain
+skinparam linetype polyline
+skinparam maxMessageSize 100
+skinparam responseMessageBelowArrow true
+
+actor "Servicio que ordena" as actor
+database "PostgreSQL" as db
+participant "IssueRead\nGrantRunner" as runner
+participant "Grants\nService" as grants
+participant "Order\nAnswers" as answers
+participant "FieldSealer" as sealer
+
+runner -> answers : answered(order uuid)?
+alt ya respondida
+  runner -> runner : termina
+else
+  runner -> grants : busca el archivo como order:<firmante o solicitante>
+  ref over runner, grants : elegir la variante para audio
+  alt no encontrado, no disponible, sin variante
+    runner -> answers : respuesta read_grant_refused
+  else
+    runner -> db : begin
+    runner -> grants : issue(uuid derivado de la orden)
+    runner -> sealer : seal(url, requester)
+    runner -> answers : respuesta read_grant_issued (uuid derivado de la orden)
+    runner -> db : commit
+  end
+end
+answers --> actor : una respuesta, enviada por el publisher
+
+@enduml

@@ -4,22 +4,22 @@ skinparam linetype polyline
 hide empty description
 
 state "readSharedFile" as readSharedFile {
-  state " " as Start
-  state " " as Counting
-  state " " as Redirected
-  state " " as Streamed
+  state "Dirección en mano" as Start
+  state "Comprobando" as Counting
+  state "Redirigido" as Redirected
+  state "Transmitido" as Streamed
 
   [*] --> Start
-  Start --> Counting : Other system opens the address of the grant
-  Counting --> [*] : System answers 404, or 410 with the reason, and audits it
-  Counting --> Redirected : System counts the use and the module signs an address
-  Counting --> Streamed : System counts the use and the module cannot sign
-  Redirected --> [*] : Other system reads from the provider
-  Streamed --> [*] : System streams the content
+  Start --> Counting : Otro sistema abre la dirección del permiso
+  Counting --> [*] : Sistema responde 404, o 410 con el motivo, y lo registra
+  Counting --> Redirected : Sistema firma una dirección\ny cuenta el uso
+  Counting --> Streamed : Sistema no puede firmar una dirección,\ny cuenta el uso
+  Redirected --> [*] : Otro sistema lee del proveedor
+  Streamed --> [*] : Sistema transmite el contenido
 
   note on link
-    Other system: holds only the address
-    System: counts one use in one statement
+    Otro sistema: solo tiene la dirección
+    Sistema: cuenta un uso en una sentencia
   end note
 }
 

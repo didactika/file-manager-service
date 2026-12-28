@@ -1,0 +1,30 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype ortho
+skinparam nodesep 30
+skinparam ranksep 50
+left to right direction
+
+class OrderSubscriberService
+class IssueReadGrantRunner
+class StoreAttachmentRunner
+class GrantsService
+class AttachmentsService
+class AttachmentReplacePolicy
+class FieldSealer
+class OrderAnswers
+class ProcessQueueService
+class EventStores
+class EventOutbox
+
+OrderSubscriberService --> ProcessQueueService
+OrderSubscriberService --> EventStores
+IssueReadGrantRunner --> GrantsService
+IssueReadGrantRunner --> FieldSealer
+IssueReadGrantRunner --> OrderAnswers
+StoreAttachmentRunner --> AttachmentsService
+StoreAttachmentRunner --> AttachmentReplacePolicy
+StoreAttachmentRunner --> OrderAnswers
+OrderAnswers --> EventOutbox
+@enduml

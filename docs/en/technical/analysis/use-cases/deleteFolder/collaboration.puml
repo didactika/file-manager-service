@@ -1,0 +1,22 @@
+@startuml
+!theme plain
+hide empty members
+skinparam linetype polyline
+skinparam nodesep 60
+skinparam ranksep 60
+top to bottom direction
+
+class "Application" as user <<actor>>
+class FoldersApi <<boundary>>
+class AccessGuard <<control>>
+class FolderController <<control>>
+class File <<entity>>
+class Folder <<entity>>
+
+user -down-> FoldersApi : 1: DELETE path
+FoldersApi -down-> AccessGuard : 2: authorize(scope, libraries)
+FoldersApi -down-> FolderController : 3: delete(library, path)
+FolderController -down-> File : 4: countBelow(path)
+FolderController -down-> Folder : 5: [empty] deleteTree(path)
+
+@enduml

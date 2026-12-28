@@ -31,9 +31,9 @@ export interface ProcessUpdate {
 /**
  * How a run ended, in the words of the worker.
  *
- * The distinction that matters is between failing and waiting: `notYet` and
- * `missingInfo` mean the work could not proceed yet, not that it went wrong, so
- * neither burns an attempt against the retry ceiling.
+ * The distinction that matters is between failing and waiting: `notYet` means
+ * the work could not proceed yet, not that it went wrong, so it does not burn an
+ * attempt against the retry ceiling.
  */
 export type ProcessOutcomeResult =
     /** Done. */
@@ -44,8 +44,6 @@ export type ProcessOutcomeResult =
     | "retry"
     /** A dependency is not ready. Returned to the queue without cost. */
     | "notYet"
-    /** Something it needs does not exist yet, and has been requested. */
-    | "missingInfo"
     /** Superseded by later work, so no longer worth doing. */
     | "canceled"
     /**

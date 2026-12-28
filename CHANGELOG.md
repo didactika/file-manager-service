@@ -6,6 +6,12 @@ Every change that matters to whoever deploys or calls the service. The format fo
 
 ## [Unreleased]
 
+### Removed
+
+- The outcome of a job that left it in `MISSING_INFORMATION`, which no job ever gave: a record
+  that its provider does not have ends its job as done, skipped or refused. The status is no
+  longer written, and stays in the database so that old processes and rows keep working.
+
 ### Added
 
 - `OutsideRateLimit`: a public route an extension serves to clients that share an address and

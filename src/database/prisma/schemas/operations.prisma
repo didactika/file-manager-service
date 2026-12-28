@@ -8,7 +8,7 @@ enum ProcessStatus {
   CANCELED
   /// Deliberately not done, and details.skippedReason says why.
   SKIPPED
-  /// The provider does not have what the work is about.
+  /// No longer written. Kept so that old processes and rows keep working.
   MISSING_INFORMATION
 
   @@schema("operations")

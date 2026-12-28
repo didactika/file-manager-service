@@ -2,6 +2,7 @@ import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import { ConfigService } from "@nestjs/config";
 import { ProcessStatus, ProcessType, type ProcessQueue } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { PrismaService } from "../../src/database/prisma.service";
 import { ProviderCallDeadline } from "../../src/modules/providers/core/provider-call-deadline";
 import { FileManagerWorker } from "../../src/modules/worker/file-manager.worker";
 import { ProviderNotificationRunner } from "../../src/modules/worker/runners/provider-notification.runner";
@@ -25,6 +26,17 @@ describe("the runtime of a job", () => {
         const limit = app.get(ConfigService).getOrThrow<number>("JOB_MAX_RUNTIME_MS");
 
         for (const type of Object.values(ProcessType)) expect(worker().maxRuntimeMsFor(type)).toBe(limit);
+    });
+
+    it("still reads a job that an older version left in MISSING_INFORMATION", async () => {
+        const jobs = app.get(PrismaService).processQueue;
+        const { id } = await jobs.create({ data: { type: ProcessType.PROVIDER_NOTIFICATION, status: ProcessStatus.MISSING_INFORMATION, details: {} } });
+
+        try {
+            expect((await jobs.findUniqueOrThrow({ where: { id } })).status).toBe("MISSING_INFORMATION");
+        } finally {
+            await jobs.delete({ where: { id } });
+        }
     });
 
     it("runs the provider calls of a job under the signal the queue aborts when the job runs too long", async () => {

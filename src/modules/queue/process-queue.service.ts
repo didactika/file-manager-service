@@ -39,11 +39,9 @@ export class ProcessQueueService {
      * will never run again.
      *
      * The key is held for as long as a second request for the same work must be
-     * refused: while the work is coming, and after `MISSING_INFORMATION`, which
-     * is the answer that the source does not have the record. Without the
-     * latter, every campaign would ask again for records deleted years ago, one
-     * request each; retention removes the row eventually, which is what makes a
-     * record that does appear later be asked for again.
+     * refused: while the work is coming, and by a row left in
+     * `MISSING_INFORMATION`, which is no longer written, until retention removes
+     * it.
      */
     private static readonly KEY_RELEASING_STATUSES: readonly ProcessStatus[] = [
         ProcessStatus.COMPLETED,
